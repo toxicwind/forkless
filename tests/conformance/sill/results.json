@@ -1,0 +1,1742 @@
+{
+ "meta": {
+  "os": "Windows 10.0.26300",
+  "acp": 1252,
+  "console": "detached",
+  "date": "2026-12-11 18:25",
+  "versions": {
+   "forkless": "GNU bash, version 5.3.20(1)-release (x86_64-pc-msys)",
+   "gitbash": "gash 0.2.1 (bash-compatible shell for Windows; BASH_VERSION 5.2.37(1)-release)"
+  }
+ },
+ "results": {
+  "argv-spaces": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"a b\",\"c\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"a b\",\"c\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-empty": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"\",\"x\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"\",\"x\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-quotes": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"say \\\"hi\\\"\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"say \\\"hi\\\"\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-trailing-backslash": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"C:\\\\dir\\\\\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"C:\\\\dir\\\\\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-glob-literal": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"*.txt\",\"?\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"*.txt\",\"?\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-unicode": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"中文 😀\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"中文 😀\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-slash-options": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"/p:Configuration=Release\",\"/EHsc\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"/p:Configuration=Release\",\"/EHsc\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-drive-path-existing": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.14,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: cygpath: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.18,
+    "stdout": "[\"C:/Users/SNACKY~1/AppData/Local/Temp/conf-r8xs3qk_/sub\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-option-value": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"--prefix=/usr/local\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"--prefix=C:/Program Files/Git/bin/../usr/local\"]\n",
+    "stderr": ""
+   }
+  },
+  "argv-long": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "stderr": ""
+   }
+  },
+  "bat-arg-space": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "[release build]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "[release build]\n",
+    "stderr": ""
+   }
+  },
+  "cmd-c-string": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "one\ntwo\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "one\ntwo\n",
+    "stderr": ""
+   }
+  },
+  "cmd-double-slash": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "Microsoft Windows [Version 10.0.26300.10248]\n(c) Microsoft Corporation. All rights reserved.\n\nC:\\Users\\SNACKY~1\\AppData\\Local\\Temp\\conf-8seofer9>",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  },
+  "path-drive-form": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  },
+  "path-windows-form": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.03,
+    "stdout": "ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  },
+  "path-tmp-shared": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.14,
+    "stdout": "shared\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "shared\n",
+    "stderr": ""
+   }
+  },
+  "path-dev-null": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  "path-home": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.03,
+    "stdout": "ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  },
+  "enc-cmd-echo": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "?? ???????\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "?? ???????\n",
+    "stderr": ""
+   }
+  },
+  "enc-system-message": {
+   "forkless": {
+    "pass": true,
+    "code": 1,
+    "secs": 0.11,
+    "stdout": "'nosuchcommand_xyz' is not recognized as an internal or external command,\noperable program or batch file.\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 1,
+    "secs": 0.09,
+    "stdout": "'nosuchcommand_xyz' is not recognized as an internal or external command,\noperable program or batch file.\n",
+    "stderr": ""
+   }
+  },
+  "enc-powershell": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.54,
+    "stdout": "?? ???????\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.49,
+    "stdout": "?? ???????\n",
+    "stderr": ""
+   }
+  },
+  "enc-python": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "日本語 😀\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "日本語 😀\n",
+    "stderr": ""
+   }
+  },
+  "enc-grep-names": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "😀.txt\ncafé.txt\nРусский.txt\n한국어.txt\n中文.txt\n日本語.txt\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "café.txt\nРусский.txt\n中文.txt\n日本語.txt\n한국어.txt\n😀.txt\n",
+    "stderr": ""
+   }
+  },
+  "enc-dir-names": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "caf�.txt\n???????.txt\n??.txt\n???.txt\n???.txt\n??.txt\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "caf�.txt\n???????.txt\n??.txt\n???.txt\n???.txt\n??.txt\n",
+    "stderr": ""
+   }
+  },
+  "enc-git-paths": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.39,
+    "stdout": "\"\\344\\270\\255\\346\\226\\207.txt\"\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.29,
+    "stdout": "\"\\344\\270\\255\\346\\226\\207.txt\"\n",
+    "stderr": ""
+   }
+  },
+  "enc-subst-bytes": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "rc=0 ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "rc=0 ok\n",
+    "stderr": ""
+   }
+  },
+  "enc-subst-ansi": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "[caf�]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "[caf�]\n",
+    "stderr": ""
+   }
+  },
+  "enc-read-bytes": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "3\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "3\n",
+    "stderr": ""
+   }
+  },
+  "enc-gnu-tools-short-names": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: make: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.05,
+    "stdout": "",
+    "stderr": "bash: line 1: make: command not found\n"
+   }
+  },
+  "crlf-sed-keeps": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: sed: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "a=9\\nb=2\\n",
+    "stderr": ""
+   }
+  },
+  "crlf-grep-sees-cr": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "1\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "1\n",
+    "stderr": ""
+   }
+  },
+  "crlf-binary-pipe": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "6100620d0a63",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "6100620d0a63",
+    "stderr": ""
+   }
+  },
+  "crlf-subst-native": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "equal\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "equal\n",
+    "stderr": ""
+   }
+  },
+  "crlf-heredoc-lf": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "780a",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "780a",
+    "stderr": ""
+   }
+  },
+  "proc-bg-pid": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "alive\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "alive\n",
+    "stderr": ""
+   }
+  },
+  "proc-wait-status": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.17,
+    "stdout": "7\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "7\n",
+    "stderr": ""
+   }
+  },
+  "proc-kill-tree": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 40.51,
+    "stdout": "done\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 40.44,
+    "stdout": "done\n",
+    "stderr": ""
+   }
+  },
+  "proc-kill-orphan": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 41.45,
+    "stdout": "done\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 41.35,
+    "stdout": "done\n",
+    "stderr": ""
+   }
+  },
+  "proc-harness-timeout": {
+   "forkless": {
+    "pass": true,
+    "code": -1,
+    "secs": 3.02,
+    "stdout": "",
+    "stderr": "\n[timed out]"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": -1,
+    "secs": 3.01,
+    "stdout": "",
+    "stderr": "\n[timed out]"
+   }
+  },
+  "proc-detached-survives": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "started\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "started\n",
+    "stderr": ""
+   }
+  },
+  "proc-bg-releases-pipe": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "started\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 19.19,
+    "stdout": "started\n",
+    "stderr": ""
+   }
+  },
+  "proc-procsub-in-subst": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.58,
+    "stdout": "n=3\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "n=3\n",
+    "stderr": ""
+   }
+  },
+  "proc-pipefail": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "1\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "1\n",
+    "stderr": ""
+   }
+  },
+  "size-heredoc-200k": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.36,
+    "stdout": "200000\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "200000\n",
+    "stderr": ""
+   }
+  },
+  "size-long-script": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "20000\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "20000\n",
+    "stderr": ""
+   }
+  },
+  "size-many-args-ls": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.19,
+    "stdout": "0\n",
+    "stderr": "target/debug/forkless.exe: line 1: C:\\Program Files\\coreutils\\bin\\ls.exe: Argument list too long\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "0\n",
+    "stderr": "bash: line 1: ls: The filename or extension is too long.\n"
+   }
+  },
+  "size-many-args-grep": {
+   "forkless": {
+    "pass": false,
+    "code": 126,
+    "secs": 0.14,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: C:\\Program Files\\coreutils\\bin\\grep.exe: Argument list too long\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 126,
+    "secs": 0.06,
+    "stdout": "",
+    "stderr": "bash: line 1: grep: The filename or extension is too long.\n"
+   }
+  },
+  "script-shebang-sh": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "built\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "built\n",
+    "stderr": ""
+   }
+  },
+  "script-shebang-env": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "gradle-ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "gradle-ok\n",
+    "stderr": ""
+   }
+  },
+  "script-shebang-python": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.14,
+    "stdout": "py-ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "py-ok\n",
+    "stderr": ""
+   }
+  },
+  "script-sh-command": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "sh-ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "sh-ok\n",
+    "stderr": ""
+   }
+  },
+  "script-python3-not-silent": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "1\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "1\n",
+    "stderr": ""
+   }
+  },
+  "tool-grep-include": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "src\\a.py:1:TODO x\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "src\\a.py:1:TODO x\n",
+    "stderr": ""
+   }
+  },
+  "tool-find-exec": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "d\\s\\n.txt\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "d/s/n.txt\n",
+    "stderr": ""
+   }
+  },
+  "tool-xargs": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "x\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "x\n",
+    "stderr": ""
+   }
+  },
+  "tool-awk": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: awk: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "b\n",
+    "stderr": ""
+   }
+  },
+  "tool-diff": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: diff: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.24,
+    "stdout": "-1\n+2\n",
+    "stderr": ""
+   }
+  },
+  "tool-make": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: make: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.05,
+    "stdout": "",
+    "stderr": "bash: line 1: make: command not found\n"
+   }
+  },
+  "tool-jq": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.09,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: jq: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  },
+  "tool-rg": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.22,
+    "stdout": "s\\a.txt\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "s\\a.txt\n",
+    "stderr": ""
+   }
+  },
+  "tool-ps-pgrep": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 1.13,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: pgrep: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 1.1,
+    "stdout": "",
+    "stderr": "bash: line 1: pgrep: command not found\n"
+   }
+  },
+  "tool-file": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.09,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: file: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 1,
+    "secs": 0.09,
+    "stdout": "",
+    "stderr": "file: could not find any valid magic files! (No such file or directory)\n"
+   }
+  },
+  "tool-cygpath": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: cygpath: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "C:\\Windows\n",
+    "stderr": ""
+   }
+  },
+  "fs-long-path": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.14,
+    "stdout": "hi\n1\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.21,
+    "stdout": "hi\n1\n",
+    "stderr": ""
+   }
+  },
+  "fs-rm-in-use": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 3.09,
+    "stdout": "rm=1\nstill-there\nafter=0\ngone\n",
+    "stderr": "rm: cannot remove 'held.txt': Device or resource busy\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 3.15,
+    "stdout": "rm=1\nstill-there\nafter=0\ngone\n",
+    "stderr": "rm.exe: cannot remove 'held.txt': The process cannot access the file because it is being used by another process.\n"
+   }
+  },
+  "fs-rm-junction": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "link-gone\nkeep\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "link-gone\nkeep\n",
+    "stderr": ""
+   }
+  },
+  "fs-rm-git-repo": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.48,
+    "stdout": "removed\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.4,
+    "stdout": "removed\n",
+    "stderr": ""
+   }
+  },
+  "fs-rm-readonly": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "still-there\n",
+    "stderr": "target/debug/forkless.exe: line 1: chmod: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.17,
+    "stdout": "removed\n",
+    "stderr": ""
+   }
+  },
+  "fs-case-rename": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.14,
+    "stdout": "Readme.md\n",
+    "stderr": "mv.exe: 'Readme.md' and 'README.md' are the same file\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "Readme.md\n",
+    "stderr": "mv.exe: 'Readme.md' and 'README.md' are the same file\n"
+   }
+  },
+  "fs-symlink": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "t\nin\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.32,
+    "stdout": "t\nin\n",
+    "stderr": ""
+   }
+  },
+  "int-git-commit-no-message": {
+   "forkless": {
+    "pass": false,
+    "code": -1,
+    "secs": 20.03,
+    "stdout": "\u001b[8;24;80t\u001b[24;1H\n--- Autocommands ---\r\n\u001b[?25lError detected while processing /etc/vimrc:\r\nline   43:\r\nE10: \\ should be followed by /, ? or &\r\nline   44:\r\nE10: \\ should be followed by /, ? or &\r\nline   45:\r\nE10: \\ should be followed by /, ? or &\r\nline   46:\r\nE10: \\ should be followed by /, ? or &\r\nline   47:\r\nE10: \\ should be followed by /, ? or &\r\nline   48:\r\nE10: \\ should be followed by /, ? or &\r\nline   53:\r\nE10: \\ should be followed by /, ? or &\r\nline   54:\r\nE10: \\ should be followed by /, ? or &\r\nE1187: Failed to source defaults.vim\r\nPress ENTER or type command to continue\u001b[?25h",
+    "stderr": "Vim: Warning: Output is not to a terminal\nVim: Warning: Input is not from a terminal\n\n[timed out]"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": -1,
+    "secs": 20.02,
+    "stdout": "\u001b[8;24;80t\u001b[24;1H\n--- Autocommands ---\r\n\u001b[?25lError detected while processing /etc/vimrc:\r\nline   43:\r\nE10: \\ should be followed by /, ? or &\r\nline   44:\r\nE10: \\ should be followed by /, ? or &\r\nline   45:\r\nE10: \\ should be followed by /, ? or &\r\nline   46:\r\nE10: \\ should be followed by /, ? or &\r\nline   47:\r\nE10: \\ should be followed by /, ? or &\r\nline   48:\r\nE10: \\ should be followed by /, ? or &\r\nline   53:\r\nE10: \\ should be followed by /, ? or &\r\nline   54:\r\nE10: \\ should be followed by /, ? or &\r\nE1187: Failed to source defaults.vim\r\nPress ENTER or type command to continue\u001b[?25h",
+    "stderr": "Vim: Warning: Output is not to a terminal\nVim: Warning: Input is not from a terminal\n\n[timed out]"
+   }
+  },
+  "int-editor": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "rc=127\n",
+    "stderr": "target/debug/forkless.exe: line 1: vi: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": -1,
+    "secs": 20.02,
+    "stdout": "\u001b[8;24;80t\u001b[24;1H\n--- Autocommands ---\r\n\u001b[?25lError detected while processing /etc/vimrc:\r\nline   43:\r\nE10: \\ should be followed by /, ? or &\r\nline   44:\r\nE10: \\ should be followed by /, ? or &\r\nline   45:\r\nE10: \\ should be followed by /, ? or &\r\nline   46:\r\nE10: \\ should be followed by /, ? or &\r\nline   47:\r\nE10: \\ should be followed by /, ? or &\r\nline   48:\r\nE10: \\ should be followed by /, ? or &\r\nline   53:\r\nE10: \\ should be followed by /, ? or &\r\nline   54:\r\nE10: \\ should be followed by /, ? or &\r\nE1187: Failed to source defaults.vim\r\nPress ENTER or type command to continue\u001b[?25h",
+    "stderr": "Vim: Warning: Output is not to a terminal\nVim: Warning: Input is not from a terminal\n\n[timed out]"
+   }
+  },
+  "int-pager": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.16,
+    "stdout": "??\ndone\n",
+    "stderr": "target/debug/forkless.exe: line 1: less: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "a\nb\n??\ndone\n",
+    "stderr": ""
+   }
+  },
+  "int-npm-init": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 2.35,
+    "stdout": "This utility will walk you through creating a package.json file.\nIt only covers the most common items, and tries to guess sensible defaults.\n\nSee `npm help init` for definitive documentation on these fields\nand exactly what they do.\n\nUse `npm install <pkg>` afterwards to install a package and\nsave it as a dependency in the package.json file.\n\nPress ^C at any time to quit.\npackage name: (conf-n9p4mc1m) rc=1\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 1.29,
+    "stdout": "This utility will walk you through creating a package.json file.\nIt only covers the most common items, and tries to guess sensible defaults.\n\nSee `npm help init` for definitive documentation on these fields\nand exactly what they do.\n\nUse `npm install <pkg>` afterwards to install a package and\nsave it as a dependency in the package.json file.\n\nPress ^C at any time to quit.\npackage name: (conf-nkmpia25) rc=1\n",
+    "stderr": ""
+   }
+  },
+  "alike-subst-lone-cr": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "610d\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.09,
+    "stdout": "610d\n",
+    "stderr": ""
+   }
+  },
+  "alike-sed-c-script": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.14,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: sed: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "xyz\n",
+    "stderr": ""
+   }
+  },
+  "alike-awk-c-pattern": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.12,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: awk: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "2\n",
+    "stderr": ""
+   }
+  },
+  "alike-grep-c-pattern": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.04,
+    "stdout": "x/c/y\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "x/c/y\n",
+    "stderr": ""
+   }
+  },
+  "alike-find-path-pattern": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "./c/d/f.txt\n",
+    "stderr": ""
+   }
+  },
+  "alike-cmd-quoted-dev-null": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.13,
+    "stdout": "\\\"a>/dev/null\\\"\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "\\\"a>/dev/null\\\"\n",
+    "stderr": ""
+   }
+  },
+  "alike-cmd-dev-null-word": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "/dev/null\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "/dev/null\n",
+    "stderr": ""
+   }
+  },
+  "alike-native-missing-path": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"C:\\\\no\\\\such\\\\dir\\\\here.txt\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"C:/no/such/dir/here.txt\"]\n",
+    "stderr": ""
+   }
+  },
+  "alike-native-switches": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"/c\",\"/s\",\"/q\",\"/c/\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"/c\",\"/s\",\"/q\",\"C:/\"]\n",
+    "stderr": ""
+   }
+  },
+  "alike-native-option-value": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "[\"--dir=/c/Windows\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "[\"--dir=C:/Windows\"]\n",
+    "stderr": ""
+   }
+  },
+  "alike-unc-not-switch": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"//server/share\"]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "[\"//server/share\"]\n",
+    "stderr": ""
+   }
+  },
+  "alike-npm-bash-script": {
+   "forkless": {
+    "pass": false,
+    "code": 1,
+    "secs": 0.73,
+    "stdout": "",
+    "stderr": "Environment variable -e  not defined\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 1,
+    "secs": 1.0,
+    "stdout": "",
+    "stderr": "Environment variable -e  not defined\n"
+   }
+  },
+  "scripts-cmd-local-bat": {
+   "forkless": {
+    "pass": false,
+    "code": 1,
+    "secs": 0.15,
+    "stdout": "",
+    "stderr": "'t.bat' is not recognized as an internal or external command,\noperable program or batch file.\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 1,
+    "secs": 0.09,
+    "stdout": "",
+    "stderr": "'t.bat' is not recognized as an internal or external command,\noperable program or batch file.\n"
+   }
+  },
+  "proc-disown": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.16,
+    "stdout": "rc=0\n0\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 1.08,
+    "stdout": "rc=0\n0\n",
+    "stderr": ""
+   }
+  },
+  "proc-pkill-pattern-case": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 2.2,
+    "stdout": "rc=127\n",
+    "stderr": "target/debug/forkless.exe: line 1: pkill: command not found\ntarget/debug/forkless.exe: line 1: pgrep: command not found\ntarget/debug/forkless.exe: line 1: pkill: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 127,
+    "secs": 2.15,
+    "stdout": "rc=127\n",
+    "stderr": "bash: line 1: pkill: command not found\nbash: line 1: pgrep: command not found\nbash: line 1: pkill: command not found\n"
+   }
+  },
+  "proc-bg-holds-output-note": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 1.11,
+    "stdout": "started\n\nPinging 127.0.0.1 with 32 bytes of data:\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\n\nPing statistics for 127.0.0.1:\n    Packets: Sent = 2, Received = 2, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 0ms, Maximum = 0ms, Average = 0ms\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 1.07,
+    "stdout": "started\n\nPinging 127.0.0.1 with 32 bytes of data:\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\n\nPing statistics for 127.0.0.1:\n    Packets: Sent = 2, Received = 2, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 0ms, Maximum = 0ms, Average = 0ms\n",
+    "stderr": ""
+   }
+  },
+  "tools-seq-head": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.12,
+    "stdout": "1\n",
+    "stderr": "seq.exe: write error: Broken pipe\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.08,
+    "stdout": "1\n",
+    "stderr": "seq.exe: write error: Broken pipe\n"
+   }
+  },
+  "tools-make-recipe": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.11,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: make: command not found\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.07,
+    "stdout": "",
+    "stderr": "bash: line 1: make: command not found\n"
+   }
+  },
+  "tools-which-missing": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "rc=127\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "rc=1\n",
+    "stderr": ""
+   }
+  },
+  "tools-time-cpu": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.77,
+    "stdout": "\nreal\t0m0.741s\nuser\t0m0.500s\nsys\t0m0.141s\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.79,
+    "stdout": "\nreal\t0m0.737s\nuser\t0m0.641s\nsys\t0m0.109s\n",
+    "stderr": ""
+   }
+  },
+  "scripts-crlf-named": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "/tmp/conf-lxxu_cid\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "/tmp/conf-ly2ix_38\n",
+    "stderr": ""
+   }
+  },
+  "scripts-bom-named": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "hi\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.07,
+    "stdout": "hi\n",
+    "stderr": ""
+   }
+  },
+  "scripts-subshell-exit-trap": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "cleaned\n[v\nt]\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.15,
+    "stdout": "cleaned\n[v\nt]\n",
+    "stderr": ""
+   }
+  },
+  "scripts-return-err-traps": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "ret\nerr\nsub-err\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "ret\nsub-err\n",
+    "stderr": ""
+   }
+  },
+  "paths-cygpath-drive": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.1,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: cygpath: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "C:\\dev\\tmp\n",
+    "stderr": ""
+   }
+  },
+  "errors-unbound-variable": {
+   "forkless": {
+    "pass": true,
+    "code": 127,
+    "secs": 0.03,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: NOPE_XYZ: unbound variable\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 1,
+    "secs": 0.05,
+    "stdout": "",
+    "stderr": "bash: line 1: NOPE_XYZ: unbound variable\n"
+   }
+  },
+  "tools-uname-like-git-bash": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.16,
+    "stdout": "",
+    "stderr": "target/debug/forkless.exe: line 1: uname: command not found\ntarget/debug/forkless.exe: line 1: uname: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.16,
+    "stdout": "MINGW64_NT-10.0-26300\nMsys\n",
+    "stderr": ""
+   }
+  },
+  "tools-stat": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "3\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.1,
+    "stdout": "3\n",
+    "stderr": ""
+   }
+  },
+  "paths-tmpdir-long": {
+   "forkless": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.03,
+    "stdout": "/c/Users/SNACKY~1/AppData/Local/Temp\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "\n",
+    "stderr": ""
+   }
+  },
+  "errors-install-hint": {
+   "forkless": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.07,
+    "stdout": "target/debug/forkless.exe: line 1: git: command not found\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 127,
+    "secs": 0.05,
+    "stdout": "bash: line 1: git: command not found\n",
+    "stderr": ""
+   }
+  },
+  "errors-syntax-in-bash-words": {
+   "forkless": {
+    "pass": true,
+    "code": 2,
+    "secs": 0.03,
+    "stdout": "ok\n",
+    "stderr": "target/debug/forkless.exe: eval: line 2: unexpected EOF while looking for matching `\"'\n"
+   },
+   "gitbash": {
+    "pass": false,
+    "code": 2,
+    "secs": 0.05,
+    "stdout": "ok\n",
+    "stderr": "bash: line 2: syntax error: unexpected end of file\n"
+   }
+  },
+  "err-not-found": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.11,
+    "stdout": "127\n",
+    "stderr": "target/debug/forkless.exe: line 1: nosuchcmd_xyz: command not found\n"
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.06,
+    "stdout": "127\n",
+    "stderr": "bash: line 1: nosuchcmd_xyz: command not found\n"
+   }
+  },
+  "id-ostype": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.03,
+    "stdout": "msys\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "msys\n",
+    "stderr": ""
+   }
+  },
+  "id-path-posix": {
+   "forkless": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.03,
+    "stdout": "ok\n",
+    "stderr": ""
+   },
+   "gitbash": {
+    "pass": true,
+    "code": 0,
+    "secs": 0.05,
+    "stdout": "ok\n",
+    "stderr": ""
+   }
+  }
+ }
+}
