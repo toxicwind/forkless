@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-RUBASH="$ROOT_DIR/target/debug/rubash.exe"
+RUBASH="$ROOT_DIR/target/debug/forkless.exe"
 GNU_BASH="wsl bash"
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/tests" && pwd)"
 RIGHT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/rights" && pwd)"

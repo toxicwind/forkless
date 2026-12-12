@@ -71,3 +71,52 @@ Classification of forkless failures (43):
   alike-cmd-*, proc-pkill/bg-holds — baseline parity, not regressions.
 
 MCP leg deferred to Slice 3 (no `--mcp` face yet).
+
+## Slice 1 compatibility baseline ledgers (re-verified 2026-12-11)
+
+### Differential ledger (forkless vs pristine rubash @8228d84)
+
+- Lib suite: **1519 passed / 0 failed / 4 ignored** (re-run 2026-12-11,
+  22.4s test time).
+- `tests/audit_regressions.rs`: **28/30** (re-run 2026-12-11). The 2
+  failures (`audit_b4_f01_bash_source_fullpath`,
+  `b3_f01_return_trap_completion_classes`) reproduce identically on
+  pristine rubash — upstream Windows engine gaps, not forkless
+  regressions (see Slice 0 ledger above).
+
+### GNU corpus ledger
+
+- Harness A (compat corpus): `tests/gnu-compat/run-test.sh` vs static
+  `.right` files (GNU bash 5.3.0 oracle). Re-run 2026-12-11 against
+  `target/debug/forkless.exe`: **37 PASS / 1 TIMEOUT** across 38 cases
+  (corpus grew by `fd-table` + `fuzz-divergences` since the 2026-09-13
+  36/36 rubash run recorded in `tests/gnu-compat/RESULTS.md`).
+  - `fd-table` TIMEOUT: hangs at probe P9 (numbered heredoc fd `3<<EOF`
+    with reads); P1–P8 print with divergences (P1 `v=[ab]` instead of
+    heredoc text, P4 `y=[]`, P6 `r=[]`). The runner has no per-test
+    timeout, so one hang stalls the whole suite — run cases
+    individually (`run-test.sh <name>`) or under an outer `timeout`.
+    Recorded as a Slice 4 hardening candidate, not silently absent.
+- Harness B (83-suite true baseline): `scripts/true-baseline.sh` — GNU
+  bash 5.3 at the vendored patchlevel under WSL, stdout-only ledger
+  diff, helper-parity gate. Legacy 5.2.21 ledger:
+  `scripts/true-baseline-521.sh`. The full 83-suite run requires WSL +
+  `/usr/local/bin/bash` 5.3.x and was not run in this re-verification
+  (scoped legs above); recorded as pending corpus run. Binary defaults
+  fixed 2026-12-11 (`rubash.exe` → `forkless.exe` in true-baseline.sh,
+  true-baseline-521.sh, tests/gnu-compat/run-test.sh,
+  tests/gnu-compat/run-83.sh; `RUB_OVERRIDE` still honored).
+
+## Slice 3 host crate (2026-12-11)
+
+`crates/forkless-host` — niubash-modeled host layer: semantics in the
+engine (`forkless::api::Session`), host owns line input, prompt
+rendering, completion candidates, and SHELL inheritance. Ships the
+`HostHooks` trait, `HeadlessHost` (iterator-backed, the agent/MCP-leg
+shape), and `prepare_shell_env` / `build_session` over
+`SessionBuilder`. The workspace dependency gate
+(`scripts/check-workspace-deps.py`) was still pinning the pre-rename
+`rubash` member names (live rc=1); updated for forkless + the host
+edge `forkless-host -> forkless` (gate self-test 7/7, live rc=0).
+Host crate tests 5/5. Interactive line editing remains
+host-implemented per the niubash model (not duplicated here).

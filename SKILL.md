@@ -1,13 +1,13 @@
-# Rubash GNU Bash Compatibility Skill
+# Forkless GNU Bash Compatibility Skill
 
 ## Scope
 
-Use this skill for GNU Bash 5.2.21 compatibility work in this repository. Fix semantic owners, not individual expected-output lines or upstream bridge artifacts.
+Use this skill for GNU Bash 5.3 compatibility work in this repository (the contractual oracle is the vendored 5.3 patchlevel — see `scripts/true-baseline.sh`; 5.2.21 is the legacy ledger in `scripts/true-baseline-521.sh`). Fix semantic owners, not individual expected-output lines or upstream bridge artifacts.
 
 ## Required evidence
 
 1. Read the compatibility plan, suite diff analysis, issue ledger, and GNU source map before editing.
-2. Compare script files with WSL GNU Bash 5.2.21. The authoritative verdict is:
+2. Compare script files with WSL GNU Bash 5.3. The authoritative verdict is:
    `MSYS_NO_PATHCONV=1 wsl bash tests/gnu-compat/run-83.sh check <NAME>`.
 3. Keep raw outputs under `target/issue-suites/results/`; record interpretation in `docs/`.
 4. Record the GNU source/test body, Rust semantic owner, minimal probe, exit status, stdout, stderr, and timeout before claiming a fix.
@@ -20,7 +20,7 @@ Use this skill for GNU Bash 5.2.21 compatibility work in this repository. Fix se
 - Every edit must leave `cargo build` clean. Do not leave debug prints, partial migrations, or generated junk.
 - Agents report files, ownership, before/after counts, and verification; the captain groups commits.
 - Do not regenerate expected outputs unless a fresh WSL GNU capture proves the old artifact is stale. Label environment/shim artifacts explicitly.
-- Check for stuck `rubash.exe`, `bash.exe`, suite runners, and `cargo` processes after bounded tests.
+- Check for stuck `forkless.exe`, `bash.exe`, suite runners, and `cargo` processes after bounded tests.
 
 ## Known footguns
 
@@ -54,8 +54,8 @@ Identity is a **persona**, selected by `RUBASH_IDENTITY`:
 - `RUBASH_IDENTITY=native`: honest-native — `uname -s` = `Windows_NT`,
   `uname -o` = `Windows`, `OSTYPE=windows`, `MACHTYPE=<arch>-pc-windows`.
 
-Query the active persona and effective values with `rubash --identity`;
-`rubash --help` carries the same disclosure. Agents diffing output against
+Query the active persona and effective values with `forkless --identity`;
+`forkless --help` carries the same disclosure. Agents diffing output against
 WSL GNU Bash must remember the WSL baseline reports `linux-gnu`/`Linux` —
 identity-driven lines (uname, OSTYPE, MACHTYPE) are persona-owned, not
 engine bugs.

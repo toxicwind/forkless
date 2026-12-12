@@ -10,18 +10,19 @@ workspace edges against the explicit table below.
 The table is the contract, not a snapshot of whatever cargo happens to
 report: an edge that is not listed fails, and a listed edge that
 disappears also fails (a silently dropped build-dependency would leave
-`rubash-build-info` unbuilt and the stamp stale). Member packages are
+`forkless-build-info` unbuilt and the stamp stale). Member packages are
 pinned too, so a new crate cannot join the workspace without a matching
 entry here and therefore without a reviewable diff to this file.
 
-Today's graph (Slice 1, issue #4207):
-    rubash -> rubash-build-info   (build-dependency only)
+Today's graph (Slice 1, issue #4207; forkless rename + Slice 3 host):
+    forkless       -> forkless-build-info   (build-dependency only)
+    forkless-host  -> forkless              (normal)
 
 The build script needs the stamp crate at build time; the library and
 the binary must not depend on it yet, because `src/build_info.rs` still
-reads the two env vars the root build script re-emits. Slice 2 changes
-that edge on purpose, and this gate is where that change becomes
-visible.
+reads the two env vars the root build script re-emits. The host crate
+sits ABOVE the engine (niubash model): it may depend on the engine,
+never the reverse — that change is recorded here on purpose.
 
 Usage:
     python3 scripts/check-workspace-deps.py [--repo-root DIR]
@@ -47,14 +48,16 @@ from pathlib import Path
 # (from package, to package, dependency kind). `kind` is cargo's spelling:
 # "normal" (the JSON `null` kind), "build", or "dev".
 WHITELIST = {
-    ("rubash", "rubash-build-info", "build"),
+    ("forkless", "forkless-build-info", "build"),
+    ("forkless-host", "forkless", "normal"),
 }
 
 # Every package that may live in the workspace. Adding a member is a
 # deliberate act: add it here (and its edges above) in the same change.
 KNOWN_MEMBERS = {
-    "rubash",
-    "rubash-build-info",
+    "forkless",
+    "forkless-build-info",
+    "forkless-host",
 }
 
 EXIT_OK = 0
@@ -196,13 +199,14 @@ def dep(name, kind=None, path=True):
 
 SELF_TEST_CASES = [
     (
-        "today's graph (build-dep only) passes",
+        "today's graph (build-dep + host edge) passes",
         fixture(
             [
-                ("rubash", [dep("rubash-build-info", "build"), dep("regex", path=False)]),
-                ("rubash-build-info", [dep("sha2", path=False)]),
+                ("forkless", [dep("forkless-build-info", "build"), dep("regex", path=False)]),
+                ("forkless-build-info", [dep("sha2", path=False)]),
+                ("forkless-host", [dep("forkless")]),
             ],
-            {"rubash", "rubash-build-info"},
+            {"forkless", "forkless-build-info", "forkless-host"},
         ),
         EXIT_OK,
     ),
@@ -210,18 +214,23 @@ SELF_TEST_CASES = [
         "forbidden normal dependency on the stamp crate fails",
         fixture(
             [
-                ("rubash", [dep("rubash-build-info", "build"), dep("rubash-build-info")]),
-                ("rubash-build-info", []),
+                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-build-info")]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
             ],
-            {"rubash", "rubash-build-info"},
+            {"forkless", "forkless-build-info", "forkless-host"},
         ),
         EXIT_VIOLATION,
     ),
     (
         "missing expected build-dependency fails",
         fixture(
-            [("rubash", [dep("regex", path=False)]), ("rubash-build-info", [])],
-            {"rubash", "rubash-build-info"},
+            [
+                ("forkless", [dep("regex", path=False)]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
+            ],
+            {"forkless", "forkless-build-info", "forkless-host"},
         ),
         EXIT_VIOLATION,
     ),
@@ -229,11 +238,12 @@ SELF_TEST_CASES = [
         "unknown edge between members fails",
         fixture(
             [
-                ("rubash", [dep("rubash-build-info", "build"), dep("rubash-core")]),
-                ("rubash-build-info", []),
-                ("rubash-core", []),
+                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-core")]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
+                ("forkless-core", []),
             ],
-            {"rubash", "rubash-build-info", "rubash-core"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-core"},
         ),
         EXIT_VIOLATION,
     ),
@@ -241,11 +251,24 @@ SELF_TEST_CASES = [
         "unknown member without edges fails",
         fixture(
             [
-                ("rubash", [dep("rubash-build-info", "build")]),
-                ("rubash-build-info", []),
-                ("rubash-driver", []),
+                ("forkless", [dep("forkless-build-info", "build")]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
+                ("forkless-driver", []),
             ],
-            {"rubash", "rubash-build-info", "rubash-driver"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-driver"},
+        ),
+        EXIT_VIOLATION,
+    ),
+    (
+        "engine depending on the host (reverse edge) fails",
+        fixture(
+            [
+                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-host")]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
+            ],
+            {"forkless", "forkless-build-info", "forkless-host"},
         ),
         EXIT_VIOLATION,
     ),

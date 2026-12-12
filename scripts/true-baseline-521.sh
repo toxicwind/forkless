@@ -13,7 +13,7 @@ set -u
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 BASE="$REPO/target/issue-suites/results/bash-tests-rw"
 OUT="$REPO/target/issue-suites/results/true-baseline-521"
-RUB="$REPO/target/debug/rubash.exe"
+RUB="$REPO/target/debug/forkless.exe"
 LOG="$REPO/target/issue-suites/results/true-baseline-521-ledger.log"
 TESTS_SRC="$REPO/third_party/bash/tests"
 

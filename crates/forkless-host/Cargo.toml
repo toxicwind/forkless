@@ -1,0 +1,17 @@
+[package]
+name = "forkless-host"
+version = "1.5.6-forkless.0"
+edition = "2021"
+rust-version = "1.91"
+authors = ["unixwin team <arookieofc@gmail.com>"]
+description = "Headless host layer for forkless: line input, prompt, completions, SHELL inheritance (niubash-modeled)"
+repository = "https://github.com/toxicwind/forkless"
+license = "MIT"
+
+# Slice 3 (niubash model): semantics live in the engine crate
+# (`forkless::api::Session`); this crate owns only the host surface —
+# line editing input, prompt rendering, completion candidates, and
+# SHELL inheritance for agent embeddings. The dependency direction is
+# one-way (host -> engine) and pinned by scripts/check-workspace-deps.py.
+[dependencies]
+forkless = { path = "../..", version = "1.5.6-forkless.0" }

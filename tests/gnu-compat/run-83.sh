@@ -20,7 +20,7 @@
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-RUBASH="$ROOT_DIR/target/debug/rubash.exe"
+RUBASH="$ROOT_DIR/target/debug/forkless.exe"
 SRC_TESTS="$ROOT_DIR/third_party/bash/tests"
 CLEAN_TESTS="$ROOT_DIR/target/upstream-tests"
 RIGHT_DIR="$ROOT_DIR/tests/gnu-compat/upstream-rights"

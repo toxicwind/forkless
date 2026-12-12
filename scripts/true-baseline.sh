@@ -29,7 +29,7 @@ BASE="$REPO/target/issue-suites/results/bash-tests-rw"
 OUT="$REPO/target/issue-suites/results/true-baseline"
 # RUB_OVERRIDE: point the binary-under-test at a product-layer binary
 # (e.g. niu.exe) for product-layer baselines without editing this file.
-RUB="${RUB_OVERRIDE:-$REPO/target/debug/rubash.exe}"
+RUB="${RUB_OVERRIDE:-$REPO/target/debug/forkless.exe}"
 LOG="${LOG_OVERRIDE:-$REPO/target/issue-suites/results/true-baseline-ledger.log}"
 TESTS_SRC="$REPO/third_party/bash/tests"
 

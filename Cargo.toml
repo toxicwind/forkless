@@ -8,7 +8,7 @@
 # gate (`scripts/check-workspace-deps.py`) pins both the members and their
 # allowed edges, so a new member cannot appear without editing that table.
 [workspace]
-members = ["crates/build-info"]
+members = ["crates/build-info", "crates/forkless-host"]
 resolver = "2"
 
 [package]
