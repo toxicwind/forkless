@@ -52,7 +52,7 @@ fn run_merged(dir: &Path, name: &str, body: &str) -> Vec<String> {
     let merged_path = dir.join("merged.txt");
     let merged = fs::File::create(&merged_path).expect("create merged capture");
     let merged_err = merged.try_clone().expect("clone merged capture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT")
         .current_dir(dir)
@@ -182,7 +182,7 @@ fn issue2483_05_function_function_content_and_status() {
                 echo \"pipestatus=${PIPESTATUS[*]}\"\n";
     let script = dir.join("case.sh");
     fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT")
         .current_dir(&dir)
@@ -228,7 +228,7 @@ fn issue2483_06_exec_prefixed_producer_interleave() {
     );
     let script = dir.join("status.sh");
     fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT")
         .current_dir(&dir)

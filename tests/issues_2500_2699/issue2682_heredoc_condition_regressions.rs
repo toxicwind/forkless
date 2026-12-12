@@ -14,7 +14,7 @@ use std::{
 };
 
 fn run_script(source: &str) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(source)
         .stdin(Stdio::null())
@@ -116,7 +116,7 @@ fn issue2682_if_condition_heredoc_never_reads_the_process_stdin() {
     // The hang face, bounded: stdin is a pipe whose write end stays
     // OPEN but never delivers a byte. Before the fix the condition's
     // `cat` blocked on that read forever.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("if cat <<END; then\nhello\nEND\necho in-then\nfi\necho after")
         .stdin(Stdio::piped())

@@ -22,7 +22,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn prompt_s_escape_uses_argv0_basename() {
     let dir = tempdir("prompts");
     let link = dir.join("w3bshell");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_rubash"), &link).expect("symlink shell");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_forkless"), &link).expect("symlink shell");
     let script = dir.join("probe.sh");
     std::fs::write(&script, "p='\\s'\necho \"${p@P}\"\n").expect("write script");
     let output = Command::new(&link)

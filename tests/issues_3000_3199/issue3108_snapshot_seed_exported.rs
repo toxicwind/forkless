@@ -25,7 +25,7 @@
 //! (`Session::views().inspection()`), the same capture the debugger
 //! consult consumes at a stop.
 
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 
 fn run(session: &mut Session, line: &str) {
     let outcome = session

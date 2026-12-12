@@ -65,7 +65,7 @@ fn run_pty_legs(legs: &[&str]) {
     };
     let mut cmd = Command::new(&python);
     cmd.arg(env!("CARGO_MANIFEST_DIR").to_string() + "/" + DRIVER)
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .args(legs)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

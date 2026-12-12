@@ -25,7 +25,7 @@ use std::process::Stdio;
 /// is injected, and calling the name is a plain 127.
 #[test]
 fn malformed_bash_func_import_warns_like_gnu() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("f; echo rc=$?")
         .env("BASH_FUNC_f%%", "() { echo INJECTED; }; echo PWNED")
@@ -58,14 +58,14 @@ fn env_builtin_passes_argv_zero_verbatim() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create issue1276 scratch dir");
     let probe = dir.join("rbprobe");
-    std::fs::copy(env!("CARGO_BIN_EXE_rubash"), &probe).expect("copy rubash as rbprobe");
+    std::fs::copy(env!("CARGO_BIN_EXE_forkless"), &probe).expect("copy rubash as rbprobe");
     std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755))
         .expect("chmod rbprobe");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, "env rbprobe -c 'echo \"zero=$0\"'\n")
         .expect("write probe script");
     let path = format!("{}:/usr/bin:/bin", dir.display());
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())

@@ -593,7 +593,7 @@ fn test_leading_redirects_apply_to_simple_command() {
     let _cwd_guard = CwdGuard::take();
     let output_path = "target/rubash-leading-redirect-output.txt";
     let error_path = "target/rubash-leading-redirect-error.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     let _ = fs::remove_file(error_path);
     let input = format!("> {output_path} echo out; 2> {error_path} {rubash} -c 'printf err >&2'");
@@ -616,7 +616,7 @@ fn test_leading_combined_redirects_apply_to_simple_command() {
     let _cwd_guard = CwdGuard::take();
     let output_path = "target/rubash-leading-combined-redirect-output.txt";
     let append_path = "target/rubash-leading-combined-append-output.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     fs::write(append_path, "first\n").unwrap();
     let input = format!(
@@ -645,7 +645,7 @@ fn test_leading_process_substitution_redirects_apply_to_simple_command() {
     let _cwd_guard = CwdGuard::take();
     let output_path = "target/rubash-leading-process-substitution-output.txt";
     let combined_path = "target/rubash-leading-combined-process-substitution-output.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     let _ = fs::remove_file(combined_path);
     let input = format!(
@@ -1573,7 +1573,7 @@ fn test_embedded_input_process_substitution_rewrites_external_argument() {
     let _cwd_guard = CwdGuard::take();
     let output_path = "target/rubash-embedded-process-substitution-output.txt";
     let side_path = "target/rubash-embedded-process-substitution-side.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     let _ = fs::remove_file(side_path);
     let input = format!(
@@ -1601,7 +1601,7 @@ fn test_multiple_embedded_input_process_substitutions_rewrite_one_word() {
     let output_path = "target/rubash-multiple-embedded-process-substitution-output.txt";
     let first_side_path = "target/rubash-multiple-embedded-process-substitution-first.txt";
     let second_side_path = "target/rubash-multiple-embedded-process-substitution-second.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     let _ = fs::remove_file(first_side_path);
     let _ = fs::remove_file(second_side_path);
@@ -3810,7 +3810,7 @@ fn test_readonly_dynamic_fd_cli_stderr_matches_gnu() {
         ),
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .output()
         .unwrap();

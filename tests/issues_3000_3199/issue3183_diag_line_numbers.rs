@@ -18,7 +18,7 @@ fn run_script_file(script: &str) -> (String, String, Option<i32>) {
     let path =
         std::env::temp_dir().join(format!("rubash_issue3183_{}_{}.sh", std::process::id(), n));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");

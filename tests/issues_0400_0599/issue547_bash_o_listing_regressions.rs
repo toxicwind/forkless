@@ -11,7 +11,7 @@
 use std::process::Command;
 
 fn run(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .args(args)
         .output()
@@ -73,7 +73,7 @@ fn dash_o_with_a_bad_name_still_fails() {
     // name`, exit 2 — with the invocation name in both slots (rubash#3254:
     // GNU prints argv[0] verbatim, and the harness invokes by full path).
     let (stdout, stderr, rc) = run(&["-o", "badname"]);
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     assert_eq!(stdout, "");
     assert_eq!(
         stderr,

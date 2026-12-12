@@ -30,7 +30,7 @@ fn run(tag: &str, files: &[(&str, &str)], main: &str) -> (String, String, Option
     for (name, body) in files {
         std::fs::write(dir.join(name), body).expect("write fixture");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg(main)
         .output()

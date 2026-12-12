@@ -2,6 +2,7 @@
 //! (rubash#4202: one test binary per issue range). Add a pin for an
 //! issue in this range as a module here, not as a new top-level
 //! `tests/issueNNNN_*.rs` stem.
+#![allow(dead_code, unused)]
 
 #[path = "issues_4400_4599/issue4419_quoted_at_slice.rs"]
 mod issue4419_quoted_at_slice;

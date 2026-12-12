@@ -40,7 +40,7 @@ fn run_script_stdin(script: &str, stdin_bytes: &[u8]) -> (String, String, Option
     let dir = scratch("script");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

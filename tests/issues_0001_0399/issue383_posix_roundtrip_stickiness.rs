@@ -43,7 +43,7 @@ fn run_rubash_script(script: &str) -> RunOutcome {
         .expect("write probe script");
     drop(file);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -59,7 +59,7 @@ fn run_rubash_script(script: &str) -> RunOutcome {
 }
 
 fn run_rubash_args(args: &[&str]) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

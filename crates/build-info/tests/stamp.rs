@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rubash_build_info::{dirty_suffix_for_checkout, revision_label_for_checkout};
+use forkless_build_info::{dirty_suffix_for_checkout, revision_label_for_checkout};
 
 /// A throwaway git repo that cleans up after itself.
 struct FixtureRepo {

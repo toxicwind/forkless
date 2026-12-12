@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 #[cfg(unix)]
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 
 /// Command resolution keeps a process-global cache with a single
 /// fingerprint slot (executor/path.rs, rubash#159), and its
@@ -65,7 +65,7 @@ mod probe {
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
-    use rubash::api::Session;
+    use forkless::api::Session;
 
     /// A directory holding probe `cat`/`sed` executables plus the
     /// count file they append to.
@@ -130,7 +130,7 @@ mod probe {
         // Purge any hash-table entries leaked through the
         // process-global lookup cache by earlier tests in this
         // binary (see the SERIAL note at the top of the file).
-        let _ = session.run("hash -r", &rubash::api::RunOptions::default());
+        let _ = session.run("hash -r", &forkless::api::RunOptions::default());
         if !layer_on {
             session
                 .executor_mut()

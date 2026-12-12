@@ -26,7 +26,7 @@ fn run_script_locale(script: &str, locale: &str) -> String {
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .env("LC_ALL", locale)
         .env("TMPDIR", &dir)
@@ -97,7 +97,7 @@ fn lone_invalid_byte_stays_one_octal_escape() {
 }
 
 #[test]
-fn atQ_control_unchanged() {
+fn at_q_control_unchanged() {
     // ${x@Q} is a different quoter (already byte-correct on both shells).
     let script = "x=$'\\302\\202'; printf '%s\\n' \"${x@Q}\"\n";
     let stdout = run_script_locale(script, "C.UTF-8");

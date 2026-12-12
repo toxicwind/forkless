@@ -26,7 +26,7 @@ use std::process::Command;
 /// Windows drive spellings render POSIX-style (`D:/...` -> `/d/...`),
 /// while Unix paths pass through unchanged.
 fn invocation_display_name() -> String {
-    rubash::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_rubash").replace('\\', "/"))
+    forkless::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_forkless").replace('\\', "/"))
 }
 
 fn scratch(tag: &str) -> std::path::PathBuf {
@@ -45,7 +45,7 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("file");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .output()
@@ -109,7 +109,7 @@ fn issue1768_dash_c_command_not_found_uses_shell_name() {
     // get_name_for_error uses verbatim (`-c <cmd> bash` prints
     // `bash: line 1: ...`).
     let dir = scratch("dashc-explicit");
-    let explicit = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let explicit = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "/nonexistent-cmd-xyz", "bash"])
         .current_dir(&dir)
         .output()
@@ -129,7 +129,7 @@ fn issue1768_dash_c_command_not_found_uses_shell_name() {
     // path is the POSIX display form; invocation_display_name is the
     // identity on Unix.
     let dir = scratch("dashc-invocation");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "/nonexistent-cmd-xyz"])
         .current_dir(&dir)
         .output()
@@ -151,7 +151,7 @@ fn issue1768_stdin_command_not_found_uses_invocation_name() {
     // one — shell.c:1613's rebind is the script-FILE path only).
     use std::io::Write;
     let dir = scratch("stdin");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -167,7 +167,7 @@ fn issue1768_stdin_command_not_found_uses_invocation_name() {
     let output = child.wait_with_output().expect("wait rubash stdin");
     let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-    let invocation = env!("CARGO_BIN_EXE_rubash");
+    let invocation = env!("CARGO_BIN_EXE_forkless");
     assert!(
         stderr.starts_with(&format!("{invocation}: line 1: /nonexistent-cmd-xyz: ")),
         "stderr: {stderr}"

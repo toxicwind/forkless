@@ -34,9 +34,9 @@
 
 #![cfg(unix)]
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::fs;
 use std::sync::{Arc, Barrier};
 

@@ -32,6 +32,7 @@
 //!
 //! Debug builds only: the verifier and the read paths it guards are
 //! `debug_assertions`/dev-profile code.
+#![allow(dead_code, unused)]
 
 // The verifier entry points (`verify_typed_cells_forced`) exist only
 // under `debug_assertions`, so this whole target is gated to match:
@@ -44,9 +45,9 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::process::Command;
 use std::sync::Mutex;
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 /// Serializes the tests in this file: the in-process executor writes the
 /// real process environment (`set_process_env`), which a concurrently
@@ -399,7 +400,7 @@ fn typed_cell_mirror_coherence_survives_random_writes() {
 #[test]
 fn default_assignment_grows_array_length() {
     let _lock = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             r#"a=(one two); echo "${a[5]=Z}"; echo "count=${#a[@]}""#,

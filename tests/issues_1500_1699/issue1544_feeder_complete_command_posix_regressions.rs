@@ -43,7 +43,7 @@ impl Scratch {
     fn rubash_file(&self, script: &str) -> (String, String, Option<i32>) {
         let file = self.0.join("case.sh");
         fs::write(&file, script).expect("write script");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&file)
             .current_dir(&self.0)
             .env_clear()
@@ -62,7 +62,7 @@ impl Scratch {
     fn rubash_file_posix(&self, script: &str) -> (String, String, Option<i32>) {
         let file = self.0.join("case.sh");
         fs::write(&file, script).expect("write script");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("--posix")
             .arg(&file)
             .current_dir(&self.0)
@@ -87,7 +87,7 @@ impl Drop for Scratch {
 
 /// `-c` form under a cleared environment.
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env_clear()
@@ -103,7 +103,7 @@ fn rubash_c(script: &str) -> (String, String, Option<i32>) {
 
 /// stdin form: the script is piped to a bare `rubash`.
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

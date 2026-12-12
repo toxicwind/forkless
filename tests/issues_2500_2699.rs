@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_2500_2699/issue2500_export_function_render.rs"]
 mod issue2500_export_function_render;
 #[path = "issues_2500_2699/issue2502_pipeline_alias_delivery_regressions.rs"]

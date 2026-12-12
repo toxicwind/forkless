@@ -26,7 +26,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_c_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .output()
@@ -86,7 +86,7 @@ fn issue1590_exec_move_closes_source_wholesale() {
 #[test]
 fn issue1590_exec_close_is_visible_to_spawned_children() {
     let dir = scratch("close-child");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let script = format!(
         "printf 'data\\n' > d; exec 3<d; exec 3>&-; \"{exe}\" -c 'cat <&3'; echo \"rc=$?\""
     );

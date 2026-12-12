@@ -11,10 +11,10 @@
 use std::process::Command;
 
 fn rubash_with_self(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
-        .env("SELF", env!("CARGO_BIN_EXE_rubash"))
+        .env("SELF", env!("CARGO_BIN_EXE_forkless"))
         .env_remove("BASH_ENV")
         .env_remove("WINUXSH_ROOT")
         .output()
@@ -47,5 +47,5 @@ fn exec_dash_a_login_style_name() {
 fn exec_without_dash_a_keeps_invoked_path() {
     let (stdout, _, code) = rubash_with_self("exec \"$SELF\" -c 'echo zero=$0'");
     assert_eq!(code, Some(0));
-    assert_eq!(stdout, format!("zero={}\n", env!("CARGO_BIN_EXE_rubash")));
+    assert_eq!(stdout, format!("zero={}\n", env!("CARGO_BIN_EXE_forkless")));
 }

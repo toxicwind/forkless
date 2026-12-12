@@ -27,7 +27,7 @@ struct Run {
 }
 
 fn run_arg0(arg0: &str, args: &[&str]) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg0(arg0)
         .args(args)
         .env_clear()
@@ -107,7 +107,7 @@ fn issue2714_explicit_dollar_zero_still_wins() {
 /// path does the same.
 #[test]
 fn issue2714_default_invocation_reports_its_own_path() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "echo ${v:?x}"])
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -116,7 +116,7 @@ fn issue2714_default_invocation_reports_its_own_path() {
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     assert_eq!(
         stderr,
-        format!("{}: line 1: v: x\n", env!("CARGO_BIN_EXE_rubash"))
+        format!("{}: line 1: v: x\n", env!("CARGO_BIN_EXE_forkless"))
     );
     assert_eq!(output.status.code(), Some(127));
 }
@@ -130,7 +130,7 @@ fn issue2714_script_file_prolog_stays_the_script_name() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
     std::fs::write(dir.join("s1.sh"), "echo ${v:?boom}\n").expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg0("./sh")
         .current_dir(&dir)
         .arg("s1.sh")

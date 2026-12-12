@@ -57,8 +57,8 @@ fn program_file(name: &str, source: &str) -> (std::path::PathBuf, String) {
 /// the program path normalized to `<PROG>`).
 fn run_cli(program: &str, commands: &str) -> (i32, String) {
     let out = SharedOut(std::sync::Arc::new(Mutex::new(Vec::new())));
-    let status = rubash::run_debug_cli_with_stream(
-        rubash::DebugCliPreset {
+    let status = forkless::run_debug_cli_with_stream(
+        forkless::DebugCliPreset {
             program: Some(program.to_string()),
             args: Vec::new(),
             startup_file: None,

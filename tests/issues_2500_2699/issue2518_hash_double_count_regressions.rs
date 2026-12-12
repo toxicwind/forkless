@@ -66,7 +66,7 @@ fn declined_emulation_consult_counts_one_hash_hit() {
     let dir = tempdir("declined");
     let script = dir.join("probe.sh");
     std::fs::write(&script, PROBE).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .env_remove("BASH_ENV")
@@ -105,7 +105,7 @@ hash | while read -r hits path; do case \"$path\" in */mkdir|*/mkdir.exe) echo \
 ",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .env_remove("BASH_ENV")

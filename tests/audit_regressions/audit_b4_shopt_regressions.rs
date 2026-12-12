@@ -9,7 +9,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn shell_bin() -> std::path::PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return std::path::PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {
@@ -71,9 +71,17 @@ fn run_file(script: &str) -> (i32, String, String) {
     )
 }
 
+static TEMP_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 fn tempfile_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("rubash-audit-b4-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    // Unique per call: run_file() callers run in parallel threads of one
+    // process, and a fixed per-tag root let them overwrite each other's
+    // case.sh (forkless Slice 0 race fix; upstream used a fixed root).
+    let dir = std::env::temp_dir().join(format!(
+        "forkless-audit-b4-{tag}-{}-{}",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
     std::fs::create_dir_all(&dir).expect("mkdir temp");
     dir
 }

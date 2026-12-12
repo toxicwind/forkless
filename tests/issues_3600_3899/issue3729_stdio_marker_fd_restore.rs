@@ -64,7 +64,7 @@ fn scratch(tag: &str) -> PathBuf {
 fn run_driver(tag: &str, driver: &str) -> (String, String, Option<i32>) {
     let dir = scratch(tag);
     std::fs::write(dir.join("driver.sh"), driver).expect("write driver");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("driver.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -86,7 +86,7 @@ fn rubash_deadline(
     script: &str,
     deadline: Duration,
 ) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)

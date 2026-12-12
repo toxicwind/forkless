@@ -31,7 +31,7 @@ fn run_script(body: &str) -> RunOutcome {
     std::fs::create_dir_all(&dir).expect("create issue3388 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, body).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -47,7 +47,7 @@ fn run_script(body: &str) -> RunOutcome {
 }
 
 fn run_dash_c(script: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

@@ -38,7 +38,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_args(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .output()
         .expect("run rubash");
@@ -72,7 +72,7 @@ fn issue_1039_set_p_cd_through_symlink_prints_physical_path() {
     let base = std::fs::canonicalize(&dir).expect("canonicalize scratch");
     std::fs::create_dir(base.join("rdir")).expect("mkdir rdir");
     symlink("rdir", base.join("ldir")).expect("symlink ldir -> rdir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "set -P; cd ldir; pwd; cd ..; set +P; cd ldir; pwd"])
         .current_dir(&base)
         .output()
@@ -117,7 +117,7 @@ fn issue_1056_bare_set_lists_function_definitions() {
 fn issue_1228_startup_dollar_zero_honors_argv0() {
     use std::os::unix::process::CommandExt;
     for argv0 in ["hello", "-hello"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg0(argv0)
             .args(["-c", "echo zero=[$0]"])
             .output()

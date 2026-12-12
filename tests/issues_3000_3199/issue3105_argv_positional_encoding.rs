@@ -36,7 +36,7 @@ const CARRIER_ARG: &str = "f\u{1c}g";
 const CARRIER_BYTES: &[u8] = b"f\x1cg";
 
 fn run_rubash(args: &[String], stdin_text: Option<&str>, extra_env: &[(&str, &str)]) -> Vec<u8> {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env("LC_ALL", "C.UTF-8")
         .stdout(Stdio::piped())
@@ -164,7 +164,7 @@ fn argv_marker_zone_char_kept_verbatim() {
 /// Host API face: `StateViews::set_positional` takes raw data.
 #[test]
 fn session_set_positional_keeps_carrier_byte() {
-    use rubash::api::{RunOptions, Session};
+    use forkless::api::{RunOptions, Session};
     let dir = std::env::temp_dir().join(format!("rubash-3105-api-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let mut session = Session::builder()
@@ -190,7 +190,7 @@ fn session_set_positional_keeps_carrier_byte() {
 /// (api/session.rs) takes the same raw-data contract.
 #[test]
 fn session_direct_set_positional_keeps_carrier_byte() {
-    use rubash::api::{RunOptions, Session};
+    use forkless::api::{RunOptions, Session};
     let dir = std::env::temp_dir().join(format!("rubash-3105-api2-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let mut session = Session::builder()
@@ -214,8 +214,8 @@ fn session_direct_set_positional_keeps_carrier_byte() {
 /// carries raw host argv; the apply boundary encodes.
 #[test]
 fn invocation_positional_params_keep_carrier_byte() {
-    use rubash::executor::Executor;
-    use rubash::invocation::ShellInvocation;
+    use forkless::executor::Executor;
+    use forkless::invocation::ShellInvocation;
     let dir = std::env::temp_dir().join(format!("rubash-3105-inv-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let out_path = dir.join("p.bin");
@@ -234,7 +234,7 @@ fn invocation_positional_params_keep_carrier_byte() {
         "printf '%s' \"$1\" > \"{}\"",
         out_path.to_string_lossy().replace('\\', "/")
     );
-    let ast = rubash::parser::parse(&rubash::lexer::tokenize(&script));
+    let ast = forkless::parser::parse(&forkless::lexer::tokenize(&script));
     executor.execute_ast(&ast).expect("probe runs");
     let bytes = std::fs::read(&out_path).expect("output file");
     assert_eq!(bytes, CARRIER_BYTES);

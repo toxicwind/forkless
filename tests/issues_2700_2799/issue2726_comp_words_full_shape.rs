@@ -23,9 +23,9 @@
 //!   cur `x` (the token whose span holds the sentinel claims it)
 //! - `X=1 mycmd sp` -> [mycmd sp] (assignments are not in the list)
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

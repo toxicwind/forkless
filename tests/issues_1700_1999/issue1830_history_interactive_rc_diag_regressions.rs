@@ -48,7 +48,7 @@ fn interactive_histfile_null_rc_and_append_diag_match_gnu() {
     let dir = tempdir("interactive");
     let home = dir.join("home");
     std::fs::create_dir_all(&home).expect("create home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()
@@ -131,7 +131,7 @@ struct FileProvider {
     entries: Vec<String>,
 }
 
-impl rubash::history::HistoryProvider for FileProvider {
+impl forkless::history::HistoryProvider for FileProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -184,7 +184,7 @@ impl rubash::history::HistoryProvider for FileProvider {
 
 #[test]
 fn provider_path_histfile_null_rc_and_append_diag_match_gnu() {
-    use rubash::executor::Executor;
+    use forkless::executor::Executor;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -218,7 +218,7 @@ history -r {d}/nodir/f 2>e_f.txt
 echo \"F rc=$?\" >> rc.txt
 "
     );
-    let code = rubash::script_driver::run_source(&mut executor, &script, true);
+    let code = forkless::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0, "the driver run itself must complete");
 
     let rc = std::fs::read_to_string(dir.join("rc.txt")).expect("rc capture");

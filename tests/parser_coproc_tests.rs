@@ -1,5 +1,6 @@
-use rubash::lexer::tokenize;
-use rubash::parser::{parse, CoprocBodyKind, LoopKind, QuoteKind};
+#![allow(dead_code, unused)]
+use forkless::lexer::tokenize;
+use forkless::parser::{parse, CoprocBodyKind, LoopKind, QuoteKind};
 
 #[test]
 fn test_coproc_records_script_line() {
@@ -128,7 +129,7 @@ fn test_coproc_simple_command_records_word_metadata() {
     assert!(coproc.word_metadata[2].pathname_patterns.is_empty());
     // wt44/parse4: word-quote records re-derive at the consumer.
     assert_eq!(
-        rubash::parser::word_quotes_in_raw_public(&coproc.word_metadata[2].raw)[0].kind,
+        forkless::parser::word_quotes_in_raw_public(&coproc.word_metadata[2].raw)[0].kind,
         QuoteKind::Double
     );
 }

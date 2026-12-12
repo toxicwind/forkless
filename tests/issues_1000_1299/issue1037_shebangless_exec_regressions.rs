@@ -37,7 +37,7 @@ fn write_executable(dir: &std::path::Path, name: &str, body: &str) {
 fn run_parent(dir: &std::path::Path, parent_body: &str) -> (Option<i32>, String, String) {
     let parent = dir.join("parent.sh");
     std::fs::write(&parent, parent_body).expect("write parent script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&parent)
         .current_dir(dir)
         .stdin(Stdio::null())

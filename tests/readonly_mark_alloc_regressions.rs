@@ -9,13 +9,14 @@
 //!
 //! The allocation assertions need `--features alloc-counter` (the
 //! rubash#2812 facility); the default build keeps a presence test only.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 #[cfg(not(feature = "alloc-counter"))]
 #[test]
 fn readonly_mark_pin_present_in_default_build() {
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(bin)
         .args(["-c", "readonly z=1; readonly z; echo $z"])
         .output()
@@ -29,7 +30,7 @@ mod alloc_counter_enabled {
     use super::*;
 
     fn alloc_count_for(script: &str) -> u64 {
-        let bin = env!("CARGO_BIN_EXE_rubash");
+        let bin = env!("CARGO_BIN_EXE_forkless");
         let output = Command::new(bin)
             .env("RUBASH_ALLOC_STATS", "1")
             .args(["-c", script])

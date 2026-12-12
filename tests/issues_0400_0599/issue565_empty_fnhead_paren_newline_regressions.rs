@@ -27,7 +27,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_stdin(script: &str) -> (String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -43,7 +43,7 @@ fn rubash_stdin(script: &str) -> (String, Option<i32>) {
     // The stdin driver binds argv[0] as the diagnostic program name, so the
     // harness normalizes the test executable's path to `bash` exactly like
     // the issue551 harness (GNU's own program name is `bash`).
-    let exe = env!("CARGO_BIN_EXE_rubash").to_string();
+    let exe = env!("CARGO_BIN_EXE_forkless").to_string();
     (
         String::from_utf8_lossy(&output.stderr)
             .replace(&exe, "bash")
@@ -97,7 +97,7 @@ fn function_name_paren_empty_body_names_newline() {
 /// GNU's end-of-input reports the virtual newline token.
 #[test]
 fn eof_without_newline_still_names_newline() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "[ ("])
         .output()
         .expect("run rubash -c");
@@ -177,7 +177,7 @@ fn real_function_definitions_unchanged() {
         "f () { echo body; }\nf\necho after\n",
         "f ( ) { echo body; }\nf\necho after\n",
     ] {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

@@ -36,7 +36,7 @@ struct Run {
 }
 
 fn run(script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -66,7 +66,7 @@ fn assert_subscript_unbound(script: &str, name: &str) {
         out.stderr,
         format!(
             "{}: line 1: {name}: unbound variable\n",
-            env!("CARGO_BIN_EXE_rubash")
+            env!("CARGO_BIN_EXE_forkless")
         ),
         "{script} -> stderr {:?}",
         out.stderr

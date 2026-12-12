@@ -38,7 +38,7 @@ struct Outcome {
 /// the executor-level alias guard lives), running in `cwd` so `source`
 /// operands resolve.
 fn run_stdin_script_in(cwd: &Path, script: &str) -> Outcome {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--noprofile", "--norc"])
         .current_dir(cwd)
         .env("HOME", cwd)
@@ -73,7 +73,7 @@ fn run_stdin_script_in(cwd: &Path, script: &str) -> Outcome {
 /// expands aliases at text level against the live table and never consults
 /// the marker guard).
 fn run_dash_c_in(cwd: &Path, script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--noprofile", "--norc", "-c", script])
         .current_dir(cwd)
         .env("HOME", cwd)

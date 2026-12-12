@@ -29,7 +29,7 @@ fn arith_error_in_quoted_comsub_reports_real_error() {
          b=$( echo \"q:$((1%0))\" ); echo \"got2=[$b] rc=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

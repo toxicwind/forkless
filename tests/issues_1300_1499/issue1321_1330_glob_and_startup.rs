@@ -10,7 +10,7 @@ use std::io::Write;
 use std::process::Command;
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -125,7 +125,7 @@ fn export_n_still_performs_assignment() {
 
 #[test]
 fn clean_env_startup_namespace() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .arg("-c")
         .arg("declare -p TERM; export -p | grep -E ' (PATH|SHELL)=' | wc -l; set | grep -c COMP_WORDBREAKS")

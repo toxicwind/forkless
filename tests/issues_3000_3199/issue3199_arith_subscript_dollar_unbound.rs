@@ -22,7 +22,7 @@
 //!   (jump_to_top_level FORCE_EOF) with exit status 127, so no
 //!   trailing command runs.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8`,
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8`,
 //! following the adjacent #3132 pin (issue2654). stderr is matched by
 //! substring (`{name}: unbound variable`) so the shell's error prefix
 //! stays free.
@@ -49,7 +49,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

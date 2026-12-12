@@ -29,7 +29,7 @@ fn bang_after_set_plus_h_is_literal_in_scripts() {
         "set +H\necho \"history expansion disabled: !!\"\necho reached the next line\n",
     )
     .expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()

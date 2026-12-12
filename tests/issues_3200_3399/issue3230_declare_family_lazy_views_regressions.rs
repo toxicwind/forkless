@@ -32,7 +32,7 @@ use std::time::{Duration, Instant};
 
 fn rubash_timed(script: &str) -> (String, String, Option<i32>, Duration) {
     let t0 = Instant::now();
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -106,7 +106,7 @@ fn run_script(script: &str) -> (String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(std::process::Stdio::null())
         .env_clear()

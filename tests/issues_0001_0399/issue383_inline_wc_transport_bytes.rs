@@ -19,7 +19,7 @@
 use std::process::Command;
 
 fn run(cmd: &str) -> (String, i32) {
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let out = Command::new(exe)
         .arg("-c")
         .arg(cmd)

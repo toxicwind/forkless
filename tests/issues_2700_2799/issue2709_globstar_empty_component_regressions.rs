@@ -41,7 +41,7 @@ fn run_in_tree(tag: &str, body: &str) -> (String, bool) {
     std::fs::write(fix.join("x/y/z.txt"), "").expect("fixture file");
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("../probe.sh")
         .current_dir(&fix)
         .stdin(Stdio::null())

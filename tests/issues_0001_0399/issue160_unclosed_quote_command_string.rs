@@ -27,7 +27,7 @@
 use std::process::Command;
 
 fn run_c(command: &str) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(command)
         .output()
@@ -136,7 +136,7 @@ fn complete_prefix_lines_execute_before_diagnostic() {
 /// prefix (error.c get_name_for_error -> $0).
 #[test]
 fn command_name_word_becomes_diagnostic_prefix() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("echo \"x")
         .arg("myzero")

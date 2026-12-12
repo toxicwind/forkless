@@ -30,7 +30,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_rubash(script: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .output()
         .expect("spawn rubash");
@@ -44,7 +44,7 @@ fn run_rubash(script: &str) -> (Option<i32>, String, String) {
 /// Run `rubash -i` with piped stdin — the engine-side stdin driver that
 /// niubash#483 reports skips every host normalizer.
 fn run_rubash_piped_i(lines: &str) -> (Option<i32>, String, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

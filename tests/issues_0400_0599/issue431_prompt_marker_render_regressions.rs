@@ -15,7 +15,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(stdin: &[u8], env: &[(&str, &str)]) -> Vec<u8> {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["--norc", "-i"])
         .env_remove("PS1")
         .stdin(Stdio::piped())

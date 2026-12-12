@@ -1,2 +1,6 @@
-[env]
-RUST_TEST_THREADS = { value = "1", force = true }
+# Cargo aliases: encode the `--` boundary permanently (cargo takes ONE
+# TESTNAME positional; libtest takes MANY filters after `--`). Invoke the
+# verb, never reconstruct the grammar.
+[alias]
+pathcluster = "test --lib -- pathmatrix data_primary windows_virtual"
+fulltest = "test --workspace"

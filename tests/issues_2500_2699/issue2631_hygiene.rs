@@ -15,7 +15,7 @@ fn issue2631_pwd_keeps_uppercase_path_spelling() {
     let dir = std::env::temp_dir().join(format!("rubash-2631-Upper-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create uppercase scratch dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("pwd")
         .current_dir(&dir)

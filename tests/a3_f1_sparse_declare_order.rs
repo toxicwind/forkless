@@ -5,11 +5,12 @@
 //! GNU bash 5.3.20 oracle behavior (script-file probes, twice confirmed):
 //! - `a[5]=x; a[2]=y; declare -p a` -> `declare -a a=([2]="y" [5]="x")`
 //! The pre-fix build printed `([5]="x" [2]="y")`.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

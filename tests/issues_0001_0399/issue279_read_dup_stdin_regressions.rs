@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn run_stdin(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -99,7 +99,7 @@ IFS= read -r k <&8; echo \"rc=$? k=[$k]\"
             .as_nanos()
     ));
     std::fs::create_dir_all(&sandbox).expect("create sandbox");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(&sandbox)
         .arg(&path)
         .stdin(Stdio::piped())

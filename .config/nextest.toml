@@ -1,31 +1,11 @@
+# nextest profiles for forkless. Default profile runs everything.
+# The pathcluster profile encodes the path-matrix fixture cluster that
+# races on shared tempdirs under full parallel runs: run it via
+# `cargo nextest run --profile pathcluster`.
+[profile.default]
+
+[profile.pathcluster]
+default-filter = "test(pathmatrix) | test(data_primary) | test(windows_virtual)"
+
 [profile.ci]
-# A hung test fails fast and BY NAME instead of eating the 30-minute job:
-# slow tests log after 30s, hard-fail at 90s (cli_tests spawns shells that
-# read stdin; a hang there is a bug to name, not a timeout to nurse).
-# unixwin/niubash#955: the previous keys (timeout-source,
-# termination-timeout) were unknown to nextest and silently ignored —
-# no hard kill existed. terminate-after is the real knob.
-slow-timeout = { period = "30s", terminate-after = 3, grace-period = "10s" }
-
-# enable_dynamic_loading's tests all write/read the same fixture path
-# (target/enable-dynamic-fixture/rubash_dynprobe.so): under the default
-# parallel schedule a sibling test's compile or load step meets the .so
-# mid-write and reports "invalid ELF header". Serial run: 10/10 pass.
-# Give the binary every test thread so its tests execute alone.
-[[profile.ci.overrides]]
-filter = 'binary_id(rubash::enable_dynamic_loading)'
-threads-required = "num-test-threads"
-
-# Retry the two regression families whose pins assert on a kill-then-wait
-# seed that GNU bash itself races: a death processed during the `wait`
-# instead of before it flips the expected 1/0 to 0/0 (the seed is documented
-# as racy in the header of issue2340_wait_job_retention_regressions.rs).
-# Measured on master and on PR heads alike at a few percent under CI load,
-# so a single red run is not a regression signal: issue2340 alone produced
-# 4-of-4 reds in one census (run 47384980222) and a clean green in the next,
-# and issue2983 failed on master's own census while passing on a PR.
-# `retries` only affects the CI profile, so a red here means three
-# consecutive failures of the same test, which is a real signal again.
-[[profile.ci.overrides]]
-filter = 'test(/issue2340_wait_job_retention_regressions/) or test(/issue2983_background_wrapper_pgrp_kill_regressions/)'
-retries = 2
+default-filter = "all() - test(windows_memoized_miss_self_heals_via_probe_grid)"

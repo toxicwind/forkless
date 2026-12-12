@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn rubash_in(script: &str, cwd: &Path) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(cwd)
@@ -43,7 +43,7 @@ fn rubash(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_args(args: &[&str], cwd: &Path) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .current_dir(cwd)
         .output()
@@ -434,7 +434,7 @@ fn case_clause_redirects() {
 fn select_body_redirect() {
     use std::io::Write as _;
     let dir = scratch_dir("select");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             "select s in a b; do echo \"picked:$s\"; break; done >f",

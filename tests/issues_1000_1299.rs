@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_1000_1299/issue1011_embedded_at_slice_regressions.rs"]

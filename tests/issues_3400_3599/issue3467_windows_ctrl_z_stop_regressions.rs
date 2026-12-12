@@ -75,7 +75,7 @@ const SETTLE_LIMIT: Duration = Duration::from_secs(35);
 #[cfg(windows)]
 mod windows_faces {
     use super::*;
-    use rubash::api::{Flow, RunOptions, Session};
+    use forkless::api::{Flow, RunOptions, Session};
     use std::path::{Path, PathBuf};
 
     /// The real rubash binary beside the test binary (same derivation
@@ -89,7 +89,7 @@ mod windows_faces {
         if candidate.is_file() {
             return candidate;
         }
-        PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+        PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
     }
 
     fn scratch(tag: &str) -> PathBuf {
@@ -268,7 +268,7 @@ mod windows_faces {
                         // niubash#1139: the host consumes the key record on
                         // this answer, so the pin asserts it too — a stop
                         // scenario must report "a wait took it".
-                        answers.push((index, rubash::script_driver::inject_console_ctrl_z()));
+                        answers.push((index, forkless::script_driver::inject_console_ctrl_z()));
                     }
                     Inject::ShellTstp => {
                         let mut peer = Session::builder().build().expect("peer session builds");
@@ -748,7 +748,7 @@ mod windows_faces {
 #[cfg(unix)]
 mod unix_faces {
     use super::*;
-    use rubash::api::{RunOptions, Session};
+    use forkless::api::{RunOptions, Session};
 
     /// The unix sleep is a real child since #3488: it still runs to
     /// natural completion with status 0.
@@ -853,7 +853,7 @@ mod unix_faces {
         let _guard = serial();
         let mut answer = None;
         let (status, elapsed, alive) = run_with_injection("unix-console", 3, || {
-            let accepted = rubash::script_driver::inject_console_ctrl_z();
+            let accepted = forkless::script_driver::inject_console_ctrl_z();
             answer = Some(accepted);
             accepted
         });

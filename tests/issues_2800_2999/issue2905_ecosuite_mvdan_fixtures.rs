@@ -62,7 +62,7 @@ fn run_rubash(args: &[&str], fixture: &std::path::Path) -> (String, Option<i32>)
             .unwrap_or_default()
     ));
     std::fs::create_dir_all(&scratch).expect("scratch dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .arg(fixture)
         .current_dir(&scratch)

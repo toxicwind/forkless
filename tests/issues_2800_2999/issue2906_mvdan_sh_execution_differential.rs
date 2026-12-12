@@ -58,7 +58,7 @@ fn legacy_dir() -> PathBuf {
 }
 
 fn rubash_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_rubash")
+    env!("CARGO_BIN_EXE_forkless")
 }
 
 /// One ledger row: parse rc, exec expectation, expected stdout (hex).

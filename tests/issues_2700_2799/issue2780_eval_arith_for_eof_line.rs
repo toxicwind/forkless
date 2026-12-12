@@ -27,7 +27,7 @@ fn run_file_env(tag: &str, script: &[u8], extra_env: &[(&str, &str)]) -> Run {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
     std::fs::write(dir.join("case.sh"), script).expect("write fixture");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .current_dir(&dir)
         .arg("case.sh")
@@ -47,7 +47,7 @@ fn run_file_env(tag: &str, script: &[u8], extra_env: &[(&str, &str)]) -> Run {
 }
 
 fn run_c(script: &str) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-c")
         .arg(script)
@@ -69,7 +69,7 @@ fn run_c(script: &str) -> Run {
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     #[cfg(windows)]
     let stderr = {
-        let exe = env!("CARGO_BIN_EXE_rubash");
+        let exe = env!("CARGO_BIN_EXE_forkless");
         let slashed = exe.replace('\\', "/");
         let mut normalized = stderr.replace(exe, "bash").replace(&slashed, "bash");
         if let Some(drive) = slashed.chars().next().filter(|c| c.is_ascii_alphabetic()) {

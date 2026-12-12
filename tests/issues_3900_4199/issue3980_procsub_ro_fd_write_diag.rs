@@ -55,7 +55,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn run_script(dir: &Path, script: &str) -> Run {
     let script_path = dir.join("case.sh");
     fs::write(&script_path, script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(dir)
         .stdin(Stdio::null())

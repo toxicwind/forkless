@@ -35,7 +35,7 @@ fn run_script(body: &str) -> (String, String, Option<i32>) {
         // LF only: the repo pins *.sh eol=lf (.gitattributes).
         file.write_all(body.as_bytes()).expect("write script");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

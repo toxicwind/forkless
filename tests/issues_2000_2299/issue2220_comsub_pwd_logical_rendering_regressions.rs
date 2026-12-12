@@ -25,7 +25,7 @@ fn rubash(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_in(dir: Option<&PathBuf>, script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script);
     if let Some(dir) = dir {
         cmd.current_dir(dir);

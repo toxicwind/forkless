@@ -38,7 +38,7 @@ struct Outcome {
 /// Run `rubash -c script`; the stderr lines lose their `<argv0>: line N: `
 /// prefix (it names the binary, which differs per checkout).
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

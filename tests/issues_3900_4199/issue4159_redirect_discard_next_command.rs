@@ -38,7 +38,7 @@ fn run_script(name: &str, script: &str) -> Run {
     std::fs::create_dir_all(&dir).expect("create probe dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .output()

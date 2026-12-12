@@ -16,6 +16,7 @@
 //! miss, single subscript evaluation, operator forms, and the
 //! `declare -p` shape after reads. Expectations verified
 //! byte-for-byte against GNU bash 5.3.20.
+#![allow(dead_code, unused)]
 
 use std::process::{Command, Stdio};
 
@@ -29,7 +30,7 @@ fn run_script_with_locale(script: &str, locale: Option<&str>) -> (Option<i32>, S
     std::fs::create_dir_all(&dir).expect("create perf-assoc scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .stdin(Stdio::null())

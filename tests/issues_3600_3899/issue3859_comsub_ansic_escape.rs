@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn rubash_c(script: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -26,7 +26,7 @@ fn rubash_script_file(script: &str) -> Output {
         nanos
     ));
     fs::write(&path, script).expect("write temp script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash script");

@@ -102,7 +102,7 @@ fn wait_child(mut child: std::process::Child) -> (String, String, Option<i32>) {
 /// imported; otherwise the wrapper shell's own cd exports
 /// PWD=$D/a, the stale-import shape.
 fn run_born_dead(dir: &Path, body: &str, unset_pwd: bool) -> (String, String, Option<i32>) {
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let wrapper = if unset_pwd {
         "cd \"$D/a\" && (cd ..; rmdir a) && exec env -u PWD \"$0\" -c \"$1\""
     } else {
@@ -128,7 +128,7 @@ fn run_born_dead(dir: &Path, body: &str, unset_pwd: bool) -> (String, String, Op
 /// Run rubash as a normal live-born process with its process cwd at
 /// `dir`, executing the script file `script` (already written).
 fn run_live(dir: &Path, script: &Path) -> (String, String, Option<i32>) {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(script)
         .current_dir(dir)
         .env_clear()
@@ -321,7 +321,7 @@ fn issue3268e_normal_birth_is_unchanged() {
     // Control (green before and after): a live birth prints its
     // directory, reads its files, and prints no shell-init line.
     let dir = scratch("normal");
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("pwd; cat f")
         .current_dir(&dir.0)

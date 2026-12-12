@@ -28,9 +28,9 @@
 //!   PS1='q"quote$dollar'       -> [q"quote]    (dq word: `"` is data)
 //!   mkdir d$x; PS1='\w'        -> .../d$x      (`\$` in \w data stays literal)
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));

@@ -36,7 +36,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

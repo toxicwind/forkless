@@ -24,7 +24,7 @@ fn read_u_uses_fd_from_same_command_redirect() {
         "printf 'l1\\n' > rudata.txt\nread -u 3 x 3< rudata.txt; echo \"rc=$? x=[$x]\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

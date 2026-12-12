@@ -16,7 +16,7 @@
 //!   chmod 600 -- --       -> rc 1, "cannot access '--'"
 //!   chmod -- -v f         -> rc 1, "invalid mode: '-v'"
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash` in a scratch dir,
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless` in a scratch dir,
 //! fixtures created with std::fs, modes read back with std::fs.
 //! `LC_ALL=C.UTF-8` is pinned on the child so the pin is hermetic
 //! under any ambient locale.
@@ -24,7 +24,7 @@
 use std::process::{Command, Stdio};
 
 fn run_full(dir: &std::path::Path, script: &str) -> (i32, Vec<u8>, Vec<u8>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .current_dir(dir)

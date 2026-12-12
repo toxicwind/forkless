@@ -27,7 +27,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     let path = dir.join("probe.sh");
     let mut file = std::fs::File::create(&path).expect("create probe");
     file.write_all(script.as_bytes()).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env("TMPDIR", &dir)
         .output()

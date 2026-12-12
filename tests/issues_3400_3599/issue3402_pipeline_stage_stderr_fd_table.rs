@@ -37,7 +37,7 @@ fn test_dir(name: &str) -> PathBuf {
 fn run(name: &str, script: &str) -> (String, String, Option<i32>, String) {
     let dir = test_dir(name);
     fs::write(dir.join("probe.sh"), script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .env_remove("BASH_ENV")

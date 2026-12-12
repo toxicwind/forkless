@@ -94,7 +94,7 @@ struct Session {
 /// The piped-`-i` probe shape (the issue433/issue451 harness contract):
 /// lines on stdin, stdin closed after them, GNU-styled probes.
 fn run_interactive(dir: &PathBuf, lines: &str) -> Session {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-i")
         .arg("--norc")
@@ -218,7 +218,7 @@ fn debug_trap_does_not_recurse_into_its_own_commands() {
         "trap 'echo MARK >> traplog; echo INNER $(echo x)' DEBUG\necho a\necho b\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(format!("source ./norec.sh"))
         .current_dir(&dir)
@@ -283,7 +283,7 @@ fn run_script(
 ) -> (Option<i32>, String) {
     std::fs::write(dir.join(sourced), sourced_body).expect("write sourced fixture");
     std::fs::write(dir.join(driver), body).expect("write driver");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(format!("./{driver}"))
         .current_dir(dir)
         .env_remove("PS1")

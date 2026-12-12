@@ -47,7 +47,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_stdin(script: &str) -> (String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -60,7 +60,7 @@ fn rubash_stdin(script: &str) -> (String, Option<i32>) {
         .write_all(script.as_bytes())
         .expect("write script");
     let output = child.wait_with_output().expect("run rubash");
-    let exe = env!("CARGO_BIN_EXE_rubash").to_string();
+    let exe = env!("CARGO_BIN_EXE_forkless").to_string();
     (
         String::from_utf8_lossy(&output.stderr)
             .replace(&exe, "bash")
@@ -159,7 +159,7 @@ fn c3b_funsub_and_dparen_neighbors_keep_their_routes() {
         );
     }
     for script in ["((1+2", "((x=(", "((1+(2", "((x=()"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("-c")
             .arg(script)
             .output()

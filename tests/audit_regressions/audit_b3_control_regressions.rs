@@ -6,7 +6,7 @@
 use std::process::{Command, Output};
 
 fn run(source: &str) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(["--norc", "-c", source])
         .env_remove("BASH_ENV");

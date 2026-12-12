@@ -34,7 +34,7 @@
 use std::process::{Command, Stdio};
 
 fn run_rubash(args: &[&str], stamps: &[(&str, &str)]) -> (Option<i32>, String, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -116,7 +116,7 @@ fn nested_shell_classifies_by_its_own_shape() {
     // not make a NESTED rubash process interactive. The outer script
     // shell runs under the stamps; the nested `-c` shell it spawns
     // must report its own (non-interactive) flags.
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let script = format!("\"{bin}\" -c 'echo \"nested=$-\"'\n");
     let (_, stdout, _) = run_script(&script, FAMILY_STAMPS);
     let nested_line = stdout

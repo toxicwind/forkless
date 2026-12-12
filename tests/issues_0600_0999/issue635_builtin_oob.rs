@@ -40,7 +40,7 @@ struct Run {
 }
 
 fn run(script: &str) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

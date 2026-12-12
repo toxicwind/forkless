@@ -25,7 +25,7 @@ fn rubash(script: &str) -> String {
 }
 
 fn rubash_env(script: &str, env: &[(&str, &str)]) -> String {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script);
     for (key, value) in env {
         cmd.env(key, value);

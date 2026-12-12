@@ -13,7 +13,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -66,7 +66,7 @@ fn eval_parse_diagnostic_follows_exec_fd2_binding() {
     let dir = std::env::temp_dir().join(format!("rubash1609-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("-c")
         .arg("exec 2>cap.txt\neval 'case x in +([a])) echo;; esac'\necho rc=$?")

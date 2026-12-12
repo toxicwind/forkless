@@ -19,7 +19,7 @@ printf 'init: %s | s=[%s] #=[%s] [0]=[%s] [1]=[%s] #[@]=%s ![%s] slice=(%s) :-0=
 GROUPS[0]=e
 printf 'elem_assign(%d): %s | [0]=[%s]\n' "$?" "$(declare -p GROUPS)" "${GROUPS[0]}"
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("GROUPS", "init")
         .arg("-c")
@@ -50,7 +50,7 @@ printf -v 'GROUPS[0]' '%s' hello; printf 'printf_v(%d): %s\n' "$?" "$(declare -p
 read GROUPS <<< r; printf 'read(%d): %s\n' "$?" "$(declare -p GROUPS)"
 mapfile -t GROUPS <<< a; printf 'mapfile(%d): %s\n' "$?" "$(declare -p GROUPS)"
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("GROUPS", "init")
         .arg("-c")
@@ -90,7 +90,7 @@ for v in GROUPS BASH_ARGC BASH_ARGV BASH_LINENO BASH_SOURCE FUNCNAME; do
   eval "printf '%s(%d): %s | [0]=[%s]\n' \"\$v\" \"\$rc\" \"\$(declare -p $v)\" \"\${$v[0]}\""
 done
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("GROUPS", "init")
         .env("BASH_ARGC", "init")
@@ -143,7 +143,7 @@ printf 'same=%s rc1=%d rc_unset=%d rc2=%d %s\n' \
   "$([ "$orig" = "$after" ] && echo yes || echo no)" \
   "$rc1" "$rc_unset" "$rc2" "$(declare -p GROUPS)"
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .arg("-c")
         .arg(script)

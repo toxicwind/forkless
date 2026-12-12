@@ -35,7 +35,7 @@ fn rubash_file(name: &str, script: &str) -> (String, Option<i32>) {
     let script_path = dir.join("probe.sh");
     let body = format!("exec 2>/dev/null\ntrap 'echo gotERR' ERR\nTIMEFORMAT=\n{script}");
     fs::write(&script_path, body).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .output()

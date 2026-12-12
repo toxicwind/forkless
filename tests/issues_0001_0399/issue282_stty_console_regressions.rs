@@ -13,7 +13,7 @@
 use std::process::{Command, Stdio};
 
 fn run_stdin(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

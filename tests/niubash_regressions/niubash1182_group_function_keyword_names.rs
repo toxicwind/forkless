@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn rubash(args: &[&str], dir: &std::path::Path) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .current_dir(dir)
         .output()

@@ -18,7 +18,7 @@ fn engine_copy_as(name: &str) -> PathBuf {
     let dir = Path::new("target").join("issue585");
     fs::create_dir_all(&dir).expect("create issue585 target dir");
     let copy = dir.join(name);
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), &copy).expect("copy engine binary");
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), &copy).expect("copy engine binary");
     copy
 }
 
@@ -44,7 +44,7 @@ fn expected_gnu_help(shell_name: &str) -> String {
     let mut expected = String::new();
     expected.push_str(&format!(
         "GNU bash, version 5.3.20(1)-release-({})\n",
-        rubash::executor::machtype_value()
+        forkless::executor::machtype_value()
     ));
     expected.push_str(&format!(
         "Usage:\t{shell_name} [GNU long option] [option] ...\n"
@@ -156,7 +156,7 @@ fn product_help_is_unchanged_under_non_shell_names() {
 
     let name = if cfg!(windows) { "niu.exe" } else { "niu" };
     let mut runs = Vec::new();
-    runs.push(run_help_pinned(env!("CARGO_BIN_EXE_rubash").as_ref()));
+    runs.push(run_help_pinned(env!("CARGO_BIN_EXE_forkless").as_ref()));
     runs.push(run_help_pinned(&engine_copy_as(name)));
     for (code, stdout, stderr) in runs {
         assert_eq!(code, 0);

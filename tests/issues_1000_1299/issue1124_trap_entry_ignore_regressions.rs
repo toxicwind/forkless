@@ -26,7 +26,7 @@
 use std::process::Command;
 
 fn run_with_orig_ign(orig_ign: &str, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("__RUBASH_TRAP_ORIG_IGN", orig_ign)
         .arg("-c")
         .arg(script)
@@ -140,7 +140,7 @@ fn live_entry_hole_lists_when_kernel_ignores_it() {
     if !ignored_at_entry {
         return;
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .arg("-c")
         .arg("trap -p 38")

@@ -48,7 +48,7 @@ fn run_script_file(script: &str) -> (Vec<u8>, String) {
     fs::create_dir_all(&dir).expect("mkdir");
     let path = dir.join("probe.sh");
     fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -60,7 +60,7 @@ fn run_script_file(script: &str) -> (Vec<u8>, String) {
 }
 
 fn run_stdin(script: &str) -> Vec<u8> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -122,7 +122,7 @@ fn sourced_file_e000_literal_passes_through() {
     let lib_posix = lib.to_string_lossy().replace('\\', "/");
     let driver = dir.join("driver.sh");
     fs::write(&driver, format!("source {lib_posix}\necho \"$v\"\n")).expect("write driver");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&driver)
         .output()
         .expect("run rubash");

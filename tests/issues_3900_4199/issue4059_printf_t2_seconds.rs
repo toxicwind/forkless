@@ -18,7 +18,7 @@ fn now_epoch() -> i64 {
 }
 
 fn rubash_with_seconds(imported: Option<&str>, script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     if let Some(val) = imported {
         cmd.env("SECONDS", val);
     } else {

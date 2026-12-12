@@ -13,7 +13,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 
 struct Fixture {
     dir: PathBuf,

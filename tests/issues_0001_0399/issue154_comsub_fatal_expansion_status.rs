@@ -39,7 +39,7 @@ struct RunOutcome {
 }
 
 fn run_rubash_c(command: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", command])
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -62,7 +62,7 @@ fn run_rubash_script(script: &str) -> RunOutcome {
     file.write_all(script.as_bytes())
         .expect("write probe script");
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -201,7 +201,7 @@ fn script_mode_comsub_fatal_reports_one_and_continues() {
 /// Run `rubash -c` with #163 probe hygiene (U_X scrubbed from the
 /// environment so `set -u` fatality is deterministic).
 fn run163_c(command: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", command])
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -226,7 +226,7 @@ fn run163_file(script: &str) -> RunOutcome {
     file.write_all(script.as_bytes())
         .expect("write probe script");
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

@@ -29,7 +29,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(std::process::Stdio::null())
         .output()
@@ -48,7 +48,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create tempdir");
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg(&case)
         .stdin(std::process::Stdio::null())

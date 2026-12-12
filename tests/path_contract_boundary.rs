@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "path_contract_boundary/path_contract_boundary_native_core.rs"]
 mod path_contract_boundary_native_core;
 

@@ -46,7 +46,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_c(dir: &PathBuf, script: &str) -> (String, String, Option<i32>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)
@@ -61,7 +61,7 @@ fn run_c(dir: &PathBuf, script: &str) -> (String, String, Option<i32>) {
 
 fn run_script_file(dir: &PathBuf, name: &str, body: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join(name), body).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(name)
         .current_dir(dir)
         .output()

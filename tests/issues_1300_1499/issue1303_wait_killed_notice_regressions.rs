@@ -39,7 +39,7 @@ fn killed_notice_only_for_bare_wait() {
     let dir = tempdir("notice");
     let script = dir.join("probe.sh");
     std::fs::write(&script, SCRIPT).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

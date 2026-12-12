@@ -20,7 +20,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run(script: &str, input: &[u8]) -> Vec<u8> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C")

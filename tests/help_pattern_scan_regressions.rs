@@ -18,6 +18,7 @@
 //! measured against GNU bash 5.3.20 and the pre-fix binary; the one
 //! product-side delta is rubash's extra `env` help topic, which GNU
 //! does not carry (env is a WinuxCmd external in this family).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
@@ -28,7 +29,7 @@ struct HelpOut {
 }
 
 fn help(script: &str) -> HelpOut {
-    let p = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let p = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

@@ -33,16 +33,16 @@
 //! fallback cell and the explicit-operand guard cell are GREEN on
 //! both sides (they lock the GNU chain ends).
 
-fn parse_c_no_name() -> rubash::invocation::ShellInvocation {
+fn parse_c_no_name() -> forkless::invocation::ShellInvocation {
     let args: Vec<String> = ["-c", "true"].iter().map(|s| s.to_string()).collect();
-    rubash::invocation::ShellInvocation::parse(&args).expect("parse -c")
+    forkless::invocation::ShellInvocation::parse(&args).expect("parse -c")
 }
 
-fn apply_with_bash_argv0(seeded: Option<&str>) -> rubash::executor::Executor {
+fn apply_with_bash_argv0(seeded: Option<&str>) -> forkless::executor::Executor {
     // Mirror the #591 harness: clear any ambient BASH_ARGV0 import so
     // the executor's carriers come only from this test's seeding.
     std::env::remove_var("BASH_ARGV0");
-    let mut executor = rubash::executor::Executor::new_process_exit();
+    let mut executor = forkless::executor::Executor::new_process_exit();
     if let Some(value) = seeded {
         executor.set_env("BASH_ARGV0", value);
     } else {
@@ -95,13 +95,13 @@ fn invocation_c_without_explicit_name_no_carrier_falls_back_to_program() {
 #[test]
 fn invocation_c_with_explicit_name_keeps_operand() {
     std::env::remove_var("BASH_ARGV0");
-    let mut executor = rubash::executor::Executor::new_process_exit();
+    let mut executor = forkless::executor::Executor::new_process_exit();
     executor.set_env("BASH_ARGV0", "hostname");
     let args: Vec<String> = ["-c", "true", "customzero"]
         .iter()
         .map(|s| s.to_string())
         .collect();
-    let invocation = rubash::invocation::ShellInvocation::parse(&args).expect("parse -c with name");
+    let invocation = forkless::invocation::ShellInvocation::parse(&args).expect("parse -c with name");
     invocation
         .apply_to_executor(&mut executor)
         .expect("apply -c invocation");
@@ -137,7 +137,7 @@ mod interactive {
     /// stderr, so callers assert on the diagnostic line itself.
     fn interactive_session(arg0: Option<&str>, input: &str) -> (String, String) {
         let home = scratch_home(arg0.unwrap_or("plain"));
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         if let Some(name) = arg0 {
             cmd.arg0(name);
         }
@@ -216,7 +216,7 @@ mod interactive {
         // The diagnostic line's prefix must be the binary's own
         // basename (GNU error.c:90-120 `get_name_for_error`: an
         // interactive shell prints the shell name alone, from argv[0]).
-        let basename = std::path::Path::new(env!("CARGO_BIN_EXE_rubash"))
+        let basename = std::path::Path::new(env!("CARGO_BIN_EXE_forkless"))
             .file_stem()
             .expect("test binary has a file stem")
             .to_string_lossy()

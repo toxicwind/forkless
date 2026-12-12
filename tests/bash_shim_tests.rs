@@ -4,6 +4,7 @@
 //! on Unix the same face is a hardlink/symlink to the host binary, so there
 //! is nothing to forward. Gating here keeps `cargo test` green on Unix
 //! without the binary while Windows packaging still exercises it.
+#![allow(dead_code, unused)]
 #![cfg(feature = "windows-shim")]
 
 use std::fs;
@@ -13,7 +14,7 @@ use std::process::Command;
 #[test]
 fn bash_shim_forwards_command_and_output() {
     let output = Command::new(env!("CARGO_BIN_EXE_bash"))
-        .env("NIU_SHELL", env!("CARGO_BIN_EXE_rubash"))
+        .env("NIU_SHELL", env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "printf shim-ok"])
         .output()
         .expect("run bash shim");
@@ -28,7 +29,7 @@ fn bash_shim_prefers_sibling_niu_over_ambient_shell() {
     let root = Path::new("target").join("bash-shim-sibling-test");
     let bin = root.join("winuxcmd").join("usr").join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), root.join("niu.exe")).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), root.join("niu.exe")).unwrap();
     fs::copy(env!("CARGO_BIN_EXE_bash"), bin.join("bash.exe")).unwrap();
 
     let output = Command::new(bin.join("bash.exe"))
@@ -45,7 +46,7 @@ fn bash_shim_prefers_sibling_niu_over_ambient_shell() {
 #[test]
 fn bash_shim_forwards_exit_code() {
     let status = Command::new(env!("CARGO_BIN_EXE_bash"))
-        .env("NIU_SHELL", env!("CARGO_BIN_EXE_rubash"))
+        .env("NIU_SHELL", env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "exit 7"])
         .status()
         .expect("run bash shim");
@@ -65,12 +66,12 @@ fn bash_shim_ignores_legacy_winuxsh_names() {
     let empty_path = root.join("empty-path");
     fs::create_dir_all(&bin).unwrap();
     fs::create_dir_all(&empty_path).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), root.join("winuxsh.exe")).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), root.join("winuxsh.exe")).unwrap();
     fs::copy(env!("CARGO_BIN_EXE_bash"), bin.join("bash.exe")).unwrap();
 
     let output = Command::new(bin.join("bash.exe"))
-        .env("WINUXSH_SHELL", env!("CARGO_BIN_EXE_rubash"))
-        .env("WINUXSH", env!("CARGO_BIN_EXE_rubash"))
+        .env("WINUXSH_SHELL", env!("CARGO_BIN_EXE_forkless"))
+        .env("WINUXSH", env!("CARGO_BIN_EXE_forkless"))
         .env_remove("NIU_SHELL")
         .env_remove("SHELL")
         .env("PATH", &empty_path)

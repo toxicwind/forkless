@@ -28,7 +28,7 @@
 //!   b[0] silently. A whitespace-only expansion (`b[ $undef ]`) is index
 //!   0 in every entry (the bracket text is non-empty).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8`,
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8`,
 //! following the adjacent #3199 pin. stderr is matched by substring and
 //! by occurrence count, so the shell's error prefix stays free.
 //!
@@ -45,7 +45,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

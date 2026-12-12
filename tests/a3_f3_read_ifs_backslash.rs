@@ -7,11 +7,12 @@
 //! - `IFS='\' read a b` on `x\y` -> a="xy", b unset
 //! - `IFS='\' read -r a b` on `x\y` -> a="x", b="y" (raw: backslash IS a
 //!   delimiter once escape processing is off)
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

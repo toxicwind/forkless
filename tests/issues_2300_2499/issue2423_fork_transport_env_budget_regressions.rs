@@ -48,7 +48,7 @@ struct RunOutcome {
 fn run_script(dir: &Path, script: &str, limit: Duration) -> RunOutcome {
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&path)
         .current_dir(dir)
         .env_clear()

@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 fn temp_dir(tag: &str) -> PathBuf {

@@ -22,7 +22,7 @@
 //! lane); the guard file was then a live file of PR #3113, since
 //! merged (c52d3164).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`. `LC_ALL=C.UTF-8`
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`. `LC_ALL=C.UTF-8`
 //! is set on the child explicitly so the pin is hermetic.
 
 use std::process::{Command, Stdio};
@@ -34,7 +34,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

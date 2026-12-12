@@ -18,7 +18,7 @@
 use std::process::Command;
 
 fn rubash() -> &'static str {
-    env!("CARGO_BIN_EXE_rubash")
+    env!("CARGO_BIN_EXE_forkless")
 }
 
 /// The exact render main.rs applies to the $BASH seed: separators fold to
@@ -27,7 +27,7 @@ fn rubash() -> &'static str {
 /// designator to the persona form (`D:/...` -> `/d/...`). Pin expectations
 /// are spelled natively and normalized through the same transform.
 fn display(path: &str) -> String {
-    rubash::executor::shell_pwd_display_path(&path.replace('\\', "/"))
+    forkless::executor::shell_pwd_display_path(&path.replace('\\', "/"))
 }
 
 /// #3315: the typed slash path is the emulated cat's diagnostic argv[0].
@@ -124,7 +124,7 @@ fn bash_var_keeps_invocation_path() {
         .into_owned();
     env.insert("PWD".to_string(), cwd.clone());
     assert_eq!(
-        rubash::executor::bash_invocation_name("./linkbash3318", &env).as_deref(),
+        forkless::executor::bash_invocation_name("./linkbash3318", &env).as_deref(),
         Some(format!("{cwd}/linkbash3318").as_str()),
         "./ fast-path join"
     );
@@ -199,7 +199,7 @@ fn bash_invocation_name_windows_absolute_spellings() {
         "\\\\server\\share\\bash.exe",
     ] {
         assert_eq!(
-            rubash::executor::bash_invocation_name(spelling, &env).as_deref(),
+            forkless::executor::bash_invocation_name(spelling, &env).as_deref(),
             Some(spelling),
             "spelling={spelling:?}"
         );
@@ -214,11 +214,11 @@ fn bash_invocation_name_windows_absolute_spellings() {
 fn bash_invocation_name_posix_absolute_only() {
     let env: std::collections::HashMap<String, String> = std::env::vars().collect();
     assert_eq!(
-        rubash::executor::bash_invocation_name("C:\\Tools\\bash", &env),
+        forkless::executor::bash_invocation_name("C:\\Tools\\bash", &env),
         None
     );
     assert_eq!(
-        rubash::executor::bash_invocation_name("\\\\server\\share\\bash", &env),
+        forkless::executor::bash_invocation_name("\\\\server\\share\\bash", &env),
         None
     );
 }

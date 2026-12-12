@@ -42,7 +42,7 @@ fn run_rubash_script_at(script_path: &std::path::Path, script: &str) -> RunOutco
         .expect("write probe script");
     drop(file);
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(script_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -27,7 +27,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn rubash_file(tag: &str, script: &str) -> (String, String, Option<i32>) {
     let dir = tempdir(tag);
     std::fs::write(dir.join("t.sh"), script).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("t.sh")
         .env_remove("BASH_ENV")
@@ -90,7 +90,7 @@ fn unquoted_function_heads_still_define_functions() {
 
 #[test]
 fn dash_c_unclosed_bracket_continues() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "[ '(' ')'; echo rc=$?"])
         .env_remove("BASH_ENV")
         .env_remove("ENV")

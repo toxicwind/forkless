@@ -15,7 +15,7 @@ fn run_script(source: &str) -> (String, String, Option<i32>) {
     let mut file = std::fs::File::create(&path).expect("write script");
     file.write_all(source.as_bytes()).expect("write script");
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");

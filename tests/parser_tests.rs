@@ -1,9 +1,10 @@
 //! Parser Tests - TDD for Bash Parser
 //!
 //! Run with: cargo test --test parser_tests
+#![allow(dead_code, unused)]
 
-use rubash::lexer::tokenize;
-use rubash::parser::{
+use forkless::lexer::tokenize;
+use forkless::parser::{
     parse, CaseTerminator, CommandBodyKind, ConditionalExpressionKind, ConditionalPatternKind,
     CoprocBodyKind, FunctionBodyKind, LoopKind, QuoteKind,
 };
@@ -1360,22 +1361,22 @@ mod command_body_kind_tests {
         assert_eq!(for_command.words, ["$(printf a)", "`printf b`"]);
         assert_eq!(for_command.word_metadata.len(), 2);
         assert_eq!(
-            rubash::parser::command_substitutions_in_word_public(&for_command.words[0]).len(),
+            forkless::parser::command_substitutions_in_word_public(&for_command.words[0]).len(),
             1
         );
         let dollar =
-            &rubash::parser::command_substitutions_in_word_public(&for_command.words[0])[0];
+            &forkless::parser::command_substitutions_in_word_public(&for_command.words[0])[0];
         assert_eq!(dollar.text, "$(printf a)");
         assert_eq!(dollar.source, "printf a");
         assert!(!dollar.backtick);
         assert_eq!(dollar.commands[0].words, ["printf", "a"]);
 
         assert_eq!(
-            rubash::parser::command_substitutions_in_word_public(&for_command.words[1]).len(),
+            forkless::parser::command_substitutions_in_word_public(&for_command.words[1]).len(),
             1
         );
         let backtick =
-            &rubash::parser::command_substitutions_in_word_public(&for_command.words[1])[0];
+            &forkless::parser::command_substitutions_in_word_public(&for_command.words[1])[0];
         assert_eq!(backtick.text, "`printf b`");
         assert_eq!(backtick.source, "printf b");
         assert!(backtick.backtick);
@@ -2595,7 +2596,7 @@ mod conditional_tests {
         assert!(conditional.arg_metadata[2].pathname_patterns.is_empty());
         // wt44/parse4: word-quote records re-derive at the =~ consumer.
         assert_eq!(
-            rubash::parser::word_quotes_in_raw_public(&conditional.arg_metadata[2].raw).len(),
+            forkless::parser::word_quotes_in_raw_public(&conditional.arg_metadata[2].raw).len(),
             1
         );
 
@@ -2811,7 +2812,7 @@ mod case_tests {
         assert!(case_command.word_metadata.pathname_patterns.is_empty());
         // wt44/parse4: word-quote records re-derive at the consumer; the
         // public scan is the same oracle.
-        let quotes = rubash::parser::word_quotes_in_raw_public(&case_command.word_metadata.raw);
+        let quotes = forkless::parser::word_quotes_in_raw_public(&case_command.word_metadata.raw);
         assert_eq!(quotes.len(), 1);
         assert_eq!(quotes[0].text, "\"*.rs\"");
         assert_eq!(quotes[0].body, "*.rs");
@@ -3664,21 +3665,21 @@ mod command_substitution_tests {
     /// coverage (the #380-family case/heredoc/nested shapes) keeps testing
     /// the live code path.
     fn comsubs_for_words(
-        cmd: &rubash::parser::CommandNode,
-    ) -> Vec<rubash::parser::CommandSubstitutionNode> {
+        cmd: &forkless::parser::CommandNode,
+    ) -> Vec<forkless::parser::CommandSubstitutionNode> {
         cmd.words
             .iter()
-            .flat_map(|word| rubash::parser::command_substitutions_in_word_public(word))
+            .flat_map(|word| forkless::parser::command_substitutions_in_word_public(word))
             .collect()
     }
 
     fn comsubs_for_assignment_values(
-        cmd: &rubash::parser::CommandNode,
-    ) -> Vec<rubash::parser::CommandSubstitutionNode> {
+        cmd: &forkless::parser::CommandNode,
+    ) -> Vec<forkless::parser::CommandSubstitutionNode> {
         cmd.assignments
             .iter()
             .flat_map(|(name, value)| {
-                rubash::parser::command_substitutions_in_word_public(value)
+                forkless::parser::command_substitutions_in_word_public(value)
                     .into_iter()
                     .map(|mut substitution| {
                         substitution.assignment_name = Some(name.clone());
@@ -3773,7 +3774,7 @@ mod command_substitution_tests {
         // wt44/parse4: the inner body's comsub store is gone; the public
         // scan is the same oracle pretty-print uses.
         assert_eq!(
-            rubash::parser::command_substitutions_in_word_public("$(date)")[0].source,
+            forkless::parser::command_substitutions_in_word_public("$(date)")[0].source,
             "date"
         );
     }
@@ -4031,7 +4032,7 @@ mod command_substitution_tests {
         // wt44/parse4: the old record tagged the assignment name; the
         // public scan finds the same span in the word's RHS.
         let (assignment_name, rhs) = ast.commands[0].words[1].split_once('=').unwrap();
-        let substitutions = rubash::parser::command_substitutions_in_word_public(rhs);
+        let substitutions = forkless::parser::command_substitutions_in_word_public(rhs);
         assert_eq!(substitutions.len(), 1);
         assert_eq!(substitutions[0].text, "`printf hi`");
         assert_eq!(substitutions[0].open_delimiter, "`");
@@ -4308,7 +4309,7 @@ mod word_quote_tests {
 
     /// wt44/parse4: the parse-time word-quote store is gone; derive via
     /// the public scan (the =~ consumer's oracle) over the raw spellings.
-    fn quotes_for_raws(cmd: &rubash::parser::CommandNode) -> Vec<rubash::parser::WordQuote> {
+    fn quotes_for_raws(cmd: &forkless::parser::CommandNode) -> Vec<forkless::parser::WordQuote> {
         // The old store recorded assignment RHS quotes before word quotes
         // (the assignment branch ran first); keep that order.
         cmd.assignment_raws
@@ -4319,7 +4320,7 @@ mod word_quote_tests {
                     .iter()
                     .map(|metadata| metadata.raw.as_str()),
             )
-            .flat_map(|raw| rubash::parser::word_quotes_in_raw_public(raw))
+            .flat_map(|raw| forkless::parser::word_quotes_in_raw_public(raw))
             .collect()
     }
 

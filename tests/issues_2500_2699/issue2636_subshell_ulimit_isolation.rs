@@ -40,7 +40,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -184,7 +184,7 @@ fn exec_model_child_script_ulimit_does_not_leak() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     std::fs::write(dir.join("child.sh"), "ulimit -Sn 256\n").expect("write child script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("ulimit -Sn 512\n\"${THIS_SH}\" child.sh\nulimit -Sn")
         .current_dir(&dir)

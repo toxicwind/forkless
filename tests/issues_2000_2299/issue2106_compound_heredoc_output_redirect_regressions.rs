@@ -44,7 +44,7 @@ fn scratch(tag: &str) -> PathBuf {
 fn run_script(dir: &Path, body: &str) -> (String, String, Option<i32>) {
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write probe script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .current_dir(dir)
         .stdout(Stdio::piped())

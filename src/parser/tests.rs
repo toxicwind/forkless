@@ -24,7 +24,12 @@ fn test_parse_simple() {
 
 #[test]
 fn test_extglob_enabled_after_parse_is_rejected() {
+    let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    crate::lexer::set_parse_extended_glob(false);
     let ast = parse(&tokenize("shopt -s extglob; echo @(x)"));
+    crate::lexer::set_parse_extended_glob(false);
 
     // GNU yyerror aborts the input at the first syntax error and drops the
     // commands already parsed from the offending line (parse.y:6724 →
@@ -43,7 +48,12 @@ fn test_extglob_enabled_after_parse_is_rejected() {
 
 #[test]
 fn test_extglob_on_next_input_line_remains_valid() {
+    let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    crate::lexer::set_parse_extended_glob(false);
     let ast = parse(&tokenize("shopt -s extglob\necho @(x)"));
+    crate::lexer::set_parse_extended_glob(false);
 
     assert!(ast
         .commands

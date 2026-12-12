@@ -65,7 +65,7 @@ fn current_passwd_home() -> String {
 }
 
 fn rubash(script: &str, home: Option<&str>) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.arg("-c").arg(script);
     match home {
         Some(value) => {

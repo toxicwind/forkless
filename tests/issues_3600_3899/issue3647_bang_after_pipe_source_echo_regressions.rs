@@ -34,7 +34,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn run_rubash(args: &[&str], dir: &PathBuf) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .current_dir(dir)
         .stdin(Stdio::null())

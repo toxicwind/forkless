@@ -41,7 +41,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create tempdir");
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&case)
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -72,7 +72,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

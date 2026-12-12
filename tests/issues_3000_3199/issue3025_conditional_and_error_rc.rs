@@ -14,14 +14,14 @@
 //! Every expected value below was read off GNU bash 5.3.20
 //! (`~/workspace/rubash-audit/build-gnu/bash-5.3/bash`).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level
 //! stdout/stderr assertions. `LC_ALL=C.UTF-8` is set on the child
 //! explicitly so the pin is hermetic under any ambient locale.
 
 use std::process::{Command, Stdio};
 
 fn run(script: &str) -> (Vec<u8>, Vec<u8>, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

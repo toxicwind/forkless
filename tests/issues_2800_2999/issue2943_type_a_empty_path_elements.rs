@@ -43,7 +43,7 @@ fn run_type_a(path_value: &str) -> String {
     }
     let script = format!("PATH={path_value}\ntype -a e\n");
     std::fs::write(dir.join("s.sh"), script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("s.sh")
         .current_dir(&dir)
         .output()
@@ -77,7 +77,7 @@ fn type_a_unset_path_reports_nothing() {
             .expect("chmod e");
     }
     std::fs::write(dir.join("s.sh"), "unset PATH\ntype -a e\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("s.sh")
         .current_dir(&dir)
         .output()

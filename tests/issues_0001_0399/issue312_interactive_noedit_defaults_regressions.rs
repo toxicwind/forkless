@@ -65,7 +65,7 @@ fn rubash_args(args: &[&str], stdin_null: bool) -> (String, Option<i32>) {
         "echo \"DASH=[$-]\"\n[[ -o emacs ]] && echo EMACS-ON || echo EMACS-OFF\n",
     )
     .expect("write rc");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(args)
         .current_dir(&dir)
@@ -168,7 +168,7 @@ fn interactive_noediting_gate_passes() {
         "if [[ ! -o emacs && ! -o vi ]]; then echo NOEDITING-ABORT; exit 1; fi\necho GATE-PASSED\n",
     )
     .expect("write gate");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--rcfile", "gate.sh", "-i"])
         .current_dir(&dir)
         .stdin(std::process::Stdio::null())
@@ -221,7 +221,7 @@ fn interactive_alias_output(args: &[&str], input: &str, rc: Option<&str>) -> std
     ));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("probe.sh"), input).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.arg("--noprofile");
     if let Some(contents) = rc {
         std::fs::write(dir.join("alias-rc.sh"), contents).unwrap();
@@ -369,8 +369,8 @@ fn noninteractive_alias_default_stays_disabled() {
 
 #[test]
 fn interactive_alias_shared_invocation_defaults_and_overrides() {
-    use rubash::executor::Executor;
-    use rubash::invocation::ShellInvocation;
+    use forkless::executor::Executor;
+    use forkless::invocation::ShellInvocation;
 
     for (options, enabled) in [
         (vec!["-i", "-c", ":"], true),

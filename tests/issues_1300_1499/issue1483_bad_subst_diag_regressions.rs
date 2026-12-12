@@ -21,7 +21,7 @@ fn bad_substitution_diagnostic_echoes_the_word() {
     let dir = tempdir("badsubst");
     let script = dir.join("probe.sh");
     std::fs::write(&script, "echo ${$'x'}\necho \"s1:[${s@}]\"\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

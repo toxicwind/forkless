@@ -27,6 +27,7 @@
 //!
 //! Unix-only: the shapes rely on explicit fd closing, `sleep` timing
 //! and coreutils `yes`/`head` SIGPIPE semantics.
+#![allow(dead_code, unused)]
 #![cfg(unix)]
 
 use std::fs;
@@ -47,7 +48,7 @@ impl Scratch {
     fn rubash_file(&self, script: &str, args: &[&str]) -> (String, String, Option<i32>) {
         let file = self.0.join("case.sh");
         fs::write(&file, script).expect("write script");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&file)
             .args(args)
             .current_dir(&self.0)
@@ -170,7 +171,7 @@ fn issue2250_shell_child_producer_reports_zero_stably() {
     let scratch = Scratch::new("child-producer");
     let inner = scratch.0.join("inner.sh");
     fs::write(&inner, "echo hi\n").expect("write inner script");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let inner_arg = inner.to_string_lossy().into_owned();
     let (out, err, rc) = scratch.rubash_file(
         "for i in 1 2 3 4 5; do\n\

@@ -25,7 +25,7 @@
 use std::process::Command;
 
 fn rubash(script: &str, extra_env: &[(&str, &str)]) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-c")
         .arg(script)
@@ -135,7 +135,7 @@ fn issue1806_fabricated_this_sh_is_a_shell_variable_not_an_export() {
 fn issue1806_inherited_this_sh_keeps_its_export_mark() {
     // An inherited THIS_SH is an ordinary imported variable: GNU
     // passes imported marked variables through to children.
-    let (stdout, stderr, code) = rubash("env", &[("THIS_SH", env!("CARGO_BIN_EXE_rubash"))]);
+    let (stdout, stderr, code) = rubash("env", &[("THIS_SH", env!("CARGO_BIN_EXE_forkless"))]);
     assert_eq!(code, Some(0), "stderr: {stderr}");
     assert!(
         stdout.lines().any(|line| line.starts_with("THIS_SH=")),

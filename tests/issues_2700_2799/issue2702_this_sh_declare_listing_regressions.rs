@@ -26,7 +26,7 @@ struct Run {
 }
 
 fn run_c(script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env_clear()
@@ -82,7 +82,7 @@ fn issue2702_named_declare_p_this_sh_still_renders() {
         run.stdout,
         format!(
             "declare -- THIS_SH=\"{}\"\n",
-            env!("CARGO_BIN_EXE_rubash").replace('\\', "/")
+            env!("CARGO_BIN_EXE_forkless").replace('\\', "/")
         )
     );
 }
@@ -95,7 +95,7 @@ fn issue2702_this_sh_expansion_still_works() {
     assert_eq!(run.code, Some(0));
     assert_eq!(
         run.stdout,
-        format!("{}\n", env!("CARGO_BIN_EXE_rubash").replace('\\', "/"))
+        format!("{}\n", env!("CARGO_BIN_EXE_forkless").replace('\\', "/"))
     );
 }
 
@@ -122,9 +122,9 @@ fn issue2702_caller_supplied_this_sh_still_lists() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
     let wrapper = dir.join("bash");
-    std::fs::copy(env!("CARGO_BIN_EXE_rubash"), &wrapper).expect("copy binary as bash");
+    std::fs::copy(env!("CARGO_BIN_EXE_forkless"), &wrapper).expect("copy binary as bash");
     let wrapper_path = wrapper.to_string_lossy().replace('\\', "/");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "declare -p"])
         .env_clear()
         .env("PATH", "/usr/bin:/bin")

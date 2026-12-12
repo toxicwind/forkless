@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 /// Bounded `-c` runner (poll + kill past the deadline, then drain).
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

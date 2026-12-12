@@ -31,7 +31,7 @@ fn run_script_timeout(script: &str, timeout: Duration) -> (String, String, Optio
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .current_dir(&dir)
         .stdout(Stdio::piped())

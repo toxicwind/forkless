@@ -45,6 +45,7 @@
 //! machine-infrastructure whitelist (see `run_rubash_in`), so no ambient
 //! user/tool variable — whose name may collide with a fixture variable —
 //! can influence a golden.
+#![allow(dead_code, unused)]
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -237,7 +238,7 @@ fn gnu_bash_oracle() -> Option<PathBuf> {
             return Some(candidate);
         }
     }
-    let own = PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let own = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let path = std::env::var("PATH").unwrap_or_default();
     for dir in std::env::split_paths(&path) {
         let candidate = dir.join(if cfg!(windows) { "bash.exe" } else { "bash" });
@@ -298,7 +299,7 @@ fn nvm_load_timing_gate_script(oracle: &Path, dir: &Path, script: &str, label: &
     const SLACK: Duration = Duration::from_millis(250);
     const REPS: usize = 5;
 
-    let rubash = PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let rubash = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let mut oracle_runs = Vec::new();
     for _ in 0..REPS {
         match nvm_load_timed_run_script(oracle, dir, script, Duration::from_secs(60)) {
@@ -538,7 +539,7 @@ fn prepare_scratch(root: &Path, name: &str, corpus: &[&str]) -> PathBuf {
 }
 
 fn run_rubash_in(dir: &Path, args: &[&str], limit: Duration) -> RunOutcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .current_dir(dir)
         // Airtight environment (cifix lane 2026-09-27): a golden must not
@@ -595,7 +596,7 @@ fn run_rubash_in(dir: &Path, args: &[&str], limit: Duration) -> RunOutcome {
 /// inherited process stdin where GNU would see EOF (or would not read at
 /// all) blocks until the bound kills it.
 fn run_rubash_piped_stdin_in(dir: &Path, args: &[&str], limit: Duration) -> RunOutcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .current_dir(dir)
         .env_clear()
@@ -633,7 +634,7 @@ fn run_rubash_piped_stdin_in(dir: &Path, args: &[&str], limit: Duration) -> RunO
 /// script does (hang, orphan its pipe, flood its pipe) is the pin's
 /// variable; the spawn shape is constant.
 fn spawn_issue2056_fake_child(script: &str) -> Child {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env_clear()
         .env("PATH", minimal_path())
@@ -768,7 +769,7 @@ fn posix_drive_path(slashed: &str) -> Option<String> {
 /// POSIX-drive) in actual output before comparing.
 fn normalized_invocation_text(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let slashed = exe.replace('\\', "/");
     let mut normalized = text.replace(exe, "bash").replace(&slashed, "bash");
     if let Some(posix) = posix_drive_path(&slashed) {
@@ -831,7 +832,7 @@ fn normalize_snapshot(bytes: &[u8], scratch: &Path) -> Vec<u8> {
     normalize_snapshot_with_paths(
         bytes,
         scratch,
-        Path::new(env!("CARGO_BIN_EXE_rubash")),
+        Path::new(env!("CARGO_BIN_EXE_forkless")),
         &manifest_dir(),
     )
 }
@@ -959,7 +960,7 @@ fn space_free_temp_root() -> PathBuf {
 /// host are unchanged — the same engine runs either way — so this is not
 /// a re-record; a spaced-host run converges onto the committed bytes.
 fn space_free_this_sh(scratch: &Path, suite: &str, seq: u64) -> (PathBuf, Option<PathBuf>) {
-    let exe = PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let mut candidates = vec![(scratch.join(".thissh"), None)];
     if let Ok(sysroot) = std::env::var("SystemRoot") {
         let sys_temp = Path::new(&sysroot).join("Temp").join(format!(
@@ -1085,7 +1086,7 @@ fn run_suite_snapshot(suite: &str) {
     path.push_str(&minimal_path());
 
     let started = Instant::now();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(format!("{suite}.tests"))
         .current_dir(&dir)
         // Airtight environment — same contract as run_rubash_in above.
@@ -1917,7 +1918,7 @@ mod issue_niubash_404 {
         std::fs::write(dir.join("rc.sh"), "echo RAN\nexit 3\n").expect("write rc");
 
         let run = |args: &[&str]| {
-            let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+            let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
                 .args(args)
                 .current_dir(&dir)
                 .env_clear()
@@ -2637,7 +2638,7 @@ mod issue_753 {
     fn run_with_stdin(case: &str, script: &str, input: &str) -> (String, String, Option<i32>) {
         let dir = case_scratch(case);
         std::fs::write(dir.join("fg.sh"), script).expect("write script");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.args(["fg.sh"])
             .current_dir(&dir)
             .env_clear()
@@ -3528,7 +3529,7 @@ mod k1_batch2 {
         if let Some(seed) = seed_history {
             std::fs::write(dir.join(".bash_history"), seed).expect("seed history");
         }
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.args(["-i"])
             .current_dir(&dir)
             .env_clear()
@@ -3696,7 +3697,7 @@ mod k1_batch2 {
     /// threshold, not mere non-zero: the outer shell's own SELF delta
     /// is a parse-and-spawn trifle (single-digit milliseconds), so a
     /// threshold crossing proves the CHILDREN accumulator moved. The
-    /// nested binary path comes from CARGO_BIN_EXE_rubash (the same
+    /// nested binary path comes from CARGO_BIN_EXE_forkless (the same
     /// binary the harness runs); forward slashes keep Windows
     /// quoting intact. On unix this guards the getrusage path.
     /// The loop count is 20,000 (not 300,000): measured ~6.5s user /
@@ -3726,7 +3727,7 @@ mod k1_batch2 {
                     + ms.parse::<u64>().ok()?,
             )
         }
-        let bin = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+        let bin = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
         let script = format!(
             "time \"{bin}\" -c 'x=0; sum=0; while [ $x -lt 20000 ]; do x=$((x+1)); sum=$((sum+x)); done; echo $sum'\n"
         );
@@ -6408,7 +6409,7 @@ mod issue_1903 {
     fn spawn_script(dir: &Path, script_name: &str, script: &str) -> Child {
         let path = dir.join(script_name);
         std::fs::write(&path, script).expect("write probe script");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.arg(path.to_str().expect("utf8 scratch path"))
             .current_dir(dir)
             .env_clear()

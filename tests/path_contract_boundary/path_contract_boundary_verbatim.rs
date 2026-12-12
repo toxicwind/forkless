@@ -34,7 +34,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn run_rubash(script: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .output()
         .expect("spawn rubash");
@@ -170,7 +170,7 @@ fn message_bytes_survive_argv_to_native_child() {
     if !cfg!(windows) {
         return;
     }
-    let rubash = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let rubash = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let sentinel = "fix: keep $HOME and `bt` and \"dq\" and 'sq' and ;sep";
     let script = format!(
         "'{rubash}' -c 'printf \"[%s]\" \"$1\"' x '{sentinel}'",

@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_3600_3899/issue3605_alias_expansion_lines.rs"]

@@ -37,7 +37,7 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("file");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -53,7 +53,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("dashc");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&dir)
@@ -71,7 +71,7 @@ fn rubash_c(script: &str) -> (String, String, Option<i32>) {
 fn rubash_file_stdin(script: &str, stdin_text: &str) -> (String, String, Option<i32>) {
     let dir = scratch("pipe");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .stdin(Stdio::piped())

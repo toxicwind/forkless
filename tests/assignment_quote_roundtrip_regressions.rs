@@ -9,11 +9,12 @@
 //! Data bytes coming from `$'...'` must stay as U+E000 pairs (that is how the
 //! ANSI-C decoder emits them) and be decoded at their own exact-once boundary,
 //! so the fix must not lose those either.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash_raw(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

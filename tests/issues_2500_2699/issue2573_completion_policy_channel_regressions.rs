@@ -19,7 +19,7 @@
 //! policy derives from the EFFECTIVE options — compopt mutations
 //! included (rubash#2572's options_override).
 
-use rubash::api::{CompletionPolicy, RunOptions, Session};
+use forkless::api::{CompletionPolicy, RunOptions, Session};
 
 fn session_with(script: &str) -> Session {
     let mut session = Session::builder().build().expect("session builds");

@@ -10,6 +10,7 @@
 //!
 //! Expectations measured against GNU bash 5.3.20. The 10 s watchdog only
 //! bounds the regression case; a correct run finishes in milliseconds.
+#![allow(dead_code, unused)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -48,7 +49,7 @@ impl Drop for Scratch {
 /// Run `-c script` in `dir`, failing instead of waiting forever when the
 /// pipeline regresses to the sequential drain.
 fn run(s: &Scratch, script: &str) -> (String, String, i32) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(s.path())
         .stdin(Stdio::null())

@@ -53,7 +53,7 @@ fn write_fixture(dir: &PathBuf, name: &str, body: &str) {
 }
 
 fn rubash_command(dir: &PathBuf) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(dir).env_remove("PS1").env_remove("PS2");
     cmd
 }

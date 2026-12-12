@@ -104,7 +104,7 @@ fn scratch(case: &str, stocked: bool) -> ScratchDir {
 /// Spawn rubash on `script` inside `dir`; returns (stdout, stderr,
 /// status code).
 fn run_rubash(dir: &Path, script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .current_dir(dir)

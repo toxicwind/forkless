@@ -39,7 +39,7 @@ fn run_script_with_env(
     for (name, body) in extra_files {
         std::fs::write(dir.join(name), body).expect("write extra file");
     }
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(path.to_str().expect("utf8 path"))
         .current_dir(&dir);

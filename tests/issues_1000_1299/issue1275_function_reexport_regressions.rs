@@ -31,7 +31,7 @@ fn imported_function_is_reexported_to_grandchildren() {
     )
     .expect("write stage1");
     std::fs::write(dir.join("stage2.sh"), "f\n\"$SELF\" -c 'f'\n").expect("write stage2");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .current_dir(&dir)
         .env("SELF", exe)

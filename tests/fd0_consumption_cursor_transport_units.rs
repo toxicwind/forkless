@@ -22,13 +22,14 @@
 //! external pipeline and asserts the follow-up reader sees EOF. Computing the
 //! cursor delta in raw units makes the three drain tests fail with the already
 //! consumed tail replayed (verified against a raw-unit build).
+#![allow(dead_code, unused)]
 
 use std::process::{Command, Stdio};
 
 /// Run `script` through `rubash -c`, returning (stdout, stderr, exit code).
 /// Every script binds fd 0 with a here-string, so no external stdin is fed.
 fn run(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

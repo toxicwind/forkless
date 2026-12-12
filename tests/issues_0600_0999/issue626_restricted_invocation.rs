@@ -1,7 +1,7 @@
-use rubash::executor::Executor;
-use rubash::invocation::ShellInvocation;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::invocation::ShellInvocation;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn invocation(args: &[&str]) -> ShellInvocation {
     ShellInvocation::parse(

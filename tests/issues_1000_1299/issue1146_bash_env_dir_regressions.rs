@@ -13,7 +13,7 @@ use std::process::Command;
 
 #[test]
 fn bash_env_naming_a_directory_is_diagnosed() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("BASH_ENV", "/tmp")
         .arg("-c")
         .arg("echo ok")

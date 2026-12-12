@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_1700_1999/issue1703_function_call_loop_stdin_regressions.rs"]

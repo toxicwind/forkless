@@ -41,7 +41,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create fixture dir");
     let file: PathBuf = dir.join("case.sh");
     std::fs::write(&file, script).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .current_dir(&dir)
         .output()

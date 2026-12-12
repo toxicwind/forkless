@@ -18,6 +18,7 @@
 //! Expectations hand-measured against GNU bash 5.3.20 via script files
 //! and `-c` probes in this environment (byte-level stdout/stderr/rc and
 //! resulting file bytes).
+#![allow(dead_code, unused)]
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -37,7 +38,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .output()
         .expect("run rubash");
@@ -49,7 +50,7 @@ fn run_c(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_c_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .output()
@@ -62,7 +63,7 @@ fn run_c_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>
 }
 
 fn run_c_stdin(script: &str, stdin_bytes: &[u8]) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

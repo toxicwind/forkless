@@ -61,7 +61,7 @@ fn run_driver(tag: &str, driver: &str) -> (String, String, Option<i32>, PathBuf)
     let home = scratch_home(tag);
     let driver_path = home.join("driver.sh");
     fs::write(&driver_path, driver).expect("write driver");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("driver.sh")
         .current_dir(&home)
         .env("HOME", &home)

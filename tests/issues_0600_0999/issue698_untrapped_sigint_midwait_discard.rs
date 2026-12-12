@@ -53,7 +53,7 @@ const INTERRUPT_LIMIT: Duration = Duration::from_secs(20);
 #[cfg(windows)]
 mod windows_faces {
     use super::*;
-    use rubash::api::{Flow, RunOptions, Session};
+    use forkless::api::{Flow, RunOptions, Session};
     use std::path::PathBuf;
 
     struct DrivenRun {
@@ -239,7 +239,7 @@ mod windows_faces {
 #[cfg(unix)]
 mod unix_faces {
     use super::*;
-    use rubash::api::{Flow, RunOptions, Session};
+    use forkless::api::{Flow, RunOptions, Session};
     use std::io::{Read, Write};
     use std::os::unix::process::ExitStatusExt;
     use std::path::PathBuf;
@@ -259,7 +259,7 @@ mod unix_faces {
     }
 
     fn spawn_pty_session() -> PtySession {
-        let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+        let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
         let mut child = Command::new("script")
             .args(["-qec", &cmdline, "/dev/null"])
             .env("TERM", "xterm")
@@ -386,7 +386,7 @@ mod unix_faces {
     fn issue698_noninteractive_group_sigint_dies_by_signal() {
         let _guard = serial();
         use std::os::unix::process::CommandExt;
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", "sleep 10"])
             .stdin(Stdio::null())
             .stdout(Stdio::null())

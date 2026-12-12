@@ -40,7 +40,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .output()
         .expect("run rubash");
@@ -55,7 +55,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("script");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .output()
         .expect("run rubash");
@@ -97,12 +97,12 @@ fn issue_1029_export_f_serialization_preserves_quotes() {
 
 #[test]
 fn issue_1029_exported_function_round_trips_to_child_shell() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             "q() { x=\"a  b\"; echo \"[$x]\"; }; export -f q; \"$RUBASH_SELF\" -c 'q'",
         ])
-        .env("RUBASH_SELF", env!("CARGO_BIN_EXE_rubash"))
+        .env("RUBASH_SELF", env!("CARGO_BIN_EXE_forkless"))
         .output()
         .expect("run rubash");
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -116,7 +116,7 @@ fn issue_1067_for_list_globs_unquoted_array_expansions() {
     std::fs::write(dir.join("a.sh"), "").expect("touch a.sh");
     std::fs::write(dir.join("b.sh"), "").expect("touch b.sh");
     let script = "arr=('*.sh' 'x')\nfor i in ${arr[@]}; do echo \"[$i]\"; done\nfor i in \"${arr[@]}\"; do echo \"q[$i]\"; done\nfor i in ${arr[*]}; do echo \"s[$i]\"; done\n";
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(&dir)
         .output()

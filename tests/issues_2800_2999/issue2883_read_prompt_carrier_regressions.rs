@@ -64,7 +64,7 @@ fn run_pty(input: &[u8]) -> Vec<u8> {
     let mut child = Command::new("script")
         .args([
             "-qec",
-            &format!("{} -i", env!("CARGO_BIN_EXE_rubash")),
+            &format!("{} -i", env!("CARGO_BIN_EXE_forkless")),
             "/dev/null",
         ])
         .current_dir(&dir)
@@ -104,7 +104,7 @@ fn run_pty_staged(steps: &[(&[u8], u64)]) -> Vec<u8> {
     let mut child = Command::new("script")
         .args([
             "-qec",
-            &format!("{} -i", env!("CARGO_BIN_EXE_rubash")),
+            &format!("{} -i", env!("CARGO_BIN_EXE_forkless")),
             "/dev/null",
         ])
         .current_dir(&dir)

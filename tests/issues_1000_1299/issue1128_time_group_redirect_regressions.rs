@@ -23,7 +23,7 @@ fn tempdir(tag: &str) -> PathBuf {
 #[test]
 fn time_output_follows_enclosing_group_redirection() {
     let dir = tempdir("group");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("-c")
         .arg("{ time -p true; } 2>tf.txt; echo \"rc=$?\"")

@@ -19,7 +19,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -96,9 +96,9 @@ fn plain_pipelines_unchanged() {
 fn nested_interactive_child_in_pipeline_exits_on_dev_null_stdin() {
     let script = format!(
         "out=$({} --norc -i < /dev/null 2>&1 | cat); echo \"AFTER-[$out]\"",
-        env!("CARGO_BIN_EXE_rubash")
+        env!("CARGO_BIN_EXE_forkless")
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(&script)
         .output()

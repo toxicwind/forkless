@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 const DEADLINE: Duration = Duration::from_secs(20);
 
 fn run_rubash_stdin(args: &[&str], stdin_bytes: Option<&[u8]>) -> (Vec<u8>, Vec<u8>, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .stdin(if stdin_bytes.is_some() {
             Stdio::piped()
@@ -98,7 +98,7 @@ fn cat_files(args: &str) -> (Vec<u8>, Vec<u8>, Option<i32>) {
     std::fs::write(dir.join("f.txt"), b"alpha\n\nbravo\tcharlie\ndelta").expect("f.txt");
     std::fs::write(dir.join("g.txt"), b"\n\n\nsecond\n").expect("g.txt");
     let script = format!("cat {args} f.txt g.txt");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.arg("-c").arg(&script).current_dir(&dir);
     let output = command.output().expect("run rubash");
     let _ = std::fs::remove_dir_all(&dir);
@@ -159,7 +159,7 @@ fn show_ends_marks_newlines_and_never_terminates_unterminated_tail() {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("f.txt"), b"alpha\n\nbravo\tcharlie\ndelta").expect("f.txt");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "cat -E f.txt"])
         .current_dir(&dir)
         .output()
@@ -299,7 +299,7 @@ fn unknown_short_option_is_rejected_with_gnu_wording() {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("f.txt"), b"x\n").expect("f.txt");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "cat f.txt -Z"])
         .current_dir(&dir)
         .output()
@@ -369,7 +369,7 @@ fn dash_operand_reads_stdin_then_files_in_order() {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("g.txt"), b"file\n").expect("g.txt");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "cat - g.txt"])
         .current_dir(&dir)
         .stdin(Stdio::piped())
@@ -401,7 +401,7 @@ fn double_dash_ends_option_parsing() {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("-n"), b"x\n").expect("-n");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "cat -- -n"])
         .current_dir(&dir)
         .output()

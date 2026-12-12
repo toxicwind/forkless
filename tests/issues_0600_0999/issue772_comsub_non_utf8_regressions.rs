@@ -28,7 +28,7 @@ fn scratch(tag: &str) -> PathBuf {
 
 /// Run `script` through rubash with `dir` as the sandboxed cwd.
 fn rubash(dir: &Path, script: &str) -> (Vec<u8>, Vec<u8>, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)

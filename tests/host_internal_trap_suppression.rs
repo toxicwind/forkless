@@ -3,10 +3,11 @@
 //! DEBUG/RETURN/ERR traps — GNU has no such housekeeping commands, so
 //! every extra fire is a phantom trap line the product layer shows as a
 //! suite diff (engine sinking list S2, dbg-support/dbg-support2).
+#![allow(dead_code, unused)]
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn line_count(path: &std::path::Path) -> usize {
     std::fs::read_to_string(path)

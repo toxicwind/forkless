@@ -49,7 +49,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 /// The raw registry-zone char the fixture names carry.
 const CH: char = '\u{E314}';
 /// The E400 escape-pair introducer: must never appear in any

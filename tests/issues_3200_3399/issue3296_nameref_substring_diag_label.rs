@@ -38,7 +38,7 @@
 //!
 //! Expectations below are byte-measured against GNU bash 5.3.20.
 //! Harness mirrors issue2713_substring_arith_diagnostic_raw_text:
-//! `rubash -c` via `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8` pinned.
+//! `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8` pinned.
 
 use std::process::{Command, Stdio};
 
@@ -49,7 +49,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

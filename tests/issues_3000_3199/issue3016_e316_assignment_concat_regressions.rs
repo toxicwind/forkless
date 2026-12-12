@@ -27,7 +27,7 @@
 //! under a C locale `$'\uE316'` stays six literal characters on both
 //! sides, rubash#1837).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions. `LC_ALL=C.UTF-8` is set on the child explicitly so the
 //! pin is hermetic under any ambient locale.
 
@@ -41,7 +41,7 @@ const E315_UTF8: &[u8] = "\u{E315}".as_bytes();
 const E317_UTF8: &[u8] = "\u{E317}".as_bytes();
 
 fn run(script: &str) -> Vec<u8> {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

@@ -32,7 +32,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .env("LC_ALL", "C")
         .stdin(Stdio::null())

@@ -25,9 +25,9 @@
 //! lib/readline/complete.c insert_match; rubash candidates are
 //! insertion-ready strings).
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::sync::{Mutex, MutexGuard};
 
 static FIXTURE_LOCK: Mutex<()> = Mutex::new(());

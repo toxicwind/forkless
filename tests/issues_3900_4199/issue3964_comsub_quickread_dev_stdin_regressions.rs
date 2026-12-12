@@ -43,7 +43,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn rubash_c(script: &str, dir: &Path) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .stdin(Stdio::null())
@@ -114,7 +114,7 @@ fn collect_bounded(mut child: std::process::Child, label: &str) -> Run {
 
 fn spawn_c(tag: &str, script: &str) -> (std::process::Child, PathBuf) {
     let dir = tempdir(tag);
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(&dir)
         .env_remove("BASH_ENV")
@@ -152,7 +152,7 @@ fn rubash_c_file_stdin(tag: &str, script: &str, input: &[u8]) -> Run {
     let dir = tempdir(tag);
     std::fs::write(dir.join("stdin.txt"), input).expect("write stdin file");
     let stdin_file = std::fs::File::open(dir.join("stdin.txt")).expect("open stdin file");
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(&dir)
         .env_remove("BASH_ENV")
@@ -176,7 +176,7 @@ fn assert_file_stdin(tag: &str, script: &str, input: &[u8], expected_stdout: &st
 
 fn rubash_c_null_stdin(tag: &str, script: &str) -> Run {
     let dir = tempdir(tag);
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(&dir)
         .env_remove("BASH_ENV")
@@ -194,7 +194,7 @@ fn rubash_c_null_stdin(tag: &str, script: &str) -> Run {
 fn rubash_script_piped_stdin(tag: &str, script_text: &str, input: &[u8]) -> Run {
     let dir = tempdir(tag);
     std::fs::write(dir.join("case.sh"), script_text).expect("write script file");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .env_remove("BASH_ENV")
@@ -306,7 +306,7 @@ fn quickread_own_herestring_not_yet_applied() {
 #[test]
 fn quickread_dev_stdin_never_reads_process_stdin() {
     let dir = tempdir("held");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "echo hi | { x=$(</dev/stdin); echo \"[$x]\"; }"])
         .current_dir(&dir)
         .stdin(Stdio::piped())

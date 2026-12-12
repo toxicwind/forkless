@@ -28,7 +28,7 @@ fn subshell_signal_death_is_noticed() {
          rm -f $PWD/big\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

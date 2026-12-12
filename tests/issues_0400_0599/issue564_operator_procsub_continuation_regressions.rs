@@ -23,7 +23,7 @@ use std::process::{Command, Stdio};
 fn rubash_args(script: &str, args: &[&str]) -> (String, String, Option<i32>) {
     let file = std::env::temp_dir().join(format!("issue564-{}.sh", std::process::id()));
     std::fs::write(&file, script).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .arg(&file)
         .output()
@@ -41,7 +41,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

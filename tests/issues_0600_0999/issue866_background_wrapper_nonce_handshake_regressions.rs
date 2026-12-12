@@ -34,7 +34,7 @@ struct RunOutcome {
 }
 
 fn run_rubash_script(script: &str, forge_env: bool) -> RunOutcome {
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let mut cmd = Command::new(exe);
     cmd.arg("-c").arg(script);
     if forge_env {

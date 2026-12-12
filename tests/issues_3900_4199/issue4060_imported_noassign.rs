@@ -16,7 +16,7 @@ fn run_with_env(
     unset_envs: &[&str],
     script: &str,
 ) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script).env_remove("BASH_ENV");
     for key in unset_envs {
         cmd.env_remove(key);

@@ -21,9 +21,9 @@
 //! (PR #1767, #1620 root cause 1); #1767 has merged, so the row now pins
 //! the exact `1(9)` value as well as no marker leak.
 
-use rubash::executor::{Executor, HostExternalCommandOutput};
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::{Executor, HostExternalCommandOutput};
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

@@ -51,7 +51,7 @@ fn run_shell(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
         std::env::temp_dir().join(format!("rubash-845-home-{}-{}", std::process::id(), seq));
     let _ = std::fs::remove_dir_all(&home_dir);
     std::fs::create_dir_all(&home_dir).expect("empty HOME");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.env("HOME", &home_dir)
         .env_remove("PS1")
         .env_remove("PS2")

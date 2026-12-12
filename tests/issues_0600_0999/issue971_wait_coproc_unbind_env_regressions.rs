@@ -40,7 +40,7 @@ fn run_script(script: &str, env: &[(&str, &str)]) -> (Option<i32>, String, Strin
     std::fs::create_dir_all(&dir).expect("create issue971 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .stdin(Stdio::null())

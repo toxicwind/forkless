@@ -106,7 +106,7 @@ fn suspend_f_stops_before_following_commands() {
     let err_path = dir.join("err.txt");
     let out_file = std::fs::File::create(&out_path).expect("create out");
     let err_file = std::fs::File::create(&err_path).expect("create err");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("t.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

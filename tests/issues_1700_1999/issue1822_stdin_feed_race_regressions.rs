@@ -49,7 +49,7 @@ fn scratch_tempdir() -> ScratchDir {
 }
 
 fn rubash_bin() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 /// Write `case.sh` holding `script` into a scratch dir, run it under

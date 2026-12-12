@@ -125,7 +125,7 @@ fn sweep_process_group(pgid: u32) {
 /// Run one interactive pipe session feeding exactly `lines`, then
 /// EOF; return (stdout, stderr, exit status).
 fn run_interactive(home: &PathBuf, lines: &[&str]) -> (String, String, i32) {
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .current_dir(home)
         .env_clear()
@@ -423,7 +423,7 @@ fn tstp_stop_also_shows_stopped() {
 fn run_script(body: &str) -> (String, String) {
     let dir = sandbox("script");
     fs::write(dir.join("case.sh"), body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -472,7 +472,7 @@ mod pty {
             if Command::new("script").arg("--version").output().is_err() {
                 return None;
             }
-            let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+            let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
             let mut child = Command::new("script")
                 .args(["-qec", &cmdline, "/dev/null"])
                 .env("TERM", "xterm")
@@ -556,7 +556,7 @@ mod pty {
     /// harness before the rubash run is believed.
     fn paced_shell() -> String {
         std::env::var("RUBASH2777_PTY_SHELL")
-            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_rubash").to_string())
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_forkless").to_string())
     }
 
     /// Run one paced PTY session in `home`: spawn the shell

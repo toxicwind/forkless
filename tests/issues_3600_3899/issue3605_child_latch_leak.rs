@@ -33,9 +33,9 @@
 //! output is asserted through an events file because `execute_ast`
 //! writes to the real process stdout, which a test cannot capture.
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::fs;
 use std::path::{Path, PathBuf};
 

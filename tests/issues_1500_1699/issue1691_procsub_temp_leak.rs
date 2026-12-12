@@ -28,7 +28,7 @@ fn run_with_tmpdir(tag: &str, body: &str) -> (Vec<String>, String, Option<i32>) 
     std::fs::create_dir_all(&workdir).expect("workdir");
     let script = workdir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .current_dir(&workdir)
         .env("TMPDIR", &tmpdir)

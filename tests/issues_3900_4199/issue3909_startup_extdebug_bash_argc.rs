@@ -50,7 +50,7 @@ fn run_args(script: &str, extra_args: &[&str]) -> (String, String, i32) {
 }
 
 fn run_leading(leading: &[&str], script: &str, extra_args: &[&str]) -> (String, String, i32) {
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let mut cmd = Command::new(rubash);
     for flag in leading {
         cmd.arg(flag);
@@ -72,7 +72,7 @@ fn run_leading(leading: &[&str], script: &str, extra_args: &[&str]) -> (String, 
 }
 
 fn run_stdin_script(script: &str, extra_args: &[&str]) -> (String, String, i32) {
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let mut child = Command::new(rubash)
         .arg("-O")
         .arg("extdebug")
@@ -103,7 +103,7 @@ fn run_script_file(script_text: &str, extra_args: &[&str]) -> (String, String, i
     let path =
         std::env::temp_dir().join(format!("rubash-issue3909-{}-script.sh", std::process::id()));
     std::fs::write(&path, script_text).expect("write temp script");
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(rubash)
         .arg("-O")
         .arg("extdebug")

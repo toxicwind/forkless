@@ -20,7 +20,7 @@
 //!
 //! Oracle: GNU bash 5.3.20 (`/opt/homebrew/bin/bash`), byte-compared
 //! 2026-11-16 across script and `-c` modes. Harness: `rubash -c` via
-//! CARGO_BIN_EXE_rubash, LC_ALL=C.UTF-8 pinned.
+//! CARGO_BIN_EXE_forkless, LC_ALL=C.UTF-8 pinned.
 
 use std::process::{Command, Stdio};
 
@@ -31,7 +31,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())
@@ -166,7 +166,7 @@ fn zero_reports_script_name_as_target() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let script = dir.join("zero_indir.sh");
     std::fs::write(&script, "echo ${!0}\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

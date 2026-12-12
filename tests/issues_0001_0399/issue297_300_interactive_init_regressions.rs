@@ -42,7 +42,7 @@ fn rcfile(name: &str, contents: &str) -> String {
 }
 
 fn run_interactive(rc: &str, args: &[&str], stdin: &[u8]) -> Run {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("--rcfile")
         .arg(rc)
         .args(args)
@@ -67,7 +67,7 @@ fn run_interactive(rc: &str, args: &[&str], stdin: &[u8]) -> Run {
 }
 
 fn run_simple(args: &[&str], stdin: &[u8]) -> Run {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -252,7 +252,7 @@ fn root_mark() -> &'static str {
 /// `rubash-5.3# exit`, byte-identical to the product under its
 /// real name.
 fn shell_basename() -> String {
-    let path = std::path::Path::new(env!("CARGO_BIN_EXE_rubash"));
+    let path = std::path::Path::new(env!("CARGO_BIN_EXE_forkless"));
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

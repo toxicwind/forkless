@@ -48,7 +48,7 @@ impl PtySession {
         if Command::new("script").arg("--version").output().is_err() {
             return None;
         }
-        let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+        let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
         let mut child = Command::new("script")
             .args(["-qec", &cmdline, "/dev/null"])
             .env("TERM", "xterm")

@@ -32,7 +32,7 @@ use std::time::{Duration, Instant};
 const ORDER_CHILD: &str = "echo E1 1>&2 & echo O2 & echo E3 1>&2";
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -186,7 +186,7 @@ fn command_substitution_merged_capture_keeps_order() {
 /// Runs a rubash script with piped stdout and returns (bytes, wall time to
 /// first byte, exit code). Panics if no byte arrives within `first_byte_bound`.
 fn streamed_output(script: &str, first_byte_bound: Duration) -> (Vec<u8>, Duration, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdout(Stdio::piped())

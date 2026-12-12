@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_1500_1699/issue1512_lc_collate_regressions.rs"]
 mod issue1512_lc_collate_regressions;
 #[path = "issues_1500_1699/issue1520_parsetime_posix_time_regressions.rs"]

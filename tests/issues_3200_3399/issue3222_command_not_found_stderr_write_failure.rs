@@ -18,7 +18,7 @@
 use std::process::{Command, Stdio};
 
 fn run_rubash(script: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::null())
         .output()
@@ -63,7 +63,7 @@ mod unix {
             .write(true)
             .open("/dev/full")
             .expect("/dev/full available on unix");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", "nosuchcmd_3222_xyz"])
             .stdin(Stdio::null())
             .stderr(Stdio::from(full))

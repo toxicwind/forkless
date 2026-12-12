@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_2800_2999/issue2802_procsub_respawn_serialization.rs"]

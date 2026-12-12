@@ -43,7 +43,7 @@ impl CaseDir {
     }
 
     fn run(&self, script: &str) -> (String, String) {
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", script])
             .current_dir(&self.0)
             .stdin(Stdio::null())

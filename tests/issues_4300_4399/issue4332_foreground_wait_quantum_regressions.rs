@@ -92,7 +92,7 @@ fn run_bounded_with(
 }
 
 fn run_bounded(script: &str, bound: Duration) -> Option<(String, Option<i32>, Duration)> {
-    run_bounded_with(env!("CARGO_BIN_EXE_rubash"), script, bound)
+    run_bounded_with(env!("CARGO_BIN_EXE_forkless"), script, bound)
 }
 
 #[test]

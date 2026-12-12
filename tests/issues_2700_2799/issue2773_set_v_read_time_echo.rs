@@ -22,7 +22,7 @@ struct Run {
 }
 
 fn run_args(args: &[&str]) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

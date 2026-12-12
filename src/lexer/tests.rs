@@ -1327,6 +1327,9 @@ fn cond_end_is_recognized_and_command_position_resumes() {
 /// WSL GNU Bash 5.3.0 with `shopt -s extglob`.
 #[test]
 fn extglob_pattern_words_stay_single_words() {
+    let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     crate::lexer::set_parse_extended_glob(true);
     let lookup = |name: &str| match name {
         "zz" => Some(("echo ZZ".to_string(), false)),

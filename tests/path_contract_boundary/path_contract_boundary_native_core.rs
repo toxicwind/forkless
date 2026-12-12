@@ -188,7 +188,7 @@ fn winuxcmd_home() -> Option<String> {
 /// the binary is self-contained native code speaking Win32 directly.
 #[test]
 fn rubash_links_only_windows_system_dlls() {
-    let imports = import_dll_names_of(Path::new(env!("CARGO_BIN_EXE_rubash")))
+    let imports = import_dll_names_of(Path::new(env!("CARGO_BIN_EXE_forkless")))
         .expect("parse rubash.exe PE imports");
     assert!(
         !imports.is_empty(),
@@ -210,7 +210,7 @@ fn rubash_links_only_windows_system_dlls() {
 /// bytes.)
 #[test]
 fn rubash_does_not_import_msys_or_cygwin_runtime() {
-    let imports = import_dll_names_of(Path::new(env!("CARGO_BIN_EXE_rubash")))
+    let imports = import_dll_names_of(Path::new(env!("CARGO_BIN_EXE_forkless")))
         .expect("parse rubash.exe PE imports");
     for name in &imports {
         let lower = name.to_ascii_lowercase();
@@ -230,7 +230,7 @@ fn rubash_does_not_import_msys_or_cygwin_runtime() {
 /// MSYS tools would fail this.
 #[test]
 fn rubash_builtin_surface_runs_with_empty_posix_path() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "echo pathless-$(uname -m)"])
         .env("PATH", "C:\\Windows\\System32")
         .env_remove("WINUXSH_ROOT")
@@ -268,7 +268,7 @@ fn native_children_receive_win32_cwd_not_posix_persona() {
         (scratch_win.as_bytes()[0] as char).to_ascii_lowercase(),
         &scratch_win[3..]
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", &format!("cd '{scratch_posix}'; cmd /c cd")])
         .output()
         .expect("spawn rubash");

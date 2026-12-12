@@ -12,7 +12,7 @@
 use std::process::Command;
 
 fn rubash_env(script: &str, envs: &[(&str, &str)]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script).env_clear();
     for (key, value) in envs {
         cmd.env(key, value);

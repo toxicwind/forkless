@@ -27,7 +27,7 @@
 //!
 //! The `-c` prolog is the shell name as invoked (get_name_for_error's
 //! $0 arm, error.c:90-120): the test binary is invoked by its full
-//! path, so the prolog is the `CARGO_BIN_EXE_rubash` path itself —
+//! path, so the prolog is the `CARGO_BIN_EXE_forkless` path itself —
 //! the same rule GNU follows (the oracle prints its own full
 //! invocation path as the prolog). The report name is the
 //! exec.def:172 full_pathname form (general.c:931 — cwd join with
@@ -45,7 +45,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rubash-3314-{tag}-{}", std::process::id()));

@@ -41,7 +41,7 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 
 fn rubash() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
 }
 
 /// A `-c` invocation under a renamed argv[0].
@@ -109,7 +109,7 @@ fn interactive_arg0(input: &str, cwd: &std::path::Path) -> String {
 /// verbatim-carrier divergence).
 fn interactive_path_copy(input: &str, dir: &std::path::Path) -> String {
     let copy = dir.join("zimsh");
-    std::fs::copy(env!("CARGO_BIN_EXE_rubash"), &copy).expect("copy binary under renamed name");
+    std::fs::copy(env!("CARGO_BIN_EXE_forkless"), &copy).expect("copy binary under renamed name");
     let mut child = Command::new(&copy)
         .arg("-i")
         .current_dir(dir)
@@ -210,7 +210,7 @@ fn dash_c_sys_error_bad_interpreter_names_the_invocation() {
 
 #[test]
 fn builtin_error_prefix_derives_every_arm() {
-    let prefix = rubash::builtins::set::builtin_error_prefix;
+    let prefix = forkless::builtins::set::builtin_error_prefix;
 
     // Interactive: base_pathname(shell_name) — never the carrier
     // verbatim (the pre-migration face printed the full path).

@@ -45,7 +45,7 @@ fn run_pty_session(steps: &[(&[u8], u64)]) -> Option<String> {
         eprintln!("no script(1) on this host; skipping");
         return None;
     }
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env("TERM", "dumb")

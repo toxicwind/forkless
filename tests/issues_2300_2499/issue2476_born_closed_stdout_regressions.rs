@@ -51,7 +51,7 @@ fn test_dir(tag: &str) -> PathBuf {
 /// binary under test; returns its absolute path.
 fn write_child(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    let script = format!("#!{}\n{body}", env!("CARGO_BIN_EXE_rubash"));
+    let script = format!("#!{}\n{body}", env!("CARGO_BIN_EXE_forkless"));
     std::fs::write(&path, script).expect("write child script");
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
@@ -199,7 +199,7 @@ fn issue2476_parent_session_reports_child_status_1() {
         dir.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .env("PATH", path_env)
         .args(["-c", "emitout >&-; printf 'status:%s\\n' \"$?\""])

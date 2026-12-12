@@ -31,7 +31,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     let dir = TempDir::new();
     let script_path = dir.0.join("case.sh");
     std::fs::write(&script_path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir.0)
         .output()

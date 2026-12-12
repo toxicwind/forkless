@@ -35,7 +35,7 @@ fn hash_r_with_name_rehashes_it_with_zero_hits() {
          hash -r nosuchname; echo \"rc2=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

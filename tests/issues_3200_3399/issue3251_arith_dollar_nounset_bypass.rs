@@ -21,7 +21,7 @@
 //! - expr.c:1190-1216 expr_streval: the same trap at evaluation time for
 //!   bare names.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8`,
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8`,
 //! following the adjacent #3199 pin. stderr is matched by substring
 //! (`{name}: unbound variable`) so the shell's error prefix stays free.
 //!
@@ -54,7 +54,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

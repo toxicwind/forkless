@@ -25,7 +25,7 @@ use super::common;
 use common::wait_bounded;
 
 fn run(script: &str) -> (String, String, i32) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env_clear()
         .env("LC_ALL", "C")

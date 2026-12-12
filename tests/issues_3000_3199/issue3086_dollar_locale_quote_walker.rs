@@ -12,7 +12,7 @@
 //!
 //! Expectations byte-measured against GNU bash 5.3.20: every cell is
 //! rc 0 with empty stderr. Harness mirrors issue3024: `rubash -c` via
-//! `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8` (the C locale face: no
+//! `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8` (the C locale face: no
 //! translation catalog, `$"` ≡ `"`).
 
 use std::process::{Command, Stdio};
@@ -24,7 +24,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

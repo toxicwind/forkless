@@ -10760,6 +10760,9 @@ mod perf10_token_reuse_tests {
     use super::*;
 
     fn assert_reuse_matches_fresh(text: &str) -> usize {
+        let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         crate::lexer::set_parse_extended_glob(false);
         let mut executor = Executor::new();
         executor.shell_state.aliases.clear();
@@ -10893,6 +10896,9 @@ mod perf10_token_reuse_tests {
     /// and no certification; EOF-tail groups must report
     /// known_incomplete and carry neither.
     fn assert_alias_reuse_matches_fresh(text: &str) -> usize {
+        let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         crate::lexer::set_parse_extended_glob(false);
         let mut executor = Executor::new();
         executor.set_env("__RUBASH_SHOPT_STATE", "expand_aliases");
@@ -10979,6 +10985,9 @@ mod perf10_token_reuse_tests {
 
     #[test]
     fn extglob_flip_group_refuses_reuse() {
+        let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         crate::lexer::set_parse_extended_glob(false);
         let mut executor = Executor::new();
         executor.shell_state.aliases.clear();

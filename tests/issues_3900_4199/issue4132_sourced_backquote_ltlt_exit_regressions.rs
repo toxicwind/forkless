@@ -50,7 +50,7 @@ fn run_main(
     std::fs::write(dir.join(g_name), g_text).expect("write sourced file");
     let main = dir.join("main.sh");
     std::fs::write(&main, main_text).expect("write main script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&main)
         .current_dir(dir)
         .output()

@@ -6,9 +6,10 @@
 //! dump mode; the carriers decoded here are rubash's port of
 //! parse.y:5694-5706 CTLESC/CTLNUL protection and subst.c:4692
 //! `dequote_escapes` / subst.c:4807 `dequote_string`.
+#![allow(dead_code, unused)]
 
-use rubash::decode_to_visible_text;
-use rubash::lexer::{tokenize, TokenKind};
+use forkless::decode_to_visible_text;
+use forkless::lexer::{tokenize, TokenKind};
 
 fn word_values(input: &str) -> Vec<String> {
     tokenize(input)
@@ -57,7 +58,7 @@ fn decode_is_idempotent_on_plain_text() {
 #[test]
 fn compound_assignment_carrier_word_decodes_to_visible_text() {
     let script = "declare -A name=(\n[中国]=\"北京\"\n)\n";
-    let ast = rubash::parser::parse(&rubash::lexer::tokenize(script));
+    let ast = forkless::parser::parse(&forkless::lexer::tokenize(script));
     let word = ast.commands[0]
         .words
         .iter()

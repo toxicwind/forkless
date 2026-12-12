@@ -10,7 +10,7 @@ use std::{env, process::Command};
 // run-start `<`, matching read_token's greedy run tokenization.
 
 fn run_c(script: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -53,7 +53,7 @@ fn herestring_in_comsub_in_brace_group_multiline_script() {
     let script_path = std::env::temp_dir().join("rubash-3967-multiline-group.sh");
     std::fs::write(&script_path, "{\nx=$(cat <<<foo)\necho \"$x\"\n}\n")
         .expect("write multiline group probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .output()
         .expect("run multiline group probe");

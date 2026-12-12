@@ -42,7 +42,7 @@ fn tempdir(tag: &str) -> PathBuf {
 
 fn run_sourced(inner: &str, dir: &Path) -> (Option<i32>, Vec<u8>) {
     std::fs::write(dir.join("inner.sh"), inner).expect("write inner.sh");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(["-c", ". ./inner.sh > out.txt 2> err.txt"])
         .current_dir(dir)
@@ -114,7 +114,7 @@ fn sourced_script_genuine_cat_redirect_still_truncates() {
     // not route through the outer fd-1 binding (which would keep `first`).
     let dir = tempdir("g11");
     let inner = "echo first\nprintf 'abc' > s3\ncat s3 > same.txt\n";
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(["-c", ". ./inner.sh > same.txt 2> err.txt"])
         .current_dir(&dir)

@@ -26,7 +26,7 @@ fn shell_bin() -> std::path::PathBuf {
     // NOTE: the `bash` bin is a thin forwarder to the INSTALLED Niubash
     // (src/bin/bash.rs) — testing through it would exercise the old engine.
     // The real engine binary is `rubash`.
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return std::path::PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

@@ -27,7 +27,7 @@ fn run_form(form: &str, locale: &str) -> String {
     let script = format!(
         "LC_ALL={locale} IFS= read {form} v; env printf %s \"$v\" | od -An -tx1 | tr -d ' \\n'; echo"
     );
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::piped())

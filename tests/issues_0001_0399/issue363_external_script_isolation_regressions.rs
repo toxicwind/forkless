@@ -42,7 +42,7 @@ fn rubash_script(script: &str) -> (String, String, Option<i32>) {
     let seq = SEQ.fetch_add(1, Ordering::SeqCst);
     let path = std::env::temp_dir().join(format!("i363-probe-{}-{}.sh", std::process::id(), seq));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash script");
@@ -56,7 +56,7 @@ fn rubash_script(script: &str) -> (String, String, Option<i32>) {
 
 #[allow(dead_code)]
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

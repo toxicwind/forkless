@@ -40,7 +40,7 @@ fn run_script(tag: &str, script: &str) -> String {
     let dir = scratch(tag);
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())

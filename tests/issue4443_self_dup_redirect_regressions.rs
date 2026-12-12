@@ -29,6 +29,7 @@
 //! `--glob` with `--base` exit 98 and report zero items
 //! (loop_cond.t 017 / local.t 011). Minimal repro in the ignored
 //! test `issue4443_mechanism2_loop_case_if_not_redirected_call`.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -46,7 +47,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn rubash() -> &'static str {
-    env!("CARGO_BIN_EXE_rubash")
+    env!("CARGO_BIN_EXE_forkless")
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {

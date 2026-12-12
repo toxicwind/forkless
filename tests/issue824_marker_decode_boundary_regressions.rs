@@ -16,6 +16,7 @@
 //! GNU-oracle bytes; release builds must produce the identical bytes (zero
 //! non-debug change). GNU oracle = WSL GNU bash 5.3.0 stdin method — each
 //! expected byte block was captured from it.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -27,7 +28,7 @@ struct Run {
 }
 
 fn run(script: &str) -> Run {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

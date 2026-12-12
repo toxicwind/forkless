@@ -67,7 +67,7 @@ fn run_case(tag: &str, script: &str) -> (i32, String, String) {
     let scratch = Scratch::new(tag);
     let case_path = scratch.0.join("case.sh");
     fs::write(&case_path, script).expect("write case script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&scratch.0)
         .env("LC_ALL", "C.UTF-8")

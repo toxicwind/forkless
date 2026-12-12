@@ -25,7 +25,7 @@
 use std::process::Command;
 
 fn rubash(script: &str, extra_env: &[(&str, &str)]) -> (Vec<u8>, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-c")
         .arg(script)
@@ -185,7 +185,7 @@ fn issue4350_spawn_cost_scales_linearly_with_exported_count() {
         return;
     }
     fn elapsed_ms(script: &str) -> f64 {
-        let bin = env!("CARGO_BIN_EXE_rubash");
+        let bin = env!("CARGO_BIN_EXE_forkless");
         let started = std::time::Instant::now();
         let output = Command::new(bin)
             .arg("-c")
@@ -230,7 +230,7 @@ mod alloc_counter_enabled {
     use super::*;
 
     fn alloc_count_for(script: &str) -> u64 {
-        let bin = env!("CARGO_BIN_EXE_rubash");
+        let bin = env!("CARGO_BIN_EXE_forkless");
         let output = Command::new(bin)
             .env("RUBASH_ALLOC_STATS", "1")
             .args(["-c", script])

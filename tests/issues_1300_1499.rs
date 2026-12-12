@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_1300_1499/issue1302_ambiguous_jobspec_regressions.rs"]
 mod issue1302_ambiguous_jobspec_regressions;
 #[path = "issues_1300_1499/issue1303_wait_killed_notice_regressions.rs"]

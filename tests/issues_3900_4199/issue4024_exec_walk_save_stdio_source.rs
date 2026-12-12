@@ -61,7 +61,7 @@ fn run_script_file(
 }
 
 fn rubash_run(args: &[String], stdin_payload: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

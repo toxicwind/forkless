@@ -33,7 +33,7 @@
 use std::process::Command;
 
 fn rubash(arg: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(arg)
         .output()
@@ -145,7 +145,7 @@ fn cr_strip_loop_never_executes_procsub_text_from_data() {
         "while IFS= read -r line; do line=\"${{line//$'\\r'/}}\"; printf '%s\\n' \"$line\"; done < {}",
         data.to_string_lossy().replace('\\', "/")
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(&script)
         .output()

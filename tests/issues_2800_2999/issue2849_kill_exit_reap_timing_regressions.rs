@@ -161,7 +161,7 @@ fn stopped_sleep_session() -> Option<(PtySession, usize)> {
     let mut session = PtySession::spawn("/usr/bin/bash --norc -i")?;
     // Let the parent bash settle, then start rubash as its foreground job.
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send("CHILD_MARKER=alive\n");
     std::thread::sleep(Duration::from_millis(500));

@@ -126,7 +126,7 @@ fn run(script: &str, lc_all: Option<&str>, locpath: Option<&PathBuf>) -> String 
             .unwrap_or(0)
     ));
     std::fs::write(&script_path, script).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .current_dir(&dir)
@@ -201,7 +201,7 @@ export LC_COLLATE=C
 echo "g3: $(echo *)"
 if [[ a < B ]]; then echo "cmp3: T"; else echo "cmp3: F"; fi
 "#;
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     let fix = fixture();
     let script_path = std::env::temp_dir().join(format!(
         "rubash-issue1512-probe-{}-export.sh",

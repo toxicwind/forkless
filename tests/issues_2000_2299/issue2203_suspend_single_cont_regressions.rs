@@ -95,7 +95,7 @@ fn suspend_f_resumes_on_single_sigcont() {
         let group_addressed = round % 2 == 1;
         let out_path = dir.join(format!("out{round}.txt"));
         let out_file = std::fs::File::create(&out_path).expect("create out");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.arg("t.sh")
             .current_dir(&dir)
             .stdin(Stdio::null())

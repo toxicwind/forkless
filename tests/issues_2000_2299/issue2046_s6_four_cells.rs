@@ -17,7 +17,7 @@ fn rubash() -> std::path::PathBuf {
     // is the compile-time anchor cargo sets for integration tests of a
     // package with a `rubash` bin — layout-independent on every
     // toolchain (rubash#3605 CI).
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 struct Output {

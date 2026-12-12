@@ -31,7 +31,7 @@ fn rubash_c_with_flags(flags: &[&str], script: &str) -> (String, String, Option<
 }
 
 fn run_rubash(flags: &[&str], script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(flags)
         .arg("-c")
         .arg(script)
@@ -60,7 +60,7 @@ impl Scratch {
     fn rubash_file(&self, script: &str) -> (String, String, Option<i32>) {
         let file = self.0.join("case.sh");
         fs::write(&file, script).expect("write script");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&file)
             .current_dir(&self.0)
             .env_clear()

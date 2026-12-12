@@ -202,7 +202,7 @@ fn test_read_file_command_substitution_missing_file_sets_status() {
 fn test_external_command_substitution_captures_stdout() {
     let _cwd_guard = CwdGuard::take();
     let output_path = "target/rubash-external-command-substitution-output.txt";
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(output_path);
     let input = format!(
         "v=$({rubash} -c 'printf \"a\\nb\\n\\n\"'); printf 'v=<%s> len:%s\\n' \"$v\" \"${{#v}}\" > {output_path}"

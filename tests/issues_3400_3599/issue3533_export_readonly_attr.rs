@@ -17,7 +17,7 @@ fn run_script(body: &str) -> (String, String, i32) {
         let mut file = std::fs::File::create(&path).expect("create probe script");
         file.write_all(body.as_bytes()).unwrap();
     }
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.env("LC_ALL", "C.UTF-8").arg(&path);
     let out = cmd.output().expect("spawn rubash");
     let _ = std::fs::remove_file(&path);

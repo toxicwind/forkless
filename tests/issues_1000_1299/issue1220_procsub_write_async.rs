@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 /// pipes so a detached procsub child still holding them cannot stall the
 /// parent's exit measurement.
 fn rubash_stdin_timed(script: &str) -> (String, String, Option<i32>, Duration) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

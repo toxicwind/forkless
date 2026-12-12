@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 fn run(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .arg("-c")
         .arg(script)
@@ -36,7 +36,7 @@ fn run(script: &str) -> (String, String, Option<i32>) {
 /// Runs `script` with stdin held open long enough for the background job
 /// to still be listed, then closes it.
 fn run_with_held_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .arg("-c")
         .arg(script)

@@ -29,7 +29,7 @@ fn run(bin: &std::path::Path, args: &[&str]) -> (String, Option<i32>) {
 
 #[test]
 fn single_command_dash_c_self_invocation_shlvl() {
-    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let bin_str = bin.display().to_string();
     // Baseline: the outer shell's own level under the pinned env.
     let (self_out, _) = run(&bin, &["-c", "echo $SHLVL"]);

@@ -24,7 +24,7 @@ fn tempdir(tag: &str) -> PathBuf {
 #[test]
 fn startup_umask_is_inherited_not_forced() {
     let dir = tempdir("inherit");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let launch = format!("umask 027; exec \"{exe}\" -c 'umask; touch newf; stat -c %a newf'");
     let output = Command::new("/bin/sh")
         .current_dir(&dir)

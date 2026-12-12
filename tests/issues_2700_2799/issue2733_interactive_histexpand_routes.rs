@@ -44,7 +44,7 @@ fn rubash_no_tty(
     stdin_bytes: &[u8],
     home: &std::path::Path,
 ) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")

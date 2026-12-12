@@ -38,7 +38,7 @@
 use std::process::Command;
 
 fn run_script(script: &str) -> (String, String, bool) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

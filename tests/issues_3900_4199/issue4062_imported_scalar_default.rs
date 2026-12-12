@@ -23,7 +23,7 @@ for v in BASH_ARGC BASH_SOURCE FUNCNAME BASH_LINENO BASH_ARGV BASH_CMDS BASH_ALI
     \"$v\" \"\$$v\" \"\${$v:-def}\" \"\${$v-def}\" \"\${$v:+alt}\" \"\${$v+alt}\" \"\${#$v}\""
 done
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH_ARGC", "7")
         .env("BASH_SOURCE", "src_scalar")
@@ -79,7 +79,7 @@ for v in BASH_ARGC BASH_SOURCE FUNCNAME BASH_LINENO BASH_ARGV; do
     \"$v\" \"\${$v:-def}\" \"\${$v-def}\" \"\${$v:+alt}\" \"\${$v+alt}\" \"\${#$v}\""
 done
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH_ARGC", "")
         .env("BASH_SOURCE", "")
@@ -114,7 +114,7 @@ printf 'FUNCNAME=[%s] SOURCE=[%s]\n' "${FUNCNAME:-def}" "${BASH_SOURCE-def}"
 unset BASH_ARGC 2>&1 || echo "unset_argc_failed"
 unset BASH_SOURCE 2>&1 || echo "unset_source_failed"
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .arg("-c")
         .arg(script)

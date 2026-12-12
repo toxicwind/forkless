@@ -39,7 +39,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("script");
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("./case.sh")
         .current_dir(&dir)
         .stdin(std::process::Stdio::null())

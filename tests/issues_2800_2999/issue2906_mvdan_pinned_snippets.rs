@@ -72,7 +72,7 @@ struct Outcome {
 }
 
 fn run_rubash(dir: &std::path::Path, args: &[&str], limit: Duration) -> Outcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .current_dir(dir)
         .env_clear()

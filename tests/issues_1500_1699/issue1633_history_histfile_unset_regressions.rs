@@ -35,7 +35,7 @@ fn histfile_unset_diagnostic_matches_gnu() {
     let dir = tempdir("unset");
     let script = dir.join("probe.sh");
     std::fs::write(&script, SCRIPT).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

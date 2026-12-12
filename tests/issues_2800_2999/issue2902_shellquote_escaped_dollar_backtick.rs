@@ -14,7 +14,7 @@ fn run_script(body: &str) -> (String, String, Option<i32>) {
     let path = dir.join(format!("probe-{}-{seq}.sh", std::process::id()));
     fs::write(&path, format!("{body}\n")).unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env_remove("BASH_ENV")
         .env_remove("WINUXSH_ROOT")

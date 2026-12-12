@@ -34,7 +34,7 @@ fn jobs_observes_stopped_under_pty() {
         "set -m\nsleep 30 &\nkill -STOP %1\njobs\nkill -9 %1 2>/dev/null\nwait 2>/dev/null\n",
     )
     .expect("write jobs.sh");
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let command = format!("{rubash} jobs.sh");
     let output = Command::new("script")
         .arg("-qec")

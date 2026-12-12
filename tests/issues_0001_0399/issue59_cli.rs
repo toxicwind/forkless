@@ -12,7 +12,7 @@ fn noexec_flag_skips_command_string() {
     let _ = fs::remove_file(&output_path);
     let script = format!("printf should-not-run > {}", shell_test_path(&output_path));
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-n", "-c", &script])
         .output()
         .expect("run rubash");
@@ -37,7 +37,7 @@ fn noexec_flag_skips_script_file() {
     )
     .expect("write noexec script");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-n"])
         .arg(&script_path)
         .output()

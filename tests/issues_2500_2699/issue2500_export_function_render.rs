@@ -98,7 +98,7 @@ const EXPECTED_EXPORTSTR: &str = concat!(
 );
 
 fn run_rubash(dir: &PathBuf, _script: &str, args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .args(args)
         .output()
@@ -159,9 +159,9 @@ fn exported_function_imports_and_runs_in_child_shell() {
          \"$SELF\" -c 'type -t cf; cf'\n",
     )
     .expect("write stage1");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
-        .env("SELF", env!("CARGO_BIN_EXE_rubash"))
+        .env("SELF", env!("CARGO_BIN_EXE_forkless"))
         .arg("stage1.sh")
         .output()
         .expect("run rubash stage1");

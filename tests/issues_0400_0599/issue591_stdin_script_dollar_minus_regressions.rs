@@ -15,7 +15,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env_remove("BASH_ARGV0")
         .env_remove("NIU_INVOKED_AS")
@@ -87,7 +87,7 @@ fn s_flag_stays_process_local() {
         &["-s"],
         format!(
             "\"{}\" -c 'echo \"[$-]\"'\n",
-            env!("CARGO_BIN_EXE_rubash").replace('\\', "/")
+            env!("CARGO_BIN_EXE_forkless").replace('\\', "/")
         )
         .as_bytes(),
     );
@@ -102,28 +102,28 @@ fn s_flag_stays_process_local() {
 fn apply_to_executor_arms_read_stdin_marker() {
     // Mirror the login-marker tests: reset ambient markers so a leaked
     // process env cannot fake a pass.
-    std::env::remove_var(rubash::script_driver::READ_STDIN_MARKER);
-    let mut executor = rubash::executor::Executor::new_process_exit();
+    std::env::remove_var(forkless::script_driver::READ_STDIN_MARKER);
+    let mut executor = forkless::executor::Executor::new_process_exit();
     let args: Vec<String> = ["-s"].iter().map(|s| s.to_string()).collect();
-    let invocation = rubash::invocation::ShellInvocation::parse(&args).expect("parse -s");
+    let invocation = forkless::invocation::ShellInvocation::parse(&args).expect("parse -s");
     invocation
         .apply_to_executor(&mut executor)
         .expect("apply -s invocation");
     assert_eq!(
-        executor.get_env(rubash::script_driver::READ_STDIN_MARKER),
+        executor.get_env(forkless::script_driver::READ_STDIN_MARKER),
         Some("1"),
         "explicit -s must arm the read-from-stdin marker"
     );
 
-    std::env::remove_var(rubash::script_driver::READ_STDIN_MARKER);
-    let mut executor = rubash::executor::Executor::new_process_exit();
+    std::env::remove_var(forkless::script_driver::READ_STDIN_MARKER);
+    let mut executor = forkless::executor::Executor::new_process_exit();
     let args: Vec<String> = ["-c", "true"].iter().map(|s| s.to_string()).collect();
-    let invocation = rubash::invocation::ShellInvocation::parse(&args).expect("parse -c");
+    let invocation = forkless::invocation::ShellInvocation::parse(&args).expect("parse -c");
     invocation
         .apply_to_executor(&mut executor)
         .expect("apply -c invocation");
     assert_eq!(
-        executor.get_env(rubash::script_driver::READ_STDIN_MARKER),
+        executor.get_env(forkless::script_driver::READ_STDIN_MARKER),
         None,
         "-c must not arm the read-from-stdin marker"
     );

@@ -24,7 +24,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -49,7 +49,7 @@ fn run_stdin_file(script: &str) -> (String, String, Option<i32>) {
     let path = std::env::temp_dir().join("rubash586_stdin_script.sh");
     std::fs::write(&path, script).expect("write temp script");
     let file = std::fs::File::open(&path).expect("open temp script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(Stdio::from(file))
         .stdout(Stdio::piped())

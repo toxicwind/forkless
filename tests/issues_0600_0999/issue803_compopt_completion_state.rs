@@ -24,9 +24,9 @@
 
 use std::process::Command;
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);
@@ -68,7 +68,7 @@ fn compopt_accepted_inside_completion_function() {
 /// leak outside the completion window.
 #[test]
 fn compopt_still_fails_outside_completion() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("compopt")
         .output()
@@ -87,7 +87,7 @@ fn compopt_still_fails_outside_completion() {
 #[cfg(windows)]
 #[test]
 fn compgen_command_candidates_exclude_windows_data_files() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("compgen -c")
         .output()

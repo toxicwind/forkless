@@ -43,7 +43,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     let dir = test_dir(tag);
     let file = dir.join("case.sh");
     std::fs::write(&file, script).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

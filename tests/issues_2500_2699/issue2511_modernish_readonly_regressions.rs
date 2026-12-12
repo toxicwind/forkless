@@ -41,7 +41,7 @@ fn write(dir: &PathBuf, name: &str, text: &str) -> PathBuf {
 }
 
 fn run(script: &PathBuf) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(script)
         .output()
         .expect("run rubash");

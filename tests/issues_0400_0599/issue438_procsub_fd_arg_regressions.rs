@@ -19,7 +19,7 @@
 //! the documented platform contract is temp-file materialization
 //! (issue355_procsub_dev_fd_form_regressions covers that side).
 //!
-//! Black-box via CARGO_BIN_EXE_rubash; the byte contracts below are the
+//! Black-box via CARGO_BIN_EXE_forkless; the byte contracts below are the
 //! classic GNU semantics (verified shape against Git for Windows GNU bash
 //! 5.2.37, msys build — WSL unavailable in the fix environment; #438 is a
 //! longstanding fork/exec contract, not a 5.3 behavior).
@@ -30,7 +30,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

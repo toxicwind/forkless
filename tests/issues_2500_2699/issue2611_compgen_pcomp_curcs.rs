@@ -15,9 +15,9 @@
 //! compopt (probed on GNU bash 5.3.20), so the binding must be
 //! scoped to the generation window, not global.
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::sync::{Mutex, MutexGuard};
 
 static FIXTURE_LOCK: Mutex<()> = Mutex::new(());
@@ -112,7 +112,7 @@ fn compopt_outside_any_completion_still_errors() {
     // GNU bash 5.3.20 itself, whose stdout for the echo form is also
     // just "bare_rc=1" (the rc reads 1 identically on both shells
     // through the variable channel and through stderr).
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(
             "_f2611() { compopt -o nospace 2>/dev/null; IN_RC2611=$?; COMPREPLY=(x); }; \

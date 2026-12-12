@@ -4,6 +4,7 @@
 //! binary). Add a pin for an issue in this range as a module here, not
 //! as a new top-level `tests/issueNNNN_*.rs` stem. The #43xx pins that
 //! were grouped before this crate existed live in `issues_4200_4299.rs`.
+#![allow(dead_code, unused)]
 
 #[path = "issues_4300_4399/issue4322_quoted_nested_comsub_regressions.rs"]
 mod issue4322_quoted_nested_comsub_regressions;

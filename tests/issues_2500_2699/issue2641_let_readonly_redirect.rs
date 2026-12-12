@@ -31,7 +31,7 @@
 //! stream placement, the remaining stdout lines, the exit status and
 //! the variable's value are asserted byte-for-byte.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`. `LC_ALL=C.UTF-8`
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`. `LC_ALL=C.UTF-8`
 //! is set on the child explicitly so the pin is hermetic under any
 //! ambient locale.
 
@@ -49,7 +49,7 @@ fn run(script: &str) -> Outcome {
 }
 
 fn run_at(script: &str, cwd: Option<&PathBuf>) -> Outcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .env("LC_ALL", "C.UTF-8")

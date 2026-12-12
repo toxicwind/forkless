@@ -19,7 +19,7 @@
 //! (stage-2 ④ Phase 4) is currently rewriting; that conversion is
 //! tracked separately and is NOT pinned here.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`; the merge is done
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`; the merge is done
 //! by the shell itself (`2>&1` inside the script, or a shared file),
 //! so the byte order of the single captured stream is the assertion.
 //! The diagnostic line carries the binary's own argv[0] prefix, so the
@@ -35,7 +35,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())
@@ -53,7 +53,7 @@ fn run(script: &str) -> Outcome {
 fn diag(builtin: &str, name: &str) -> String {
     format!(
         "{}: line 1: {builtin}: {name}: not found\n",
-        env!("CARGO_BIN_EXE_rubash")
+        env!("CARGO_BIN_EXE_forkless")
     )
 }
 

@@ -27,7 +27,7 @@
 //! records it to `resolved.txt` for the report without asserting
 //! on it.
 //!
-//! Harness: in-process host API only (`rubash::api`), the way an
+//! Harness: in-process host API only (`forkless::api`), the way an
 //! embedding host drives a session; byte-level output assertions.
 
 use std::path::PathBuf;
@@ -42,12 +42,12 @@ fn tmpdir(tag: &str) -> PathBuf {
 }
 
 fn run_to_file(
-    session: &mut rubash::api::Session,
+    session: &mut forkless::api::Session,
     script: &str,
     dir: &PathBuf,
     name: &str,
 ) -> Vec<u8> {
-    use rubash::api::RunOptions;
+    use forkless::api::RunOptions;
     let outcome = session
         .run(script, &RunOptions::default())
         .expect("run succeeds");
@@ -55,8 +55,8 @@ fn run_to_file(
     std::fs::read(dir.join(name)).expect("output file")
 }
 
-fn base_session(dir: &PathBuf) -> rubash::api::Session {
-    rubash::api::Session::builder()
+fn base_session(dir: &PathBuf) -> forkless::api::Session {
+    forkless::api::Session::builder()
         .env("OUT", dir.to_string_lossy().into_owned())
         .working_directory(dir.clone())
         .build()
@@ -66,7 +66,7 @@ fn base_session(dir: &PathBuf) -> rubash::api::Session {
 #[test]
 fn builder_env_seed_finalization() {
     let dir = tmpdir("builderenv");
-    let mut session = rubash::api::Session::builder()
+    let mut session = forkless::api::Session::builder()
         .env("OUT", dir.to_string_lossy().into_owned())
         .env("PROBE", CARRIER)
         .working_directory(dir.clone())
@@ -90,7 +90,7 @@ fn builder_env_seed_finalization() {
 #[test]
 fn builder_env_seed_export_child() {
     let dir = tmpdir("builderenvx");
-    let mut session = rubash::api::Session::builder()
+    let mut session = forkless::api::Session::builder()
         .env("OUT", dir.to_string_lossy().into_owned())
         .env("PROBE", CARRIER)
         .working_directory(dir.clone())
@@ -112,7 +112,7 @@ fn builder_env_seed_export_child() {
 fn builder_env_marker_zone() {
     let dir = tmpdir("builderenvmz");
     let arg = "a\u{e314}b";
-    let mut session = rubash::api::Session::builder()
+    let mut session = forkless::api::Session::builder()
         .env("OUT", dir.to_string_lossy().into_owned())
         .env("PROBE", arg)
         .working_directory(dir.clone())
@@ -193,7 +193,7 @@ fn variables_view_set_assoc_finalization() {
 #[test]
 fn builder_env_seed_plain_value_round_trips() {
     let dir = tmpdir("builderplain");
-    let mut session = rubash::api::Session::builder()
+    let mut session = forkless::api::Session::builder()
         .env("OUT", dir.to_string_lossy().into_owned())
         .env("PROBE", "hello world")
         .working_directory(dir.clone())

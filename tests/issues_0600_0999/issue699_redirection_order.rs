@@ -53,7 +53,7 @@ fn run_rubash(slug: &str, script: &str) -> Outcome {
     file.write_all(script.as_bytes()).expect("write probe");
     drop(file);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())

@@ -28,7 +28,7 @@
 //! REPORT; seed `seed_r108c.sh` in the r108 hunt run: GNU 14/14, verdict
 //! rubash 4 FAIL + 10 PASS).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, stderr byte-level
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, stderr byte-level
 //! assertions. `LC_ALL=C.UTF-8` is set on the child explicitly so the pin
 //! is hermetic under any ambient locale. The diagnostic prefix carries the
 //! test binary's argv[0], so assertions match the message body, not the
@@ -41,7 +41,7 @@ use std::process::{Command, Stdio};
 const PUA_MARKER: &[u8] = "\u{E31B}".as_bytes();
 
 fn run(script: &str) -> (Vec<u8>, Vec<u8>, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

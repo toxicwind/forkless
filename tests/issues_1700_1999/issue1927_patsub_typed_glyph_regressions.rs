@@ -21,7 +21,7 @@
 use std::process::Command;
 
 fn rubash_stdout(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C.utf8")
@@ -109,7 +109,7 @@ fn literal_typed_adjacent_glyphs_roundtrip() {
         std::process::id()
     ));
     std::fs::write(&path, script.as_bytes()).expect("write probe script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env("LC_ALL", "C.utf8")
         .output()

@@ -51,7 +51,7 @@ fn rubash_no_tty(
     stdin_bytes: &[u8],
     home: &std::path::Path,
 ) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -85,7 +85,7 @@ fn rubash_no_tty(
 /// GNU's interactive error name: `base_pathname (shell_name)` — the
 /// basename of the name the shell was invoked under.
 fn shell_name() -> String {
-    std::path::Path::new(env!("CARGO_BIN_EXE_rubash"))
+    std::path::Path::new(env!("CARGO_BIN_EXE_forkless"))
         .file_name()
         .expect("binary file name")
         .to_string_lossy()

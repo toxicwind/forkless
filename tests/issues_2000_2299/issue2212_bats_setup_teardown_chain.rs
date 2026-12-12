@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn rubash_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT");
@@ -160,7 +160,7 @@ fn issue2212_chain_04_nested_invocation_chain() {
          teardown_file\n",
     )
     .expect("write driver");
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let outer = format!(
         "export CHAIN_LOG=\"$PWD/chain.log\"\n\
          : > \"$CHAIN_LOG\"\n\

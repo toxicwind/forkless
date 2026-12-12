@@ -19,7 +19,7 @@ struct Session {
 
 impl Session {
     fn spawn(script: &str) -> Self {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.arg("-c")
             .arg(script)
             .stdin(Stdio::piped())
@@ -103,7 +103,7 @@ fn integer_timeout_still_works() {
 }
 
 fn run_quiet(script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .stdin(Stdio::piped())

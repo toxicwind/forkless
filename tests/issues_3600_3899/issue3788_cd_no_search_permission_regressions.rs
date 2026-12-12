@@ -192,7 +192,7 @@ fn run_script(ctx: &Ctx, tree: &Tree, script: &str) -> (String, String, Option<i
     let case = tree.base.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
     std::fs::set_permissions(&case, std::fs::Permissions::from_mode(0o644)).expect("chmod fixture");
-    let shell = env!("CARGO_BIN_EXE_rubash");
+    let shell = env!("CARGO_BIN_EXE_forkless");
     let mut cmd = Command::new(
         &ctx.prefix
             .first()

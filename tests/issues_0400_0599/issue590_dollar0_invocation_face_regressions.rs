@@ -41,7 +41,7 @@ impl ShimTree {
 
     fn run_face(&self, face: &str, script: &str) -> (String, String, Option<i32>) {
         let output = Command::new(self.dir.join(format!("{face}.exe")))
-            .env("NIU_SHELL", env!("CARGO_BIN_EXE_rubash"))
+            .env("NIU_SHELL", env!("CARGO_BIN_EXE_forkless"))
             // The dev/CI parent may carry a niu session's BASH_ARGV0 or a
             // stale NIU_INVOKED_AS; the chain under test must see a clean
             // invocation.
@@ -113,7 +113,7 @@ fn forwarded_name_does_not_leak_into_the_shell_env() {
 /// `$0` and the invocation contract (posix for sh) both follow it.
 #[test]
 fn engine_honors_niu_invoked_as_directly() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("NIU_INVOKED_AS", "sh")
         .env_remove("BASH_ARGV0")
         .args(["-c", "echo $0; set -o | grep -w posix"])
@@ -130,7 +130,7 @@ fn engine_honors_niu_invoked_as_directly() {
 /// twice).
 #[test]
 fn explicit_bash_argv0_outranks_the_forwarded_face() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("NIU_INVOKED_AS", "sh")
         .env("BASH_ARGV0", "custom-zero")
         .args(["-c", "echo $0"])
@@ -144,7 +144,7 @@ fn explicit_bash_argv0_outranks_the_forwarded_face() {
 /// argv after the command string is $0, $1, ...).
 #[test]
 fn explicit_c_operand_still_wins() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("NIU_INVOKED_AS", "sh")
         .env_remove("BASH_ARGV0")
         .args(["-c", "echo $0", "operand-zero"])
@@ -163,7 +163,7 @@ fn bare_name_invocation_reports_argv0_verbatim() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create bare tree");
     let exe = dir.join("faceprov.exe");
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), &exe).expect("copy engine");
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), &exe).expect("copy engine");
 
     let output = Command::new("faceprov.exe")
         .env("PATH", &dir)
@@ -188,7 +188,7 @@ fn stdin_script_keeps_the_forwarded_face_as_dollar_zero() {
     use std::io::Write;
     use std::process::Stdio;
     let mut child = Command::new(tree.dir.join("sh.exe"))
-        .env("NIU_SHELL", env!("CARGO_BIN_EXE_rubash"))
+        .env("NIU_SHELL", env!("CARGO_BIN_EXE_forkless"))
         .env_remove("BASH_ARGV0")
         .env_remove("NIU_INVOKED_AS")
         .arg("-s")

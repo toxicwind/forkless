@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "oils_spec_regressions/oils_spec_arith_regressions.rs"]
 mod oils_spec_arith_regressions;
 

@@ -24,7 +24,7 @@ use std::time::Duration;
 
 fn rubash_stdin(script: &str, feed: &str) -> String {
     use std::io::Write;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::piped())
@@ -102,7 +102,7 @@ fn empty_stage_does_not_block_on_the_session_stdin() {
     std::thread::spawn(move || {
         // stdin left open but silent: a console-shaped stdin. The old
         // code blocked in read_to_string here forever.
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("-c")
             .arg(&script)
             .stdin(Stdio::piped())

@@ -720,7 +720,7 @@ pub(in crate::executor) fn respawn_source_needs_file(
     false
 }
 
-/// `CARGO_BIN_EXE_rubash` is trustworthy only when it names a real
+/// `CARGO_BIN_EXE_forkless` is trustworthy only when it names a real
 /// engine binary: `cargo test --lib` and `cargo nextest` export the
 /// lib-test binary itself under that name, and every cargo test
 /// artifact lands in `target/<profile>/deps` while the engine bin sits
@@ -729,7 +729,7 @@ pub(in crate::executor) fn respawn_source_needs_file(
 /// (rubash#2875), so reject env values inside a `deps` dir — or missing
 /// on disk — and let the current-exe helper take over.
 pub(crate) fn test_rubash_binary_from_env() -> Option<std::path::PathBuf> {
-    let candidate = std::path::PathBuf::from(std::env::var_os("CARGO_BIN_EXE_rubash")?);
+    let candidate = std::path::PathBuf::from(std::env::var_os("CARGO_BIN_EXE_forkless")?);
     let parent = candidate.parent()?;
     if candidate.is_file() && parent.file_name().and_then(|name| name.to_str()) != Some("deps") {
         Some(candidate)
@@ -740,7 +740,7 @@ pub(crate) fn test_rubash_binary_from_env() -> Option<std::path::PathBuf> {
 
 /// rubash#3292: resolve the real rubash binary for a procsub /
 /// background / coproc child spawned from a test binary. Cargo only
-/// builds the bin (and sets `CARGO_BIN_EXE_rubash`) for full `cargo
+/// builds the bin (and sets `CARGO_BIN_EXE_forkless`) for full `cargo
 /// test` runs; a lib-only run (`cargo test --lib`) on a fresh target
 /// has neither, and the spawn chain would otherwise fall back to the
 /// lib-test binary itself, which rejects `-c` (`Unrecognized option:
@@ -766,9 +766,9 @@ pub(crate) fn test_rubash_binary_from_current_exe() -> Option<std::path::PathBuf
         return None;
     }
     let binary_name = if cfg!(windows) {
-        "rubash.exe"
+        "forkless.exe"
     } else {
-        "rubash"
+        "forkless"
     };
     let mut profile_dirs: Vec<std::path::PathBuf> = Vec::new();
     if let Some(debug_dir) = dir.parent() {

@@ -17,7 +17,7 @@ fn run_script(source: &str) -> (String, String, Option<i32>) {
     let mut file = std::fs::File::create(&path).expect("write script");
     file.write_all(source.as_bytes()).expect("write script");
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -32,7 +32,7 @@ fn run_script(source: &str) -> (String, String, Option<i32>) {
 fn suspend_with_operand_abandons_list() {
     // GNU builtins/common.c no_args class: diagnostic, list abandoned,
     // `-c` shell exits 1; `||` cannot rescue it.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("suspend foo || echo survived")
         .output()
@@ -44,7 +44,7 @@ fn suspend_with_operand_abandons_list() {
 
 #[test]
 fn suspend_bad_option_is_plain_usage_error() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("suspend -x; echo \"after rc=$?\"")
         .output()
@@ -61,7 +61,7 @@ fn exit_trap_runs_on_untrapped_fatal_signal() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("term.sh");
     std::fs::write(&path, "trap 'echo EXIT-TRAP-RAN' EXIT\nkill -TERM $$\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -82,7 +82,7 @@ fn untrapped_sigpipe_kills_shell() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("pipe.sh");
     std::fs::write(&path, "kill -PIPE $$\necho alive\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -103,7 +103,7 @@ fn sigpipe_trap_fires() {
 
 #[test]
 fn ifs_is_not_imported_from_environment() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("IFS", ":")
         .arg("-c")
         .arg("v='a:b c'; printf '<%s>\\n' $v")
@@ -118,7 +118,7 @@ fn ifs_is_not_imported_from_environment() {
 // sibling above is the form the niu side originally pinned.)
 #[test]
 fn empty_ifs_is_not_imported_from_environment() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("IFS", "")
         .arg("-c")
         .arg("v='a:b c'; printf '<%s>\\n' $v")

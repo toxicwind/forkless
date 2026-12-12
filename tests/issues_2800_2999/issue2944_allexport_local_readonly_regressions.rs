@@ -20,7 +20,7 @@
 use std::process::{Command, Stdio};
 
 fn run_c(script: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

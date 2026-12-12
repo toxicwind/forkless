@@ -41,7 +41,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn rubash_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 struct Run {

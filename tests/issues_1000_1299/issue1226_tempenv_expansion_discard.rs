@@ -8,7 +8,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -48,7 +48,7 @@ fn tempenv_arith_failure_posix_exits() {
         "set -o posix\nx=$((1/0)) echo hi\necho \"after rc=$?\"\n",
     )
     .expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .output()
         .expect("run rubash");

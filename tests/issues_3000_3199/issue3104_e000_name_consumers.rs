@@ -45,7 +45,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 /// The raw byte the fixture names carry (0x1C, file separator).
 const B: u8 = 0x1C;
 /// UTF-8 of the raw-byte pair introducer U+E000: must never appear

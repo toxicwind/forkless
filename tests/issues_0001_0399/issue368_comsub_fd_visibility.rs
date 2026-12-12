@@ -38,7 +38,7 @@ fn stream_text(bytes: &[u8]) -> String {
 }
 
 fn run(script: &str) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -52,7 +52,7 @@ fn run_script_file(body: &str) -> (String, String) {
     fs::create_dir_all(&dir).unwrap();
     let script = dir.join("case368.sh");
     fs::write(&script, format!("{body}\n")).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .output()
         .expect("run rubash script");

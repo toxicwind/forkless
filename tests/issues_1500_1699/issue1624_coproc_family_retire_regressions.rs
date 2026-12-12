@@ -33,7 +33,7 @@ fn rubash_script(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir(&dir).expect("create scratch dir");
     let path = dir.join("s.sh");
     std::fs::write(&path, script).expect("seed script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .current_dir(&dir)
         .stdin(Stdio::null())

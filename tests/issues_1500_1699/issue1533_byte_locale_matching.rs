@@ -176,7 +176,7 @@ fn run(lc_all: &str, locpath: Option<&PathBuf>) -> String {
         lc_all.replace(['.', '/'], "_")
     ));
     std::fs::write(&script_path, SCRIPT).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .env_clear()

@@ -97,6 +97,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "forkless"
+version = "1.5.6-forkless.0"
+dependencies = [
+ "forkless-build-info",
+ "libc",
+ "os_pipe",
+ "pretty_assertions",
+ "regex",
+ "rustc-hash",
+ "sha2",
+ "signal-hook",
+ "stacker",
+ "windows-sys",
+]
+
+[[package]]
+name = "forkless-build-info"
+version = "1.5.6-forkless.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -185,29 +208,6 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
-
-[[package]]
-name = "rubash"
-version = "1.5.6"
-dependencies = [
- "libc",
- "os_pipe",
- "pretty_assertions",
- "regex",
- "rubash-build-info",
- "rustc-hash",
- "sha2",
- "signal-hook",
- "stacker",
- "windows-sys",
-]
-
-[[package]]
-name = "rubash-build-info"
-version = "1.5.6"
-dependencies = [
- "sha2",
-]
 
 [[package]]
 name = "rustc-hash"

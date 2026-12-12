@@ -41,7 +41,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 #[cfg(unix)]
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 #[cfg(unix)]
 fn test_dir(tag: &str) -> PathBuf {

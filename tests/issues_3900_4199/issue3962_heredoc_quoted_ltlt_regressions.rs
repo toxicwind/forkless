@@ -46,7 +46,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn run_script_in(dir: &PathBuf, name: &str, script: &str) -> (String, String, Option<i32>) {
     let file = dir.join(name);
     std::fs::write(&file, script).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .current_dir(dir)
         .output()

@@ -10,11 +10,12 @@
 //! classify a byte-char by the byte it carries; these tests pin the faces
 //! that were diverging from GNU bash 5.3.0 (probe transcripts in
 //! target/issue-suites/results/probe729/).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -164,7 +165,7 @@ fn bracket_class_names_survive_normalization() {
 fn user_pua_data_roundtrips_verbatim() {
     // $'\uE401' arrives E400-escaped; output bytes must be the user's
     // UTF-8 (ee 90 81), not a stripped guard.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("x=$'\\uE401'; printf '%s' \"$x\" | od -An -tx1")
         .output()

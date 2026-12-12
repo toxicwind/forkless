@@ -13,14 +13,14 @@
 //! only; a data \x1c-\x1f byte in the result is an ordinary character
 //! end to end.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions, `LC_ALL=C.UTF-8` pinned on the child (hermetic under any
 //! ambient locale), mirroring tests/issue3004's harness.
 
 use std::process::{Command, Stdio};
 
 fn run(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

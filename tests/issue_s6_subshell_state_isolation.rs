@@ -4,11 +4,12 @@
 //! subshell must not reach the parent (previously they leaked: the flat
 //! subshell save/restore list covered ~8 fields and never included
 //! aliases/functions). Verified byte-for-byte against WSL GNU Bash 5.3.0.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

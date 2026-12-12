@@ -68,7 +68,7 @@ fn collect(child: std::process::Child) -> (String, String, Option<i32>) {
 /// Run `script` as rubash's stdin inside `dir` (data.txt pre-written).
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("data.txt"), DATA).expect("write data.txt");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

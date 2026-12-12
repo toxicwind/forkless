@@ -36,7 +36,7 @@ fn empty_home() -> std::path::PathBuf {
 
 fn run_stdin(stdin: &[u8], env: &[(&str, &str)]) -> (String, Vec<u8>) {
     let home = empty_home();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.env("HOME", &home);
     cmd.arg("-i")
         .env_remove("PS1")

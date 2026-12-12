@@ -62,7 +62,7 @@ fn run_interactive(
     if let Some(seed) = seed_history {
         std::fs::write(home.join(".bash_history"), seed).expect("seed history");
     }
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-i").current_dir(&dir).env_clear();
     cmd.env("PATH", std::env::var("PATH").unwrap_or_default());
     cmd.env("TERM", "xterm");
@@ -199,7 +199,7 @@ fn script_first_set_o_history_loads_histfile() {
         "HISTFILE=\"$PWD/h660.txt\"\nprintf \"l1\\nl2\\n\" > \"$HISTFILE\"\nset -o history\nhistory\necho after\n",
     )
     .expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&script).current_dir(&dir).env_clear();
     cmd.env("PATH", std::env::var("PATH").unwrap_or_default());
     cmd.env("HOME", dir.join("home"));
@@ -230,7 +230,7 @@ fn script_reload_is_gated_on_empty_session_lines() {
         "HISTFILE=\"$PWD/g2.txt\"\nprintf \"l1\\nl2\\n\" > \"$HISTFILE\"\nset -o history\necho mid-line\nset +o history\nset -o history\nhistory\n",
     )
     .expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&script).current_dir(&dir).env_clear();
     cmd.env("PATH", std::env::var("PATH").unwrap_or_default());
     cmd.env("HOME", dir.join("home"));

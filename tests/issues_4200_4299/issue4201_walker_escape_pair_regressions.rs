@@ -26,7 +26,7 @@
 use std::process::Command;
 
 fn run(script: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -52,7 +52,7 @@ fn escaped_backquote_assignment_value_stays_data() {
     let dir = std::env::temp_dir().join(format!("rubash-issue4201-bq-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create test dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("v=\\`>(printf 'hello\\n' > cap.txt)\necho \"V:[${v}]\"\n")
         .current_dir(&dir)

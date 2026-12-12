@@ -65,7 +65,7 @@ fn run_interactive(
     if let Some(seed) = seed_history {
         std::fs::write(home.join(".bash_history"), seed).expect("seed history");
     }
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-i").current_dir(&dir).env_clear();
     cmd.env("PATH", std::env::var("PATH").unwrap_or_default());
     cmd.env("TERM", "xterm");
@@ -186,7 +186,7 @@ fn bare_history_w_follows_live_histfile() {
         "HISTFILE=\"$PWD/h661d.txt\"\nset -o history\necho one\nHISTFILE=\"$PWD/h661r.txt\"\necho two\nhistory -w\necho done\n",
     )
     .expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&script).current_dir(&dir).env_clear();
     cmd.env("PATH", std::env::var("PATH").unwrap_or_default());
     let home = dir.join("home");

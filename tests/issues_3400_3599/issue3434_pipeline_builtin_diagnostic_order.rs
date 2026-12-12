@@ -33,7 +33,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn rubash_bin() -> String {
-    env!("CARGO_BIN_EXE_rubash").to_string()
+    env!("CARGO_BIN_EXE_forkless").to_string()
 }
 
 struct MergedRun {

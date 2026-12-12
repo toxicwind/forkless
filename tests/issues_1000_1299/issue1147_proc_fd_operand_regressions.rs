@@ -43,7 +43,7 @@ fn minimal_path() -> String {
 /// run — dropping it would hand the shell the EOF the bug waited
 /// for and mask the wedge.
 fn spawn_held_pipe_stdin(script: &str) -> (Child, ChildStdin) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env_clear()
         .env("PATH", minimal_path())
@@ -56,7 +56,7 @@ fn spawn_held_pipe_stdin(script: &str) -> (Child, ChildStdin) {
 }
 
 fn spawn_null_stdin(script: &str) -> Child {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env_clear()
         .env("PATH", minimal_path())
@@ -161,7 +161,7 @@ fn issue1147_external_fd0_operand_file_stdin_served() {
     let file_path = dir.join("stdin.txt");
     std::fs::write(&file_path, b"needle\n").expect("write stdin file");
     let file = std::fs::File::open(&file_path).expect("open stdin file");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", "findstr zzz /proc/$$/fd/0\necho FILE-FACE-DONE"])
         .env_clear()
         .env("PATH", minimal_path())

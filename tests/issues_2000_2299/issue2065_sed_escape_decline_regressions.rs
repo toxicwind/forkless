@@ -77,7 +77,7 @@ impl Fixture {
         path: Option<&PathBuf>,
     ) -> (String, String, Option<i32>) {
         fs::write(self.dir.join("in.txt"), input).expect("write input");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
         cmd.arg("-c").arg(command).current_dir(&self.dir);
         if let Some(path) = path {
             cmd.env("PATH", path);

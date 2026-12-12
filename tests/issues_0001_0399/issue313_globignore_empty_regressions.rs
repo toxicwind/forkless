@@ -50,7 +50,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("d/.hidden"), b"").expect("dotfile");
     std::fs::write(dir.join("d/visible"), b"").expect("file");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .output()

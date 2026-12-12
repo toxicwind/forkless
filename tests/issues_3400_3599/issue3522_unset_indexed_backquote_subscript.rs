@@ -29,7 +29,7 @@ fn rubash_file(tag: &str, script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create dir");
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

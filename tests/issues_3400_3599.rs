@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_3400_3599/issue3402_pipeline_stage_stderr_fd_table.rs"]
 mod issue3402_pipeline_stage_stderr_fd_table;
 #[path = "issues_3400_3599/issue3403_sequential_dup_snapshot.rs"]

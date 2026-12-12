@@ -21,6 +21,7 @@
 //! member. The observer is a real external python child printing
 //! argv[1] with repr(), so a raw \x17 byte cannot hide; probes skip
 //! when the interpreter is absent (issue2793 convention).
+#![allow(dead_code, unused)]
 
 #![cfg(windows)]
 
@@ -34,7 +35,7 @@ struct RunOutcome {
 }
 
 fn rubash_c(script: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

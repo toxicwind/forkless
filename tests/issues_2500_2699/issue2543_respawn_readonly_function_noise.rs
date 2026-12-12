@@ -39,7 +39,7 @@ fn rubash_file_env(script: &str, env: &[(&str, &str)]) -> (String, String, Optio
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .envs(env.iter().copied())

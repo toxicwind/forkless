@@ -20,7 +20,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_c_stdin(script: &str, locale: &str, stdin: &[u8]) -> (Vec<u8>, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", locale)

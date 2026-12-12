@@ -16,7 +16,7 @@
 use std::process::Command;
 
 fn run_script(script: &str) -> (bool, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -60,7 +60,7 @@ fn times_reports_shell_cpu_after_arithmetic_burn() {
 
 #[test]
 fn times_reports_children_cpu_after_external_burn() {
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let script = format!("\"{bin}\" -c '{BURN}'; times");
     let (ok, stdout) = run_script(&script);
     assert!(ok, "script failed, stdout: {stdout}");

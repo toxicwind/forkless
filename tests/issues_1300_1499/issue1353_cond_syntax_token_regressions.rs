@@ -25,7 +25,7 @@ fn run_form(tag: &str, line: &str) -> (String, String, Option<i32>) {
     let dir = tempdir(tag);
     let script = dir.join("probe.sh");
     std::fs::write(&script, format!("{line}; echo \"rc=$?\"\n")).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

@@ -54,7 +54,7 @@ fn run_script(case: &Case, script: &str) -> (String, String) {
         script
     );
     std::fs::write(&path, full).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&case.dir)
         .arg("case.sh")
         .stdin(std::process::Stdio::null())

@@ -76,7 +76,7 @@ fn run_script(tag: &str, script: &str, stdin: Stdin) -> Run {
     std::fs::write(dir.join("probe.sh"), script).expect("write script");
     let stdout_file = std::fs::File::create(dir.join("stdout.txt")).expect("stdout file");
     let stderr_file = std::fs::File::create(dir.join("stderr.txt")).expect("stderr file");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("probe.sh")
         .current_dir(&dir)

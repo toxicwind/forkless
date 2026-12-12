@@ -25,7 +25,7 @@ use std::time::Duration;
 #[test]
 #[cfg(unix)]
 fn exec_over_procsub_does_not_wait_for_producer() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "exec 3< <(sleep 30; echo hi); echo after-exec"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -52,7 +52,7 @@ fn exec_over_procsub_does_not_wait_for_producer() {
 /// `hi` back from fd 3.
 #[test]
 fn exec_procsub_fd_remains_readable() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             "exec 3< <(echo hi); read -r line <&3; echo \"got:$line\"",

@@ -32,7 +32,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_rubash(args: &[&str], stdin_text: Option<&str>) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
     if stdin_text.is_some() {
         cmd.stdin(Stdio::piped());

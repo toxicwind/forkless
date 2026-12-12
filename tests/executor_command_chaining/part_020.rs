@@ -173,7 +173,7 @@ fn test_child_rubash_increments_shell_level() {
     let output_path = target_test_path("rubash-child-shlvl-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!("SHLVL=12 {rubash} -c 'printf \"%s\\n\" \"$SHLVL\"' > {shell_output_path}");
     let tokens = tokenize(&input);
     let ast = parse(&tokens);

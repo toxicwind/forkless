@@ -42,7 +42,7 @@ fn run_script_file(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("i2493.sh");
     std::fs::write(&path, script).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash script");

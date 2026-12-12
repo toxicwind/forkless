@@ -30,14 +30,14 @@
 //! probe3-newline.sh). Base fail-first results are recorded per cell in
 //! the lane REPORT (`~/workspace/fix-R3116/REPORT.md` §4).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions. `LC_ALL=C.UTF-8` is set on the child explicitly so the
 //! pin is hermetic under any ambient locale.
 
 use std::process::{Command, Stdio};
 
 fn run(script: &str) -> Vec<u8> {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

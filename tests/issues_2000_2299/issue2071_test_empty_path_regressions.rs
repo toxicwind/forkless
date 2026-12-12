@@ -31,7 +31,7 @@ fn rubash(script: &str) -> Option<i32> {
 }
 
 fn rubash_in(script: &str, dir: Option<&std::path::Path>) -> Option<i32> {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.arg("-c").arg(script);
     if let Some(dir) = dir {
         command.current_dir(dir);

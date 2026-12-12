@@ -35,7 +35,7 @@ fn run_script(dir: &Path, script: &str) -> Run {
     let stdout_file = std::fs::File::create(dir.join("stdout.txt")).expect("create stdout file");
     let stderr_file = std::fs::File::create(dir.join("stderr.txt")).expect("create stderr file");
     let start = Instant::now();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(dir)
         .stdin(Stdio::null())

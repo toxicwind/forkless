@@ -36,7 +36,7 @@ fn tempdir(tag: &str) -> PathBuf {
 
 fn run_c(tag: &str, command: &str) -> (String, String, Option<i32>) {
     let dir = tempdir(tag);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .args(["-c", command])
         .env_clear()
@@ -56,7 +56,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     let dir = tempdir(tag);
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg(&case)
         .env_clear()

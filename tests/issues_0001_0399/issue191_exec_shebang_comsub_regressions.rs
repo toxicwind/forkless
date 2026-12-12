@@ -36,7 +36,7 @@ fn exec_in_shebang_script_captured_by_comsub() {
         "out=$(./execer.sh); echo \"[$out]\"\n",
     )
     .expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()

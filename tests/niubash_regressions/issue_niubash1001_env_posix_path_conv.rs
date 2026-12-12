@@ -8,7 +8,7 @@
 use std::process::Command;
 
 fn run_rubash(script: &str, extra_env: &[(&str, &str)]) -> (Option<i32>, String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(["-c", script]);
     for (name, value) in extra_env {
         command.env(name, value);

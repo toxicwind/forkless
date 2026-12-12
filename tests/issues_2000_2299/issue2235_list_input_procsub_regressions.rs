@@ -40,7 +40,7 @@ fn test_dir(tag: &str) -> PathBuf {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -120,7 +120,7 @@ fn issue2235_rubash_child_inherits_procsub_input() {
     // the env channel.
     let script = format!(
         "'{}' -c 'cat <&3' 3< <(printf 'ef\\n')\n",
-        env!("CARGO_BIN_EXE_rubash")
+        env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, code) = rubash_stdin(&script);
     assert_eq!(code, Some(0), "stderr: {stderr}");

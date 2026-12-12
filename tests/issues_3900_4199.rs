@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_3900_4199/issue3904_compassign_subscript_closer.rs"]

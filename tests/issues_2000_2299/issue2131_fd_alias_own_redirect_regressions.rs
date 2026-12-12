@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(std::process::Stdio::null())
         .current_dir(fixture_dir("plain"))
@@ -58,7 +58,7 @@ fn run_with_fixture(tag: &str, script: &str) -> (String, String, Option<i32>) {
     let out = dir.join("issue2131-out.txt");
     let shell_out = out.to_string_lossy().replace('\\', "/");
     let script = script.replace("$F", &shell_path).replace("$O", &shell_out);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", &script])
         .stdin(std::process::Stdio::null())
         .current_dir(&dir)

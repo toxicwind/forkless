@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_3000_3199/issue3000_case_pattern_reserved_words_regressions.rs"]

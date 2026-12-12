@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_0400_0599/issue413_caseerr_batch2_regressions.rs"]
 mod issue413_caseerr_batch2_regressions;
 #[path = "issues_0400_0599/issue414_posix_reserved_word_alias_regressions.rs"]

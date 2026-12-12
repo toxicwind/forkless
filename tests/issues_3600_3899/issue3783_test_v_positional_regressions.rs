@@ -26,7 +26,7 @@
 
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 fn run_dash_c(script: &str) -> (String, String) {
     let output = Command::new(RUBASH)

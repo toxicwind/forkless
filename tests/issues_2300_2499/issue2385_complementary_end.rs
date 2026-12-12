@@ -48,7 +48,7 @@ fn run_script_stdin(
         std::fs::create_dir_all(&dir).expect("create tempdir");
         let case = dir.join("case.sh");
         std::fs::write(&case, &script).expect("write fixture");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
         command
             .current_dir(&dir)
             .arg(&case)

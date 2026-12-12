@@ -24,7 +24,7 @@ fn interactive_session_consumes_all_paced_lines_under_script_pty() {
         eprintln!("no script(1) on this host; skipping");
         return;
     }
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env("TERM", "dumb")

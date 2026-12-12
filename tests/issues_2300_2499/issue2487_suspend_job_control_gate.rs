@@ -111,7 +111,7 @@ fn run_script(tag: &str, script: &str, prove_stop: bool) -> RunResult {
     let err_path = dir.join("err.txt");
     let out_file = std::fs::File::create(&out_path).expect("create out");
     let err_file = std::fs::File::create(&err_path).expect("create err");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&target)
         .stdin(Stdio::null())
         .stdout(Stdio::from(out_file))

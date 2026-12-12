@@ -14,7 +14,7 @@
 
 use std::path::PathBuf;
 
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 
 fn opts() -> RunOptions {
     RunOptions::default()

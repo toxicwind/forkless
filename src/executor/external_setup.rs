@@ -5005,7 +5005,7 @@ impl Executor {
     /// Unique path in the shell's temp dir for the niubash#362 out-of-band
     /// `-c` transport: a serialized async-child script too large for the OS
     /// command line / a single argv entry. The child removes the file after
-    /// reading it (rubash::invocation::materialize_command_file).
+    /// reading it (forkless::invocation::materialize_command_file).
     pub(in crate::executor) fn respawn_command_temp_path(&self) -> Result<PathBuf, ExecuteError> {
         self.shell_temp_path("rubash-respawn-cmd", ".sh")
     }

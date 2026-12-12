@@ -18,7 +18,7 @@
 //!   `${'x1'%'t'}`, which is a bad substitution in every position.
 //!
 //! Oracle: GNU bash 5.3.20 probe scripts (2026-11-08), byte-compared.
-//! Harness: script FILES via CARGO_BIN_EXE_rubash (the upstream suite
+//! Harness: script FILES via CARGO_BIN_EXE_forkless (the upstream suite
 //! shape), LC_ALL=C.UTF-8 pinned on the child.
 
 use std::io::Write;
@@ -39,7 +39,7 @@ fn run_file(script: &str) -> Outcome {
         COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
     ));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())
@@ -56,7 +56,7 @@ fn run_file(script: &str) -> Outcome {
 }
 
 fn run_stdin(script: &str) -> Outcome {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::piped())

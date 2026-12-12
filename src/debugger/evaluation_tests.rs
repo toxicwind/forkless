@@ -250,8 +250,11 @@ fn extglob_fragment_is_a_parse_face_when_the_gate_is_off() {
     // explicitly — the same discipline the parser's own extglob
     // tests use.
     let _span = GateTestSpan::new();
-    crate::lexer::set_parse_extended_glob(false);
+    // Pin this thread's gate off: other tests' scripts flip the global
+    // gate (shopt -s extglob) concurrently, so a global set+parse races.
+    crate::lexer::set_extended_glob_override(Some(false));
     let ast = parse("@(a|b)");
+    crate::lexer::set_extended_glob_override(None);
     assert!(parse_failure(&ast).is_some());
 }
 

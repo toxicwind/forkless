@@ -42,7 +42,7 @@ fn collect(child: std::process::Child) -> (String, String, Option<i32>) {
 
 /// Run `script` as a `-c` string with cwd = `dir`.
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)

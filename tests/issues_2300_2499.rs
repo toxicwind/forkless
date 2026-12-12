@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_2300_2499/issue2302_bash_source_bare_name_regressions.rs"]
 mod issue2302_bash_source_bare_name_regressions;
 #[path = "issues_2300_2499/issue2304_numbered_devnull_spawn_regressions.rs"]

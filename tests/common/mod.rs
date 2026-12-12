@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 //! Shared child-process harness helpers for the integration-test
 //! binaries (rubash#2197).
 //!
@@ -134,7 +135,7 @@ fn minimal_path() -> String {
 /// script does (hang, orphan its pipe) is the pin's variable; the
 /// spawn shape is constant.
 fn spawn_issue2197_fake_child(script: &str) -> Child {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env_clear()
         .env("PATH", minimal_path())

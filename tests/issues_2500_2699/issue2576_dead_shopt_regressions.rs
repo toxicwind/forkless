@@ -19,9 +19,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);
@@ -31,7 +31,7 @@ fn run_script(executor: &mut Executor, script: &str) {
 }
 
 fn rubash(script: &str, cwd: &std::path::Path) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(cwd)
@@ -108,7 +108,7 @@ fn issue_2576_restricted_shell_is_invocation_state() {
 fn issue_2576_restricted_shell_on_under_restricted_invocation() {
     // Invoked with -r: the value is on, an -u attempt is forced back,
     // and $BASHOPTS reports it (it is genuinely in effect).
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-r", "-c"])
         .arg("shopt -q restricted_shell; echo q0=$?; shopt -u restricted_shell; shopt -q restricted_shell; echo q1=$?; case :$BASHOPTS: in *:restricted_shell:*) echo bashopts=on;; *) echo bashopts=BAD;; esac")
         .env_remove("BASH_ENV")

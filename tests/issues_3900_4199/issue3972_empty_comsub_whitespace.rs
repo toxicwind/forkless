@@ -8,7 +8,7 @@ use std::{env, process::Command};
 // position.
 
 fn run_c(script: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_rubash"))
+    Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

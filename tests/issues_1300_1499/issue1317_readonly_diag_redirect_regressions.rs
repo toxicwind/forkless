@@ -38,7 +38,7 @@ fn readonly_diagnostics_follow_compound_redirections() {
          echo done\n",
     )
     .expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())

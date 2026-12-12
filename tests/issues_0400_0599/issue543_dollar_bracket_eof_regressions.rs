@@ -52,7 +52,7 @@ fn rubash_file(script: &str) -> (String, Option<i32>) {
         script.len()
     ));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -64,7 +64,7 @@ fn rubash_file(script: &str) -> (String, Option<i32>) {
 
 /// Feed a script through `rubash -s` stdin (the audit's stdin-shape oracle).
 fn rubash_stdin(script: &str) -> (String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

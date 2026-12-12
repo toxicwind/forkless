@@ -1,4 +1,4 @@
-use rubash::lexer::{tokenize, TokenKind};
+use forkless::lexer::{tokenize, TokenKind};
 
 #[test]
 fn test_single_quotes() {

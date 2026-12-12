@@ -39,7 +39,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 fn scratch(tag: &str) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("rubash-issue2395-{tag}-{}", std::process::id()));

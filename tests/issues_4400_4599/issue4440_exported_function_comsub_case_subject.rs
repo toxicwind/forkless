@@ -33,7 +33,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn run_parent(parent_src: &str) -> (String, String, Option<i32>) {
     let dir = tempdir("parent");
     std::fs::write(dir.join("parent.sh"), parent_src).expect("write parent");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .current_dir(&dir)
         .arg("parent.sh")

@@ -36,7 +36,7 @@
 //! LF-terminated script probes; expected filenames below are the GNU
 //! results byte-for-byte.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash` in a per-test
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless` in a per-test
 //! temp working directory; created filenames are asserted on the
 //! filesystem. `LC_ALL=C.UTF-8` is set on the child explicitly so the
 //! pin is hermetic under any ambient locale.
@@ -52,7 +52,7 @@ struct Out {
 }
 
 fn run(script: &str, cwd: &PathBuf) -> Out {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .current_dir(cwd)

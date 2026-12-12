@@ -30,7 +30,7 @@ struct Outcome {
 }
 
 fn run(args: &[&str], stdin: &[u8], cwd: Option<&Path>) -> Outcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

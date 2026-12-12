@@ -34,9 +34,10 @@
 //! tests on parallel threads of one process.
 //!
 //! Run with: cargo test --test ms_stopbleed_regressions --locked
+#![allow(dead_code, unused)]
 
-use rubash::executor::Executor;
-use rubash::script_driver::run_source;
+use forkless::executor::Executor;
+use forkless::script_driver::run_source;
 use std::path::{Path, PathBuf};
 
 fn shell_path(p: &Path) -> String {

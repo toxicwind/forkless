@@ -42,7 +42,7 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("file");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .output()
@@ -56,7 +56,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -141,7 +141,7 @@ fn issue1853_command_string_group_final_death_prints_notice() {
     // A -c string whose final unit is a brace group cannot take the
     // exec-replacement path, so GNU's surviving shell prints the
     // notice at string end as well.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("{ ( kill -HUP $BASHPID ); }")
         .output()

@@ -53,7 +53,7 @@ impl Drop for Case {
 fn run_script_full(case: &Case, script: &str) -> (String, String, Option<i32>) {
     let path = case.dir.join("case.sh");
     std::fs::write(&path, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&case.dir)
         .arg("case.sh")
         .stdin(std::process::Stdio::null())

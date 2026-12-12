@@ -34,7 +34,7 @@ fn run_pty_session(chunks: &[&[u8]]) -> String {
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("create scratch home");
     std::fs::write(home.join(".bashrc"), "").expect("write empty bashrc");
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env_clear()
@@ -117,7 +117,7 @@ fn issue1722_builtin_exit_and_builtin_builtin_dispatch() {
     // `builtin: exit: not a shell builtin` and never exited. GNU
     // builtin.def calls the named builtin's function directly.
     let run_c = |script: &str| {
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", script])
             .output()
             .expect("run rubash -c")

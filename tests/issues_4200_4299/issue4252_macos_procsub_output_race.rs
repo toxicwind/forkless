@@ -21,7 +21,7 @@ fn scratch(tag: &str) -> PathBuf {
 
 fn run_script(dir: &Path, body: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("probe.sh"), body).expect("write probe.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(dir)
         .output()
@@ -77,7 +77,7 @@ fn issue4252_slow_output_procsub_does_not_block_shell_exit() {
     let dir = scratch("nonblocking");
     std::fs::write(dir.join("probe.sh"), "echo hi > >(sleep 10)\n").expect("write probe.sh");
     let start = Instant::now();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

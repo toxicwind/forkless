@@ -55,7 +55,7 @@ fn rubash_script_bounded(script: &str, limit: Duration) -> (String, String, Opti
     std::fs::create_dir(&dir).expect("create scratch dir");
     let path = dir.join("s.sh");
     std::fs::write(&path, script).expect("seed script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .current_dir(&dir)
         .stdin(Stdio::null())

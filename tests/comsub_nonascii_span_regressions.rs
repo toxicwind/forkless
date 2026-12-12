@@ -5,11 +5,12 @@
 //!
 //! Covers the non-ASCII prefix case in double quotes, plain words and inside a
 //! parameter expansion.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -111,7 +112,7 @@ fn escaped_multibyte_heredoc_delimiter_inside_command_substitution() {
 // verbatim.
 
 fn rubash_full(script: &str) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

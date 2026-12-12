@@ -16,6 +16,7 @@
 //!      only in the shebang line as equal — GNU diff: rc 1 with the
 //!      difference block. The shortcut now answers only for the
 //!      process-substitution shape it exists for.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
@@ -27,7 +28,7 @@ fn rubash() -> std::path::PathBuf {
     // is the compile-time anchor cargo sets for integration tests of a
     // package with a `rubash` bin — layout-independent on every
     // toolchain (rubash#3605 CI).
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 struct Output {

@@ -27,7 +27,7 @@ fn rubash_in_dir(script: &str, tag: &str) -> (PathBuf, String, String, Option<i3
     let dir = std::env::temp_dir().join(format!("rubash-3802g-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&dir)

@@ -20,7 +20,7 @@ use std::fs;
 use std::process::Command;
 
 fn fixture(tag: &str) -> std::path::PathBuf {
-    let dir = std::path::Path::new(env!("CARGO_BIN_EXE_rubash"))
+    let dir = std::path::Path::new(env!("CARGO_BIN_EXE_forkless"))
         .ancestors()
         .nth(2)
         .unwrap()
@@ -35,7 +35,7 @@ fn fixture(tag: &str) -> std::path::PathBuf {
 }
 
 fn rubash_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg("-c")
         .arg(script)
@@ -185,7 +185,7 @@ fn eval_array_assignment_globs() {
         "shopt -s nullglob\neval 'arr=(\"dir\"/*.txt)'\nprintf '<%s>' \"${arr[@]}\"\necho\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg(&script)
         .output()

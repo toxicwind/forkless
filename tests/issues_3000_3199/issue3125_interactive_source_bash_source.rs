@@ -86,7 +86,7 @@ fn run_interactive_session(lines: &[&str]) -> String {
     std::fs::write(dir.0.join("sourced_inner.sh"), SOURCED_INNER).expect("write inner");
     std::fs::write(dir.0.join("nounset_cell.sh"), NOUNSET_CELL).expect("write nounset cell");
 
-    let cmdline = format!("{} --norc -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} --norc -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env("TERM", "dumb")

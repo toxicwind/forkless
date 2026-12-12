@@ -55,7 +55,7 @@ fn finish(dir: PathBuf, output: std::process::Output) -> Run {
 fn run_script(body: &str) -> Run {
     let dir = case_dir("script");
     std::fs::write(dir.join("case.sh"), body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .env("LC_ALL", "C")
@@ -66,7 +66,7 @@ fn run_script(body: &str) -> Run {
 
 fn run_args(args: &[&str]) -> Run {
     let dir = case_dir("args");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .current_dir(&dir)
         .env("LC_ALL", "C")

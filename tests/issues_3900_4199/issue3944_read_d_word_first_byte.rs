@@ -25,7 +25,7 @@ fn run_script_locale(script: &str, locale: &str) -> (String, String, Option<i32>
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         // The scripts below write/read the bare relative path `f`, so
         // the child must run inside this test's own scratch dir (the

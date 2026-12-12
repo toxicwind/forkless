@@ -28,7 +28,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -49,7 +49,7 @@ fn declare_f_ignores_source_context_redirect() {
         ". ./inner.sh >/dev/null 2>/dev/null\ndeclare -f pf\n",
     )
     .expect("write outer");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("outer.sh")
         .output()

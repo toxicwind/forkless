@@ -100,7 +100,7 @@ impl Fixture {
     fn run(&self, script: &str, launch: &Path) -> (String, String, Option<i32>) {
         let script_path = self.root.join("probe.sh");
         std::fs::write(&script_path, script).expect("write probe script");
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script_path)
             .current_dir(launch)
             .env("BASE_A", &self.base_a)

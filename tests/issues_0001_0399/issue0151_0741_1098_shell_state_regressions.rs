@@ -39,7 +39,7 @@ impl Scratch {
     }
 
     fn base_cmd(&self) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_rubash"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_forkless"));
         c.env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", &self.dir)

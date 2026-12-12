@@ -33,7 +33,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -200,7 +200,7 @@ fn reserved_word_error_stops_the_reader() {
     // parse.y:469-482 (`error '\n'' → YYABORT): after the fi rejection the
     // remaining script lines never run (probe m5/m6: rc 2, no `ok').
     let (stdout, stderr, code) = {
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("-c")
             .arg("echo a | fi\necho ok")
             .output()

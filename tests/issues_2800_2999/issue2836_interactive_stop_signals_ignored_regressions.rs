@@ -142,7 +142,7 @@ fn empty_prompt_ctrl_z_does_not_stop_the_shell() {
     };
     // Let the parent bash settle, then start rubash as its foreground job.
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send("CHILD_MARKER=alive\n");
     std::thread::sleep(Duration::from_millis(500));
@@ -180,7 +180,7 @@ fn foreground_sleep_still_stops_after_the_shell_ignores_tstp() {
     // SIG_IGN for the stop class must NOT leak into its children
     // (pre_exec_child_dispositions restores SIG_DFL), so a foreground
     // `sleep` still stops on ^Z and `fg` still resumes it.
-    let Some(mut session) = PtySession::spawn(&format!("{} -i", env!("CARGO_BIN_EXE_rubash")))
+    let Some(mut session) = PtySession::spawn(&format!("{} -i", env!("CARGO_BIN_EXE_forkless")))
     else {
         eprintln!("no script(1) on this host; skipping");
         return;

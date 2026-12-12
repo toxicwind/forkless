@@ -59,7 +59,7 @@ fn run_probe(tag: &str, files: &[&str], body: &str) -> (String, String, bool) {
     }
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("../probe.sh")
         .current_dir(&fix)
         .stdin(Stdio::null())

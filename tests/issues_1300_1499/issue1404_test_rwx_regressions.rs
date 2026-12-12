@@ -41,7 +41,7 @@ fn write_file(dir: &Path, name: &str, mode: u32) {
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(dir)
         .env("LC_ALL", "C.UTF-8")

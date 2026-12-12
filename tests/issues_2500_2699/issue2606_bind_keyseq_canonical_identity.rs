@@ -19,7 +19,7 @@
 
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 fn run(script: &str) -> String {
     #[cfg(unix)]

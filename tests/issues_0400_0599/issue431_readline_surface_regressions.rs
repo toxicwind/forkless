@@ -25,7 +25,7 @@
 use std::process::Command;
 
 fn run(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--norc", "-c", script])
         .output()
         .expect("run rubash");
@@ -37,7 +37,7 @@ fn run(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_with_env(script: &str, vars: &[(&str, &str)]) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(["--norc", "-c", script]);
     for (name, value) in vars {
         command.env(name, value);

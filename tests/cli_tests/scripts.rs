@@ -32,8 +32,8 @@ fn stdin_script_uses_s_positional_arguments() {
     // executable path — rendered in rubash's POSIX self-produced form
     // (/d/...) per rubash#331 (option A of #329): the raw Windows argv[0]
     // the parent handed over is our own produced `$0` value.
-    let invoked = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
-    let invoked = rubash::executor::shell_pwd_display_path(&invoked);
+    let invoked = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
+    let invoked = forkless::executor::shell_pwd_display_path(&invoked);
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         format!("{invoked}:alpha:2\n")
@@ -46,7 +46,7 @@ fn stdin_script_child_shell_inherits_unread_input() {
     let _ = fs::remove_file(child_script);
     fs::write(child_script, "read line\nprintf 'child:%s\\n' \"$line\"\n").unwrap();
 
-    let shell = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let shell = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let child_script_arg = child_script.to_string_lossy().replace('\\', "/");
     let mut child = crate::rubash_command()
         .env("THIS_SH", &shell)
@@ -135,7 +135,7 @@ fn nested_this_shell_script_runs_in_process() {
 
     // Forward slashes only matter for the THIS_SH value the child sees;
     // spawn through the env-stripping helper like every other test.
-    let shell = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let shell = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let output = crate::rubash_command()
         .env("THIS_SH", &shell)
         .arg(parent_script)
@@ -716,7 +716,7 @@ fn suspend_force_stops_own_group_until_continued() {
     fs::write(&script_path, "suspend -f\necho \"rc=$?\"\n").unwrap();
 
     let mut child = std::process::Command::new("setsid")
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .arg(crate::shell_test_path(&script_path))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

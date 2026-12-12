@@ -89,7 +89,7 @@ fn run_rubash(name: &str, script: &str, ignore_tstp_on_entry: bool) -> Outcome {
     let script_path = dir.join("case.sh");
     std::fs::write(&script_path, script).expect("write probe script");
 
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&script_path)
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
@@ -318,7 +318,7 @@ fn issue2344_wait_builtin_interrupted_by_trapped_tstp() {
 #[cfg(target_os = "linux")]
 #[test]
 fn issue2344_child_does_not_inherit_trap_handler() {
-    let rubash = env!("CARGO_BIN_EXE_rubash");
+    let rubash = env!("CARGO_BIN_EXE_forkless");
     let script = format!(
         "trap 'echo PARENT-H' TSTP\n{rubash} -c 'kill -TSTP $$; echo child-after'\necho parent-after\n"
     );

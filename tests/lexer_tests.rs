@@ -1,8 +1,9 @@
 //! Lexer Tests - TDD for Bash Tokenizer
 //!
 //! Run with: cargo test --test lexer_tests
+#![allow(dead_code, unused)]
 
-use rubash::lexer::{tokenize, TokenKind};
+use forkless::lexer::{tokenize, TokenKind};
 
 #[path = "lexer_tests/lexer_comment_tests.rs"]
 mod comments;

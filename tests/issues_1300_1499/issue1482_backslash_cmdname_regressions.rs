@@ -21,7 +21,7 @@ fn backslash_command_name_is_command_not_found() {
     let dir = tempdir("backslash");
     let script = dir.join("probe.sh");
     std::fs::write(&script, "'a\\b'; echo \"rc=$?\"\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

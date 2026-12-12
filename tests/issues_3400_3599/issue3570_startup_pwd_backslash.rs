@@ -18,7 +18,7 @@ fn startup_pwd_keeps_literal_backslash() {
     let script = dir.join("p.sh");
     std::fs::write(&script, "printf 'PWD=<%s>\\n' \"$PWD\"\n").unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .current_dir(&dir)
         .env("PWD", "/nonexistent-stale-pwd")

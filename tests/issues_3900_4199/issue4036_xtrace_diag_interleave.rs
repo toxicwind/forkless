@@ -27,7 +27,7 @@ impl Drop for Scratch {
 }
 
 fn run_script(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -43,7 +43,7 @@ fn run_case(tag: &str, script: &str) -> (i32, String, String) {
     let scratch = Scratch::new(tag);
     let case_path = scratch.0.join("case.sh");
     fs::write(&case_path, script).expect("write case script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&scratch.0)
         .env("LC_ALL", "C.UTF-8")

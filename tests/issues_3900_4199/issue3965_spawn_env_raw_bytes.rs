@@ -17,7 +17,7 @@ use std::process::Command;
 
 #[cfg(unix)]
 fn rubash_bytes(script: &str) -> (Vec<u8>, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C")
@@ -90,7 +90,7 @@ fn rubash_script(script: &str, tag: &str) -> (Vec<u8>, String, Option<i32>) {
     .expect("write rep.sh");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .env("LC_ALL", "C")
         .env("G4010_DIR", &dir)

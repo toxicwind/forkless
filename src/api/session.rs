@@ -1157,7 +1157,7 @@ impl Session {
     /// GAP-5): the spelling `$PWD`, script identities and
     /// dirname compositions share, as one owned String. The
     /// tier-A form of the module function hosts used to call
-    /// directly at `rubash::executor::shell_pwd_display_path`;
+    /// directly at `forkless::executor::shell_pwd_display_path`;
     /// a pure function of the spelling, no session state.
     pub fn shell_pwd_display_path(path: &str) -> String {
         crate::executor::shell_pwd_display_path(path)

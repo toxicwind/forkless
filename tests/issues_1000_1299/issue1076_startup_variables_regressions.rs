@@ -18,7 +18,7 @@
 use std::process::{Command, Stdio};
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env_remove("BASH_ENV")
@@ -48,7 +48,7 @@ fn bash_loadables_path_is_bound_at_startup() {
 /// `[unset]`; rubash used to preset `[80]`).
 #[test]
 fn columns_stays_unset_without_tty_or_inheritance() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("echo \"[${COLUMNS-unset}]\"")
         .env_clear()
@@ -70,7 +70,7 @@ fn dollar_underscore_is_set_on_the_first_line() {
     std::fs::create_dir_all(&dir).expect("create issue1076 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, "echo \"[$_]\"\n").expect("write probe script");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .arg(&script_path)
         .stdin(Stdio::null())

@@ -280,7 +280,7 @@ fn external_stage0_inherits_process_stdin() {
     // `printf | sh -c 'ext | cat'` feeds `ext` the real pipe, not an empty
     // buffered payload. `rubash -c` stands in for a non-whitelisted
     // external so the inherit path — not the pre-drain — is exercised.
-    let rubash = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let rubash = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let output = run_with_stdin(&format!("'{rubash}' -c 'cat' | cat"), b"inherited-stdin\n");
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "inherited-stdin\n");
@@ -290,7 +290,7 @@ fn external_stage0_inherits_process_stdin() {
 fn dev_fd_operand_flows_to_external_child() {
     // A real child (a second rubash) resolves /dev/stdin through the
     // materialized endpoint the parent handed it.
-    let rubash = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let rubash = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let output = run_with_stdin(&format!("'{rubash}' -c 'cat /dev/stdin'"), b"child-io\n");
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "child-io\n");

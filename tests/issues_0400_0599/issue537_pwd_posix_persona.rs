@@ -32,7 +32,7 @@ fn run_bounded(
     native_style: bool,
     budget: Duration,
 ) -> (Option<i32>, String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(args)
         .stdin(Stdio::null())

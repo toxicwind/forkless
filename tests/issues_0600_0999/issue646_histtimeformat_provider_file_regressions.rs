@@ -36,7 +36,7 @@ struct PlainProvider {
     appended: Vec<String>,
 }
 
-impl rubash::history::HistoryProvider for PlainProvider {
+impl forkless::history::HistoryProvider for PlainProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -105,7 +105,7 @@ impl StampAwareProvider {
     }
 }
 
-impl rubash::history::HistoryProvider for StampAwareProvider {
+impl forkless::history::HistoryProvider for StampAwareProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -208,8 +208,8 @@ fn tempdir(tag: &str) -> PathBuf {
     dir
 }
 
-fn run_script(dir: &Path, executor: &mut rubash::executor::Executor, script: &str) -> String {
-    let code = rubash::script_driver::run_source(executor, script, true);
+fn run_script(dir: &Path, executor: &mut forkless::executor::Executor, script: &str) -> String {
+    let code = forkless::script_driver::run_source(executor, script, true);
     assert_eq!(code, 0, "script status");
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("history output");
     out
@@ -231,12 +231,12 @@ fn stamp_blind_write_stays_plain_under_histtimeformat() {
         entries: vec!["echo one".to_string(), "echo two".to_string()],
         ..Default::default()
     }));
-    let mut executor = rubash::executor::Executor::new();
+    let mut executor = forkless::executor::Executor::new();
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     let d = dir.to_string_lossy().replace('\\', "/");
     let script = format!("cd {d}\nHISTTIMEFORMAT='%Y '\nhistory -w {d}/hist.txt\n");
-    let code = rubash::script_driver::run_source(&mut executor, &script, true);
+    let code = forkless::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     assert_eq!(provider.borrow().written.len(), 1, "plain write called");
     let content = std::fs::read_to_string(dir.join("hist.txt")).expect("written file");
@@ -254,12 +254,12 @@ fn stamp_aware_write_emits_epoch_metadata_lines() {
     let provider = Rc::new(RefCell::new(StampAwareProvider::with_entries(&[
         "echo one", "echo two",
     ])));
-    let mut executor = rubash::executor::Executor::new();
+    let mut executor = forkless::executor::Executor::new();
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     let d = dir.to_string_lossy().replace('\\', "/");
     let script = format!("cd {d}\nHISTTIMEFORMAT='%Y-%m-%d %H:%M:%S '\nhistory -w {d}/hist.txt\n");
-    let code = rubash::script_driver::run_source(&mut executor, &script, true);
+    let code = forkless::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let host = provider.borrow();
     assert_eq!(host.timestamped_writes, 1, "timestamped write called");
@@ -299,12 +299,12 @@ fn stamp_aware_append_receives_parallel_stamps() {
     let provider = Rc::new(RefCell::new(StampAwareProvider::with_entries(&[
         "echo one",
     ])));
-    let mut executor = rubash::executor::Executor::new();
+    let mut executor = forkless::executor::Executor::new();
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     let d = dir.to_string_lossy().replace('\\', "/");
     let script = format!("cd {d}\nHISTTIMEFORMAT='%X '\nhistory -a {d}/hist.txt\n");
-    let code = rubash::script_driver::run_source(&mut executor, &script, true);
+    let code = forkless::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let host = provider.borrow();
     assert_eq!(host.timestamped_appends, 1);
@@ -329,7 +329,7 @@ fn empty_format_arms_the_write_but_not_the_display() {
     let provider = Rc::new(RefCell::new(StampAwareProvider::with_entries(&[
         "echo one",
     ])));
-    let mut executor = rubash::executor::Executor::new();
+    let mut executor = forkless::executor::Executor::new();
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     let d = dir.to_string_lossy().replace('\\', "/");
@@ -354,7 +354,7 @@ fn unset_format_keeps_plain_calls() {
     let provider = Rc::new(RefCell::new(StampAwareProvider::with_entries(&[
         "echo one",
     ])));
-    let mut executor = rubash::executor::Executor::new();
+    let mut executor = forkless::executor::Executor::new();
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     let d = dir.to_string_lossy().replace('\\', "/");

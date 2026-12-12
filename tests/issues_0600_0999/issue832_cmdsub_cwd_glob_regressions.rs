@@ -62,7 +62,7 @@ struct Outcome {
 /// the caller). The shell inherits the fixture CWD directly, so no `cd` is
 /// needed in the payload and no test-global CWD mutation happens.
 fn run_in_dir(dir: &PathBuf, payload: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(payload)
         .current_dir(dir)

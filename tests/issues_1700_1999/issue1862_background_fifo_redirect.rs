@@ -33,7 +33,7 @@ struct Out {
 /// pre-fix failure mode is a hang, so the deadline IS the assertion
 /// mechanism, backed by the content assertions in each cell.
 fn run(script: &str) -> Out {
-    let shell = env!("CARGO_BIN_EXE_rubash");
+    let shell = env!("CARGO_BIN_EXE_forkless");
     let mut child = Command::new(shell)
         .arg("-c")
         .arg(script)

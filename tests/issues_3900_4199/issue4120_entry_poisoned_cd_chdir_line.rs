@@ -69,7 +69,7 @@ fn run_entry_poisoned(tree: &Tree, inner: &str) -> (String, String, Option<i32>)
         .arg("-c")
         .arg("cd \"$0\" || exit 9; rmdir \"$0\" || exit 9; exec \"$1\" \"$2\"")
         .arg(tree.base.join("gone"))
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .arg(&inner_path)
         .stdin(std::process::Stdio::null())
         .output()
@@ -86,7 +86,7 @@ fn run_entry_poisoned(tree: &Tree, inner: &str) -> (String, String, Option<i32>)
 fn run_script(tree: &Tree, script: &str) -> (String, String, Option<i32>) {
     let case = tree.base.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&tree.base)
         .arg(&case)
         .stdin(std::process::Stdio::null())

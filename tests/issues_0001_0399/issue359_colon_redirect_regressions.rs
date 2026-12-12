@@ -27,7 +27,7 @@ use std::fs;
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -45,7 +45,7 @@ fn colon_filename_append_read_stat_roundtrip() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let run = |script: String| {
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("-c")
             .arg(script)
             .current_dir(&dir)

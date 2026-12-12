@@ -873,7 +873,7 @@ fn test_stdin_script_waits_for_command_substitution_heredoc_closer() {
     let input = format!(
         "TEST=$(cat <<EOF | sort -u\nabc\ngeh\ndef\nabc\nEOF\n)\necho $TEST > {output_path}\n"
     );
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(std::process::Stdio::piped())
         .spawn()

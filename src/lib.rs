@@ -1,4 +1,7 @@
 //! bash-rs - A Rust implementation of GNU Bash
+// Test-build lint scope: per-file scaffolding helpers unused on some
+// platforms are noise in the ~500-file issue suite. Production keeps defaults.
+#![cfg_attr(test, allow(dead_code, unused))]
 //!
 //! This crate provides a complete implementation of a POSIX-compatible shell.
 

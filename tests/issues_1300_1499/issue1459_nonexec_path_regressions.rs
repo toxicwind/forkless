@@ -28,7 +28,7 @@ fn nonexecutable_file_is_permission_denied_126() {
          ./notexec.sh; echo \"rc=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

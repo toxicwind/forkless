@@ -57,7 +57,7 @@ fn collect(child: std::process::Child) -> (String, String, Option<i32>) {
 /// with the ten-byte contents the issue's reproducer uses).
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("seed.txt"), TEN).expect("write seed.txt");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -24,7 +24,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn fixture(tag: &str) -> std::path::PathBuf {
-    let dir = std::path::Path::new(env!("CARGO_BIN_EXE_rubash"))
+    let dir = std::path::Path::new(env!("CARGO_BIN_EXE_forkless"))
         .ancestors()
         .nth(2)
         .unwrap()
@@ -38,7 +38,7 @@ fn fixture(tag: &str) -> std::path::PathBuf {
 fn rubash_script(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
     let file = dir.join("case.sh");
     fs::write(&file, script.replace('\r', "")).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg("case.sh")
         .output()
@@ -220,7 +220,7 @@ fn input_side_process_substitution_still_works() {
 fn interactive_session_survives_parse_error() {
     let dir = fixture("interactive-parse");
     let script = "c12() { [[ ((zz)) == zz ]] && echo C12-TRUE || echo C12-FALSE; }\necho DEF-OK\nc12\necho AFTER=$?\n";
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("-i")
         .stdin(Stdio::piped())
@@ -257,7 +257,7 @@ fn interactive_session_survives_parse_error() {
 fn interactive_parse_error_prints_no_offending_line_echo() {
     let dir = fixture("interactive-echo");
     let script = "c12() { [[ ((zz)) == zz ]] && echo T; }\necho OK\n";
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("-i")
         .stdin(Stdio::piped())

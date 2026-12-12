@@ -45,7 +45,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -71,7 +71,7 @@ fn rubash_file(script: &str, extra_args: &[&str]) -> (String, String, Option<i32
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(extra_args)
         .arg(&path)
         .current_dir(&dir)
@@ -99,7 +99,7 @@ fn rubash_source(sourced: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("body.sh"), sourced).expect("write body.sh");
     std::fs::write(dir.join("driver.sh"), "source ./body.sh; echo rc=$?\n")
         .expect("write driver.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("driver.sh")
         .current_dir(&dir)
         .output()
@@ -114,7 +114,7 @@ fn rubash_source(sourced: &str) -> (String, String, Option<i32>) {
 
 /// Pipe a script through stdin (the other incremental reader path).
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

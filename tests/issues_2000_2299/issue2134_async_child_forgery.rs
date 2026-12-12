@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 const WATCHDOG: Duration = Duration::from_secs(20);
 
 fn bin() -> String {
-    env!("CARGO_BIN_EXE_rubash").replace('\\', "/")
+    env!("CARGO_BIN_EXE_forkless").replace('\\', "/")
 }
 
 fn scratch(tag: &str) -> PathBuf {

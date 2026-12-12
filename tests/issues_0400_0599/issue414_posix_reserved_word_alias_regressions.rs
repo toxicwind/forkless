@@ -51,7 +51,7 @@ fn run_rubash_in(
     args: &[&str],
     stdin_text: Option<&str>,
 ) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(args);
     if let Some(dir) = dir {
         command.current_dir(dir);

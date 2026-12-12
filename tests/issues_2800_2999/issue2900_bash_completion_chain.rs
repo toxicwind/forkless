@@ -64,7 +64,7 @@ fn run_script(
     let path =
         std::env::temp_dir().join(format!("rubash-issue2900-{name}-{}.sh", std::process::id()));
     std::fs::write(&path, script).expect("write probe script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&path)
         .env("LC_ALL", "C")
         .env_remove("BASH_ENV")

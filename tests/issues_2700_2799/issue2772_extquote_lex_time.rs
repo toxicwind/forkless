@@ -22,7 +22,7 @@
 //!
 //! Oracle: GNU bash 5.3.20 probe scripts (2026-11-08), byte-compared
 //! (od-verified TAB vs literal backslash-t).
-//! Harness: script FILES via CARGO_BIN_EXE_rubash, LC_ALL=C.UTF-8.
+//! Harness: script FILES via CARGO_BIN_EXE_forkless, LC_ALL=C.UTF-8.
 
 use std::process::{Command, Stdio};
 
@@ -41,7 +41,7 @@ fn run_file(script: &str) -> Outcome {
         COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
     ));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

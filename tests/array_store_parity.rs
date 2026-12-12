@@ -11,11 +11,12 @@
 //! literal GNU bash 5.3 output for the same source; each case is also
 //! re-run with `RUBASH_ARRAY_STORE=0`, which forces the mirror-derived
 //! count fallback, and must produce the identical bytes.
+#![allow(dead_code, unused)]
 
 use std::process::{Command, Output};
 
 fn run_with_env(source: &str, arrays: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(["-c", source]).env_remove("BASH_ENV");
     match arrays {
         Some(value) => {

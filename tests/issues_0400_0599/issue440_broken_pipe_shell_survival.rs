@@ -47,7 +47,7 @@ fn run_with_stdout_closed_after_first_line(script: &str) -> BrokenPipeRun {
         .expect("write probe script");
     drop(file);
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

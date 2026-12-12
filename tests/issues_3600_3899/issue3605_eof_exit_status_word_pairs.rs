@@ -27,7 +27,7 @@ use std::process::{Command, Stdio};
 fn run_file(script: &str, tag: &str) -> (String, String, i32) {
     let path = std::env::temp_dir().join(format!("i3605_eof_rc_{}_{}.sh", tag, std::process::id()));
     std::fs::write(&path, script).expect("write probe script");
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

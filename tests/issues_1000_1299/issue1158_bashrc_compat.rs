@@ -58,7 +58,7 @@ fn write_rc(dir: &Path, name: &str, contents: &str) {
 /// `extra` are inserted before the trailing `-i -c ...` the individual
 /// tests choose. Every run strips env that could leak user state in.
 fn spawn(args: &[&str], home_dir: Option<&Path>, stdin: &[u8]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(args)
         .stdout(Stdio::piped())

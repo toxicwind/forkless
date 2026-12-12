@@ -12,15 +12,14 @@ members = ["crates/build-info"]
 resolver = "2"
 
 [package]
-name = "rubash"
-version = "1.5.6"
+name = "forkless"
+version = "1.5.6-forkless.0"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "A Rust implementation of the GNU Bash shell"
+description = "Embeddable Bash engine with native fork-semantics reimplementation (fork of unixwin/rubash)"
 readme = "README.md"
-homepage = "https://github.com/unixwin/rubash"
-repository = "https://github.com/unixwin/rubash"
+repository = "https://github.com/toxicwind/forkless"
 license = "MIT"
 keywords = ["shell", "bash", "cli", "posix"]
 categories = ["command-line-utilities", "development-tools"]
@@ -122,7 +121,7 @@ signal-hook = { version = "0.3", features = ["extended-siginfo"] }
 # hashes in-process (tests/issues_2800_2999/issue2900_*), so sha2 stays a
 # dev-dependency.
 [build-dependencies]
-rubash-build-info = { path = "crates/build-info", version = "1.5.6" }
+forkless-build-info = { path = "crates/build-info", version = "1.5.6-forkless.0" }
 
 [dev-dependencies]
 pretty_assertions = "1.4"

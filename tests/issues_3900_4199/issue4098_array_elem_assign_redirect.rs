@@ -66,7 +66,7 @@ echo "10:sub_rc=$? exists=$(test -e out26 && echo yes || echo no)"
 echo "11:errexit_rc=$?"
 "#;
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("-c")
         .arg(script)

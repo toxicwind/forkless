@@ -17,7 +17,7 @@ fn run_script(script: &str) -> (i32, String, String) {
     std::fs::create_dir_all(&dir).expect("create scratch dir");
     let file = dir.join("repro.sh");
     std::fs::write(&file, script).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -56,7 +56,7 @@ struct Run {
 /// the exit status. `-c` mode mirrors the issue seed's fresh
 /// top-level invocation per check.
 fn rubash_c(dir: &Path, script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .env_clear()
@@ -88,7 +88,7 @@ fn stdout_trimmed(run: &Run) -> &str {
 fn rubash_c_with_fds(dir: &Path, script: &str, fds: &[(u32, i32)]) -> Run {
     use std::os::unix::process::CommandExt;
     let raw: Vec<(i32, i32)> = fds.iter().map(|(t, s)| (*t as i32, *s)).collect();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .current_dir(dir)
         .env_clear()

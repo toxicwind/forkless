@@ -9,10 +9,11 @@
 //! proper `__RUBASH_SHELL_ROOT` session variable, no variable named
 //! `WINUXSH_ROOT` is written, and nothing under that name is exported
 //! to children.
+#![allow(dead_code, unused)]
 
 use std::path::PathBuf;
 
-use rubash::api::Session;
+use forkless::api::Session;
 
 fn temp_root(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

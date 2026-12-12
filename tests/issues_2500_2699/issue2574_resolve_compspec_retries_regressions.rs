@@ -13,9 +13,9 @@
 //! lookup; the lastcs guard keeps a spec from running twice and an
 //! alias cycle from spinning (ported as a visited set).
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

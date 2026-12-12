@@ -62,7 +62,7 @@ impl Scratch {
     #[cfg(unix)]
     fn run_empty_argv0(&self, args: &[&str]) -> (String, String, i32) {
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .arg0("")
             .args(args)
             .output()
@@ -73,7 +73,7 @@ impl Scratch {
     /// Control: invoke with the normal argv[0] (the binary path).
     fn run_normal_argv0(&self, args: &[&str]) -> (String, String, i32) {
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .args(args)
             .output()
             .unwrap();
@@ -197,7 +197,7 @@ fn issue3355_normal_argv0_still_reports_invocation_name() {
         err,
         format!(
             "{}: line 1: rubash3355_no_such_command: command not found\n",
-            env!("CARGO_BIN_EXE_rubash")
+            env!("CARGO_BIN_EXE_forkless")
         ),
         "stderr: {err}"
     );

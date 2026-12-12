@@ -14,11 +14,12 @@
 //! - `shift --` strips the terminator first, bare `shift --` shifts by 1;
 //! - a successful shift rewrites `$#`/`$@`, and function frames are
 //!   isolated from the caller's positionals.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C.UTF-8")

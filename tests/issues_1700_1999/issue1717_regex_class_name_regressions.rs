@@ -33,7 +33,7 @@ fn run_script(tag: &str, body: &str, lc_all: &str) -> (String, String, Option<i3
     let dir = tempdir(tag);
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .env("LC_ALL", lc_all)

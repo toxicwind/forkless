@@ -8,12 +8,13 @@
 //! - `type bin/mycmd`  -> `bin/mycmd is bin/mycmd`
 //! - `type -p ./bin/mycmd` and `command -v ./bin/mycmd` print `./bin/mycmd`
 //! The pre-fix build printed `<cwd>/./bin/mycmd is <cwd>/./bin/mycmd`.
+#![allow(dead_code, unused)]
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn rubash_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)

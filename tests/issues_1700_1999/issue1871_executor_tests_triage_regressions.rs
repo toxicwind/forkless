@@ -37,7 +37,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>, PathBuf) {
     fs::create_dir_all(&dir).expect("create temp dir");
     let script_path = dir.join("case.sh");
     fs::write(&script_path, script).expect("write script");
-    let bin = PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let bin = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let out = Command::new(bin)
         .arg(&script_path)
         .current_dir(&dir)

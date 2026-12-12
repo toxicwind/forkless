@@ -65,7 +65,7 @@ fn sandbox(tag: &str) -> PathBuf {
 /// Run one interactive pipe session feeding exactly `lines`, then
 /// EOF; return (stdout, stderr, exit status).
 fn run_interactive(home: &PathBuf, lines: &[&str]) -> (String, String, i32) {
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .env_clear()
         .env("HOME", home)

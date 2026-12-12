@@ -38,7 +38,7 @@ fn write_fixture(dir: &std::path::Path) {
 fn bash_source_zero_is_definition_file_not_caller() {
     let dir = tempdir("files");
     write_fixture(&dir);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("main.sh")
         .current_dir(&dir)
         .output()
@@ -62,7 +62,7 @@ fn bash_source_zero_is_definition_file_not_caller() {
 fn bash_source_zero_under_dash_c_reports_definition_file() {
     let dir = tempdir("dashc");
     write_fixture(&dir);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(". ./lib.sh; lf")
         .current_dir(&dir)

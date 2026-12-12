@@ -17,7 +17,7 @@ use super::common;
 use common::wait_bounded;
 
 fn run_case(script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env("LC_ALL", "C")
         .stdin(Stdio::null())

@@ -2,8 +2,8 @@
 //!
 //! Run with: cargo run
 
-use rubash::executor::Executor;
-use rubash::script_driver::{
+use forkless::executor::Executor;
+use forkless::script_driver::{
     check_binary_file, finish_shell, prepare_interactive_history, run_interactive_stdin,
     run_script_with_history, run_source, run_source_with_line_offset, script_may_set_onecmd,
     script_uses_aliases, script_uses_history, script_uses_runtime_parse_gates,
@@ -86,7 +86,7 @@ fn main() {
     drop_undecodable_environment_entries();
 
     let handle = std::thread::Builder::new()
-        .name("rubash-main".to_string())
+        .name("forkless-main".to_string())
         // GNU variables.c FUNCNEST: 0/unset means no limit, so recursion
         // depth is bounded only by the real stack. Debug frames in the
         // executor's call chain run ~150KB each; 512MiB (reserved, not
@@ -103,7 +103,7 @@ fn main() {
 
 #[cfg(feature = "alloc-counter")]
 fn emit_alloc_stats_if_configured() {
-    let stats = rubash::alloc_stats();
+    let stats = forkless::alloc_stats();
     let Some(target) = env::var_os("RUBASH_ALLOC_STATS") else {
         return;
     };
@@ -135,15 +135,15 @@ fn run_main() -> i32 {
     // which is what later delivers SIGHUP on hangup. The library
     // interactive entry repeats the (idempotent) acquisition for
     // hosts that embed the engine instead of this binary.
-    rubash::script_driver::acquire_controlling_terminal();
+    forkless::script_driver::acquire_controlling_terminal();
     // Initialize locale state from environment (LC_ALL > LC_CTYPE > LANG)
-    rubash::locale::init_locale();
+    forkless::locale::init_locale();
 
     // rubash#1175: this process IS the shell, so a top-level `exec` may
     // replace its image for real (GNU shell_execve) instead of being
     // simulated by a child process with a different PID. Library hosts
     // (niubash) never opt in — their process is not the shell's.
-    rubash::builtins::exec::enable_process_replacement();
+    forkless::builtins::exec::enable_process_replacement();
 
     // rubash#2345: this process IS the shell, so a same-shell script
     // child (`"$THIS_SH" child.sh`, or a shebangless script this shell
@@ -152,13 +152,13 @@ fn run_main() -> i32 {
     // execute_cmd.c:6139 shell_execve in the forked child), not run
     // in-process. Library hosts (niubash) never opt in — the
     // in-process emulation is their only sound model.
-    rubash::builtins::exec::enable_real_shell_children();
+    forkless::builtins::exec::enable_real_shell_children();
 
     // rubash#4296: this process IS the shell, so the shell-exit
     // sweep may hand deferred procsub bodies to a detached re-exec
     // of this binary (the --internal-procsub-body dispatch below)
     // instead of running them synchronously on the exiting thread.
-    rubash::builtins::exec::enable_detached_procsub_finish();
+    forkless::builtins::exec::enable_detached_procsub_finish();
 
     // rubash#590: the bash.exe shim (src/bin/bash.rs) erases Windows argv[0]
     // when it re-execs this engine, so the invocation face travels in
@@ -213,7 +213,7 @@ fn run_main() -> i32 {
     // OS command line arrives with its `-c` script named by
     // __RUBASH_CMD_FILE; splice it back into argv here, before anything reads
     // it and before the executor imports the process environment.
-    rubash::invocation::materialize_command_file(&mut args);
+    forkless::invocation::materialize_command_file(&mut args);
     // rubash#866: consume the background-wrapper spawn handshake (the
     // --internal-bg-wrapper=<nonce> argv flag + the matching
     // __RUBASH_BACKGROUND_WRAPPER env nonce) before any parser or the
@@ -224,7 +224,7 @@ fn run_main() -> i32 {
     // process as a handshake consumer, which licenses the wrapper spawn
     // site to attach the argv flag to respawns; host CLIs that never call
     // this get env-only respawns and never see the niu-specific flag.
-    rubash::script_driver::consume_background_wrapper_handshake(&mut args);
+    forkless::script_driver::consume_background_wrapper_handshake(&mut args);
     // rubash#1035: an asynchronous-job respawn starts with SIGINT/SIGQUIT
     // ignored (GNU execute_cmd.c setup_async_signals, job_control == 0).
     // Consume the spawn-site marker here — before the executor seeds the
@@ -232,7 +232,7 @@ fn run_main() -> i32 {
     // in place for both. Runs for plain invocations too, where it is just
     // the scrub.
     #[cfg(unix)]
-    rubash::builtins::kill::apply_async_child_entry_ignores();
+    forkless::builtins::kill::apply_async_child_entry_ignores();
     let invocation_name = invoked_as.clone().or_else(|| args.first().cloned());
     if let Some(name) = args
         .get(1)
@@ -274,7 +274,7 @@ fn run_main() -> i32 {
     let process_env: std::collections::HashMap<String, String> = env::vars().collect();
     let bash_value = args
         .first()
-        .and_then(|argv0| rubash::executor::bash_invocation_name(argv0, &process_env))
+        .and_then(|argv0| forkless::executor::bash_invocation_name(argv0, &process_env))
         .or_else(|| {
             env::current_exe()
                 .ok()
@@ -285,7 +285,7 @@ fn run_main() -> i32 {
         // (/d/...) like $PWD — GNU's own BASH is a POSIX path, and the
         // previous drive-form export made `$BASH` and `$PWD` disagree in
         // form within one shell.
-        let path = rubash::executor::shell_pwd_display_path(&path.replace('\\', "/"));
+        let path = forkless::executor::shell_pwd_display_path(&path.replace('\\', "/"));
         // rubash#1325: GNU seeds $BASH WITHOUT the export attribute
         // (variables.c: BASH is a plain shell variable; `export -p` in a
         // clean env lists only OLDPWD/PWD/SHLVL). export_env here made
@@ -346,7 +346,7 @@ fn run_main() -> i32 {
                     // render it POSIX (/d/...) so `-c 'echo $0'` matches the
                     // PWD family. Relative and bare names stay verbatim; a
                     // shim-forwarded face is a bare name by construction.
-                    let display = rubash::executor::shell_pwd_display_path(shell_name);
+                    let display = forkless::executor::shell_pwd_display_path(shell_name);
                     executor.set_env("__RUBASH_SHELL_NAME", &display);
                     // rubash#3105: BASH_ARGV0 is a shell-visible
                     // variable seeded from raw argv[0] — entry-encode
@@ -426,7 +426,7 @@ fn print_usage() {
 /// (rubash#154): the user must always be able to see which persona is
 /// active and how to switch.
 fn print_identity_disclosure() {
-    let identity = rubash::executor::identity::persona_name();
+    let identity = forkless::executor::identity::persona_name();
     println!();
     println!("Identity:");
     if identity == "msys" {
@@ -449,7 +449,7 @@ fn print_identity_disclosure() {
 /// `rubash --identity` (rubash#154): print the active persona and every
 /// effective identity value in one place.
 fn print_identity_report() {
-    use rubash::executor::identity;
+    use forkless::executor::identity;
     println!(
         "identity:    {} ({})",
         identity::persona_name(),
@@ -528,7 +528,7 @@ fn invocation_shell_name(argv0: &str) -> Option<String> {
 /// the same encoding (its valid-text arm is exactly
 /// `entry_encode_value_text`'s escape).
 fn entry_encode_argv_value(value: &str) -> String {
-    rubash::executor::bytes_to_shell_text(value.as_bytes())
+    forkless::executor::bytes_to_shell_text(value.as_bytes())
 }
 
 fn entry_encode_argv(values: &[String]) -> Vec<String> {
@@ -645,7 +645,7 @@ fn run_args(
             start += 1;
         }
         let operands = &args[start..];
-        return rubash::run_dap_stdio(rubash::DapLaunchPreset {
+        return forkless::run_dap_stdio(forkless::DapLaunchPreset {
             program: operands.first().cloned(),
             args: operands.get(1..).unwrap_or(&[]).to_vec(),
         });
@@ -680,7 +680,7 @@ fn run_args(
             index += 1;
         }
         if let Some(start) = operand_at {
-            return rubash::run_debug_cli(rubash::DebugCliPreset {
+            return forkless::run_debug_cli(forkless::DebugCliPreset {
                 program: Some(args[start].clone()),
                 args: args[start + 1..].to_vec(),
                 // This binary's leading scan has no rcfile
@@ -1063,7 +1063,7 @@ fn run_args(
                     let sign = &script[..1];
                     let invalid = script[1..]
                         .chars()
-                        .find(|ch| !rubash::usage::is_short_option_letter(*ch));
+                        .find(|ch| !forkless::usage::is_short_option_letter(*ch));
                     if let Some(ch) = invalid {
                         eprintln!("{startup_error_name}: {sign}{ch}: invalid option");
                         show_shell_usage(startup_error_name);
@@ -1179,7 +1179,7 @@ fn run_args(
                     // driver. Reports go to --profile-output (or the process
                     // temp directory) — never stdout/stderr, so profile mode
                     // stays byte-identical with profiling off.
-                    rubash::executor::profiler::session_begin(profile_output.take());
+                    forkless::executor::profiler::session_begin(profile_output.take());
                 }
                 let status = run_script_file_with_init(
                     executor,
@@ -1188,7 +1188,7 @@ fn run_args(
                     init_file.as_deref(),
                 );
                 if profile_mode {
-                    rubash::executor::profiler::session_end();
+                    forkless::executor::profiler::session_end();
                 }
                 return status;
             }
@@ -1266,7 +1266,7 @@ fn apply_cli_shell_flags(executor: &mut Executor, option: &str) -> bool {
         // gate for later lines (GNU parses but never runs the shopt;
         // verified: `bash -n` on shopt+pattern still fails rc 2).
         if name == "noexec" {
-            rubash::lexer::set_parse_execution_expected(!enabled);
+            forkless::lexer::set_parse_execution_expected(!enabled);
         }
     }
     true
@@ -1328,7 +1328,7 @@ fn apply_startup_job_control(executor: &mut Executor) {
     // initialize_job_control, so the terminal-grab diagnostics cannot fire
     // there (rubash#234: a monitored `sleep 0.1 &` printed the two-line
     // noise from the child's startup while GNU's exec'd sleep is silent).
-    if rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
     let interactive = executor.get_env("__RUBASH_INTERACTIVE").as_deref() == Some("1");
@@ -1340,14 +1340,14 @@ fn apply_startup_job_control(executor: &mut Executor) {
         // diagnostics) when it cannot, with or without an explicit
         // -m/-o monitor (rubash#2948). The engine funnel owns the
         // rule so the library entries land on the same answer.
-        rubash::script_driver::establish_interactive_job_control(executor);
+        forkless::script_driver::establish_interactive_job_control(executor);
         // jobs.c:4871 `if (interactive) get_tty_state ()` -> jobs.c:2647-2648
         // -> winsize.c:98-100: initialize_job_control binds LINES/COLUMNS
         // from the controlling terminal before the startup files run
         // (shell.c:1969 precedes run_startup_files at shell.c:722), so an
         // interactive rcfile sees real values (rubash#300; ecosweep GNU
         // baseline: `--rcfile t3.rc -i` echoes COLUMNS=80 from the console).
-        rubash::script_driver::bind_interactive_console_winsize(executor);
+        forkless::script_driver::bind_interactive_console_winsize(executor);
         return;
     }
     // shell_option_enabled semantics via the option's env key (options.rs:323
@@ -1370,7 +1370,7 @@ fn apply_startup_job_control(executor: &mut Executor) {
     // the shell's pid (rubash#2774) — the shared helper owns the value.
     eprintln!(
         "{shell_name}: cannot set terminal process group ({}): Inappropriate ioctl for device",
-        rubash::script_driver::shell_process_group_id()
+        forkless::script_driver::shell_process_group_id()
     );
     eprintln!("{shell_name}: no job control in this shell");
 }
@@ -1387,14 +1387,14 @@ struct LongOptionState {
 /// The long-option table of the contractual GNU 5.3.0 build
 /// (shell.c:254-284 with DEBUGGER and TRANSLATABLE_STRINGS enabled and
 /// WORDEXP_OPTION disabled - the same 16 entries the usage block lists).
-// LONG_OPTIONS / LONG_OPTIONS_WITH_VALUE live in `rubash::usage` since the
+// LONG_OPTIONS / LONG_OPTIONS_WITH_VALUE live in `forkless::usage` since the
 // #585 host-half move: the usage tables print from the lib so every
 // embedding binary answers identically.
-use rubash::usage::{LONG_OPTIONS, LONG_OPTIONS_WITH_VALUE};
+use forkless::usage::{LONG_OPTIONS, LONG_OPTIONS_WITH_VALUE};
 
 /// The set -o short-flag letters GNU's change_flag accepts
 /// (shell.c:966-971 reports any other character as an invalid option) now
-/// lives in `rubash::usage::SHORT_OPTIONS` / `is_short_option_letter`, the
+/// lives in `forkless::usage::SHORT_OPTIONS` / `is_short_option_letter`, the
 /// same table the product help is generated from.
 
 fn parse_long_options(
@@ -1446,8 +1446,8 @@ fn parse_long_options(
                 // show_shell_usage(stdout, 1)). Under a bash/sh invocation
                 // name the GNU usage contract prints (rc 0, stdout); under
                 // any other name the product help stays byte-identical.
-                match rubash::usage::invocation_help_name(argv0) {
-                    Some(shell_name) => rubash::usage::show_shell_help(
+                match forkless::usage::invocation_help_name(argv0) {
+                    Some(shell_name) => forkless::usage::show_shell_help(
                         &shell_name,
                         executor.get_env("BASH_VERSION"),
                     ),
@@ -1457,9 +1457,9 @@ fn parse_long_options(
             }
             "version" => {
                 // GNU show_shell_version (version.c:88-104) — printed from
-                // `rubash::usage` since the #585 host-half move, so the niu
+                // `forkless::usage` since the #585 host-half move, so the niu
                 // launcher answers `bash --version` with the same bytes.
-                rubash::usage::show_shell_version(executor.get_env("BASH_VERSION"));
+                forkless::usage::show_shell_version(executor.get_env("BASH_VERSION"));
                 return (index, Some(0));
             }
             "login" => {
@@ -1559,7 +1559,7 @@ fn show_shell_usage(startup_error_name: &str) {
     eprintln!("	-abefhkmnptuvxBCEHPT or -o option");
 }
 
-// `invocation_help_name` and `show_shell_help` moved to `rubash::usage`
+// `invocation_help_name` and `show_shell_help` moved to `forkless::usage`
 // (issue #585 host-half): the niu launcher answers `bash --help` through
 // the lib so both binaries print byte-identical GNU usage.
 
@@ -1570,7 +1570,7 @@ fn show_shell_usage(startup_error_name: &str) {
 /// On error the diagnostic is printed here and the exit code returned.
 fn read_script_operand(executor: &mut Executor, script: &str) -> Result<String, i32> {
     let path = executor.resolve_shell_path(script);
-    let Ok(contents) = rubash::script_driver::read_script_bytes(&path) else {
+    let Ok(contents) = forkless::script_driver::read_script_bytes(&path) else {
         let (message, code) = match std::fs::metadata(&path) {
             Ok(metadata) if metadata.is_dir() => ("Is a directory".to_string(), 126),
             Ok(_) => ("Permission denied".to_string(), 126),
@@ -1580,7 +1580,7 @@ fn read_script_operand(executor: &mut Executor, script: &str) -> Result<String, 
                 } else {
                     126
                 };
-                (rubash::posix_errors::message(&e), code)
+                (forkless::posix_errors::message(&e), code)
             }
         };
         let shell_name = executor
@@ -1606,12 +1606,12 @@ fn run_pretty_print(executor: &mut Executor, script: &str) -> i32 {
 /// The contents-based core of [`run_pretty_print`] (pretty_print_loop,
 /// eval.c:215-253), shared by the script-file form and the stdin form.
 /// The loop itself lives in the library
-/// (`rubash::parser::ast_print::pretty_print_input`) so hosts print
+/// (`forkless::parser::ast_print::pretty_print_input`) so hosts print
 /// identically; this wrapper owns the executor-side parse-error
 /// report and the exit code.
 fn run_pretty_print_text(executor: &mut Executor, contents: &str) -> i32 {
     let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
-    let outcome = rubash::parser::ast_print::pretty_print_input(contents, posix);
+    let outcome = forkless::parser::ast_print::pretty_print_input(contents, posix);
     if let Some(command) = &outcome.parse_error {
         // GNU eval.c:215-253 pretty_print_loop: read_command's parse
         // error longjmps to top_level — yyerror's stderr diagnostic
@@ -1642,14 +1642,14 @@ fn run_dump_strings(executor: &mut Executor, script: &str, po: bool) -> i32 {
 
 /// The text-based core of the dump drivers, shared by the script-file,
 /// -c and stdin forms: collect the locale strings through the library
-/// entry (`rubash::locale::collect_locale_strings`) and print the GNU
+/// entry (`forkless::locale::collect_locale_strings`) and print the GNU
 /// rendering.
 fn dump_strings_text(contents: &str, po: bool, source_name: &str) {
     let mut strings = Vec::new();
-    rubash::locale::collect_locale_strings(contents, 1, &mut strings);
+    forkless::locale::collect_locale_strings(contents, 1, &mut strings);
     print!(
         "{}",
-        rubash::locale::render_locale_string_dump(&strings, po, source_name)
+        forkless::locale::render_locale_string_dump(&strings, po, source_name)
     );
     let _ = io::stdout().flush();
 }
@@ -1669,10 +1669,10 @@ fn run_command_string_with_init(
     // entry escaping so a literal marker-zone char stays user data instead
     // of live protocol. The escaping preserves existing E400 pairs so
     // transport-spelled argv from a rubash parent is not double-encoded.
-    let command = if rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    let command = if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         std::borrow::Cow::Borrowed(command)
     } else {
-        std::borrow::Cow::Owned(rubash::script_driver::command_string_entry_text(command))
+        std::borrow::Cow::Owned(forkless::script_driver::command_string_entry_text(command))
     };
     executor.inherit_process_stdin();
     // GNU shell.c:1969 initialize_job_control runs inside
@@ -1694,7 +1694,7 @@ fn run_command_string_with_init(
     // own-invocation step (shell.c:540-549), so the gate reads the
     // process's own shape, not the env carrier.
     if own_interactive_shell()
-        && !rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
+        && !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
     {
         apply_init_interactive_defaults(executor);
     }
@@ -1735,7 +1735,7 @@ fn run_command_string_with_init(
     // reason as the defaults above — an inherited marker alone does
     // not make this `-c` process interactive.
     if own_interactive_shell()
-        && !rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
+        && !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
     {
         prepare_interactive_history(executor);
     }
@@ -1760,7 +1760,7 @@ fn run_command_string_with_init(
     // Respawned children (background/coproc bodies) run under a
     // different process contract — the parent shell reaps and reports
     // them as jobs — so they never arm.
-    if !rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         executor.set_command_string_final_pending(true);
     }
     // rubash#414: alias expansion live at reader start (CLI -o posix /
@@ -1784,7 +1784,7 @@ fn run_command_string_with_init(
     let saved_frame = executor.enter_parse_and_execute_frame();
     let status = if script_uses_history(&command)
         || script_uses_aliases(&command, alias_live_at_start)
-        || rubash::script_driver::script_may_toggle_verbose(&command)
+        || forkless::script_driver::script_may_toggle_verbose(&command)
     {
         run_script_with_history(executor, &command, None)
     } else {
@@ -1798,7 +1798,7 @@ fn run_command_string_with_init(
         // point samples the live state; on this fast path the entry
         // state is the state at every line's read, so one boundary
         // echo of the whole string is the same answer.
-        rubash::script_driver::echo_verbose_input_lines(executor, &command);
+        forkless::script_driver::echo_verbose_input_lines(executor, &command);
         run_source_with_line_offset(executor, &command, interactive, line_offset, None, None)
     };
     executor.exit_parse_and_execute_frame(saved_frame);
@@ -1810,7 +1810,7 @@ fn run_command_string_with_init(
     // synchronously from wait_for). Respawned children keep the
     // stream-end behavior: their own background deaths belong to the
     // transporting parent's job table, not this `-c` run.
-    if !rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         executor.drop_pending_background_signal_notices();
     }
     executor.set_command_string_mode(false);
@@ -1884,7 +1884,7 @@ fn run_script_file_with_init(
                 } else {
                     126
                 };
-                (rubash::posix_errors::message(&e), code)
+                (forkless::posix_errors::message(&e), code)
             }
         };
         // GNU error.c:90-117 get_name_for_error: in non-interactive mode,
@@ -1936,7 +1936,7 @@ fn run_script_file_with_init(
     // rest as raw bytes with no UTF-8 validity check, so invalid-sequence
     // bytes decode as raw-byte marker pairs instead of refusing the script
     // (rubash#132).
-    let contents = rubash::script_driver::bytes_to_script_text(&bytes);
+    let contents = forkless::script_driver::bytes_to_script_text(&bytes);
 
     // GNU shell.c:1572-1601 binds dollar_vars[0] to the script name exactly
     // as the caller spelled it. rubash's native launch cannot see that
@@ -2046,7 +2046,7 @@ fn run_script_file_with_init(
     // the whole-file fast path parses every line before any of them
     // executes, so it can neither start echoing at a mid-script
     // `set -v` nor stop at a `set +v`.
-    let uses_verbose = rubash::script_driver::script_may_toggle_verbose(&contents)
+    let uses_verbose = forkless::script_driver::script_may_toggle_verbose(&contents)
         || executor.shell_option_enabled("verbose");
     let status = if uses_hist || uses_alias || uses_parse_gates || uses_onecmd || uses_verbose {
         run_script_with_history(executor, &contents, None)
@@ -2397,7 +2397,7 @@ fn run_init_file(executor: &mut Executor, init_file: &str) -> i32 {
         eprintln!("rubash: {init_file}: is a directory");
         return 1;
     }
-    let contents = match rubash::script_driver::read_script_bytes(&path) {
+    let contents = match forkless::script_driver::read_script_bytes(&path) {
         Ok(contents) => contents,
         // GNU shell.c run_startup_files sources every startup file through
         // builtins/evalfile.c:339 maybe_execute_file, whose flags carry
@@ -2418,7 +2418,7 @@ fn run_init_file(executor: &mut Executor, init_file: &str) -> i32 {
                 "{}: {}: {}",
                 driver_error_name(executor),
                 init_file,
-                rubash::posix_errors::message(&e)
+                forkless::posix_errors::message(&e)
             );
             return 1;
         }
@@ -2514,7 +2514,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
     // and not $BASH_ENV. The #2072 fix gated the interactive defaults
     // and the history faces on this same door; the startup files were
     // the ungated face.
-    if rubash::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     // Run once per process: the four *_with_init drivers are
@@ -2596,7 +2596,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
             // the plain-bash interactive arm only — an interactive
             // shell invoked as `sh` or in posix mode sources $ENV
             // (the env-file step below) instead of any rc file.
-            rubash::invocation::nonlogin_interactive_files(&home, rc_override, exists)
+            forkless::invocation::nonlogin_interactive_files(&home, rc_override, exists)
         } else {
             Vec::new()
         }
@@ -2626,7 +2626,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
     // chain, rubash#1479), and an interactive sh/posix shell sources
     // $ENV in place of the rc chain suppressed above (rubash#2394).
     if let Some(file) =
-        rubash::invocation::startup_env_file(executor, interactive, act_like_sh, posix)
+        forkless::invocation::startup_env_file(executor, interactive, act_like_sh, posix)
     {
         let status = run_init_file(executor, &file);
         if executor.take_exit_jump_pending() {
@@ -2652,7 +2652,7 @@ fn login_profile_branch(
     if no_profile {
         Vec::new()
     } else {
-        rubash::invocation::login_profile_files(home, exists)
+        forkless::invocation::login_profile_files(home, exists)
     }
 }
 
@@ -2704,7 +2704,7 @@ fn run_stdin_script(executor: &mut Executor) -> i32 {
     // entry — this binary's `-s`/`bash < file` route and the embedding
     // hosts' ShellInvocation -s route — runs the SAME on-demand reader
     // instead of a host-local slurp that pre-buffers the stream.
-    rubash::script_driver::run_stdin_script(executor)
+    forkless::script_driver::run_stdin_script(executor)
 }
 
 /// rubash#4296: run one deferred procsub body handed off by an

@@ -87,11 +87,11 @@ const HELD: &[&str] = &[
 fn released_family_is_complete_at_the_interactive_face() {
     for src in RELEASED {
         assert!(
-            !rubash::lexer::has_unclosed_input_syntax_posix(src, false),
+            !forkless::lexer::has_unclosed_input_syntax_posix(src, false),
             "interactive face should judge the gate-released unit complete: {src}"
         );
         assert!(
-            !rubash::script_driver::stdin_source_needs_more(src),
+            !forkless::script_driver::stdin_source_needs_more(src),
             "stdin feeder should not ask for a continuation line: {src}"
         );
     }
@@ -101,18 +101,18 @@ fn released_family_is_complete_at_the_interactive_face() {
 fn held_controls_stay_unclosed_at_the_interactive_face() {
     for src in HELD {
         assert!(
-            rubash::lexer::has_unclosed_input_syntax_posix(src, false),
+            forkless::lexer::has_unclosed_input_syntax_posix(src, false),
             "interactive face should still hold the gate-held unit: {src}"
         );
         assert!(
-            rubash::script_driver::stdin_source_needs_more(src),
+            forkless::script_driver::stdin_source_needs_more(src),
             "stdin feeder should still ask for a continuation line: {src}"
         );
     }
 }
 
 fn dash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

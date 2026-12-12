@@ -49,7 +49,7 @@ fn rubash_no_tty(
     stdin_bytes: &[u8],
     home: &std::path::Path,
 ) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -147,7 +147,7 @@ fn command_string_defined_function_reports_argv0() {
     );
     let _ = std::fs::remove_dir_all(&home);
     assert!(
-        stdout.contains(&format!("SRC0={}", env!("CARGO_BIN_EXE_rubash"))),
+        stdout.contains(&format!("SRC0={}", env!("CARGO_BIN_EXE_forkless"))),
         "GNU: -c definitions record argv[0] as invoked, got stdout: {stdout:?} stderr: {stderr:?}"
     );
 }

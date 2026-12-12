@@ -49,7 +49,7 @@ fn scratch(tag: &str) -> PathBuf {
 /// harness form), feed `input`, close stdin, collect both streams.
 fn run_interactive(input: &str, term: &str) -> (String, String) {
     let dir = scratch("home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()
@@ -87,7 +87,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     let dir = scratch("script");
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(path.to_str().expect("utf8 path"))
         .output()
         .expect("run rubash");
@@ -101,7 +101,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .output()
         .expect("run rubash");
@@ -205,7 +205,7 @@ fn issue_1255_read_p_prompt_is_displayed_on_a_tty() {
     let mut child = Command::new("script")
         .args([
             "-qec",
-            &format!("{} -i", env!("CARGO_BIN_EXE_rubash")),
+            &format!("{} -i", env!("CARGO_BIN_EXE_forkless")),
             "/dev/null",
         ])
         .current_dir(&dir)

@@ -153,6 +153,12 @@ pub(crate) fn heredoc_overflow_pending() -> bool {
 static PARSE_EXTENDED_GLOB: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Serializes unit tests that set/read the process-global extglob gate.
+/// The gate is ambient by design (GNU parser state), so tests that pin it
+/// must hold this lock across set+parse; production code never takes it.
+#[cfg(test)]
+pub(crate) static EXTENDED_GLOB_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Whether the commands of the script being tokenized will actually
 /// execute. Under `-n` (noexec) GNU still parses every command but never
 /// runs the `shopt` builtin, so a top-level `shopt -s extglob` line must
@@ -161,9 +167,24 @@ static PARSE_EXTENDED_GLOB: std::sync::atomic::AtomicBool =
 static PARSE_EXECUTION_EXPECTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(true);
 
+thread_local! {
+    /// Test-only per-thread gate override: lets a unit test pin the gate
+    /// for its own parses without racing other tests' `shopt -s extglob`
+    /// flips of the process-global. Production never sets it (None).
+    static EXTENDED_GLOB_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Test-only: pin (Some) or release (None) this thread's parse gate.
+#[cfg(test)]
+pub(crate) fn set_extended_glob_override(gate: Option<bool>) {
+    EXTENDED_GLOB_OVERRIDE.with(|slot| slot.set(gate));
+}
+
 /// Current parse-time extglob gate (see `PARSE_EXTENDED_GLOB`).
 pub(crate) fn parse_extended_glob() -> bool {
-    PARSE_EXTENDED_GLOB.load(std::sync::atomic::Ordering::Relaxed)
+    EXTENDED_GLOB_OVERRIDE.with(|slot| slot.get()).unwrap_or_else(|| {
+        PARSE_EXTENDED_GLOB.load(std::sync::atomic::Ordering::Relaxed)
+    })
 }
 
 /// Set the parse-time extglob gate. Called by the shopt builtin when

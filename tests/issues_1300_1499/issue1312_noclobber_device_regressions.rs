@@ -28,7 +28,7 @@ fn noclobber_refuses_regular_file_but_allows_device() {
         "set -C\necho hi >/dev/null; echo \"rc-null=$?\"\necho seed > regf\necho hi > regf; echo \"rc-reg=$?\"\ncat regf\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

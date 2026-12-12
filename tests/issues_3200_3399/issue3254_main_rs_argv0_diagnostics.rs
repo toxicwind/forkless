@@ -95,7 +95,7 @@ impl Scratch {
     #[cfg(unix)]
     fn run_argv0(&self, name: &str, args: &[&str]) -> (String, String, i32) {
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .arg0(name)
             .args(args)
             .output()
@@ -106,7 +106,7 @@ impl Scratch {
     /// Control: invoke with the normal argv[0] (the binary path).
     fn run_normal_argv0(&self, args: &[&str]) -> (String, String, i32) {
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .args(args)
             .output()
             .unwrap();
@@ -166,7 +166,7 @@ fn assert_usage_block(stderr: &str, name: &str) {
 #[test]
 fn issue3254_control_dash_o_bad_name_uses_invocation_path() {
     let s = Scratch::new("control-o");
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let (_out, err, rc) = s.run_normal_argv0(&["-o", "badname"]);
     assert_eq!(rc, 2, "stderr: {err}");
     assert_eq!(
@@ -179,7 +179,7 @@ fn issue3254_control_dash_o_bad_name_uses_invocation_path() {
 #[test]
 fn issue3254_control_dash_c_without_command_uses_invocation_path() {
     let s = Scratch::new("control-c");
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let (_out, err, rc) = s.run_normal_argv0(&["-c"]);
     assert_eq!(rc, 2, "stderr: {err}");
     assert_eq!(err, format!("{bin}: -c: option requires an argument\n"));

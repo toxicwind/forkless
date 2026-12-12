@@ -26,7 +26,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .output()
@@ -130,10 +130,10 @@ fn issue2983_wrapper_simple_wait_relays_group_sigint_to_script_child() {
          echo \"LOG-END\"\n\
          echo done\n"
         .replace("__LOG__", &log.to_string_lossy())
-        .replace("__BIN__", env!("CARGO_BIN_EXE_rubash"))
+        .replace("__BIN__", env!("CARGO_BIN_EXE_forkless"))
         .replace("__INNER__", &dir.join("inner.sh").to_string_lossy());
     std::fs::write(dir.join("case.sh"), case).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .output()

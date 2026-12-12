@@ -26,7 +26,7 @@
 //!
 //! Oracle: GNU bash 5.3.20 probes (2026-11-16) + system bash 5.2.21
 //! confirmation probes, byte-compared. Harness: `rubash -c` via
-//! CARGO_BIN_EXE_rubash, LC_ALL=C.UTF-8 pinned. `$0` under the
+//! CARGO_BIN_EXE_forkless, LC_ALL=C.UTF-8 pinned. `$0` under the
 //! harness is the absolute binary path (an invalid variable name),
 //! so the error faces fire without any override; the positive faces
 //! set BASH_ARGV0 to a valid name.
@@ -44,7 +44,7 @@ fn run(script: &str) -> Outcome {
 }
 
 fn run_env(script: &str, extra_env: &[(&str, &str)]) -> Outcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

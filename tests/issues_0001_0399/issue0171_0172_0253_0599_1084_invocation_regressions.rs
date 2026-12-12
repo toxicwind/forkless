@@ -57,7 +57,7 @@ impl Scratch {
         let case = self.dir.join("case.sh");
         fs::write(&case, script).unwrap();
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .arg(&case)
             .output()
             .unwrap();
@@ -66,7 +66,7 @@ impl Scratch {
 
     fn run_args(&self, args: &[&str]) -> (String, String, i32) {
         let out = self
-            .base_cmd(env!("CARGO_BIN_EXE_rubash"))
+            .base_cmd(env!("CARGO_BIN_EXE_forkless"))
             .args(args)
             .output()
             .unwrap();
@@ -83,7 +83,7 @@ impl Scratch {
         let bindir = self.dir.join("bin");
         fs::create_dir_all(&bindir).unwrap();
         let link = bindir.join(name);
-        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_rubash"), &link).unwrap();
+        std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_forkless"), &link).unwrap();
         let out = self
             .base_cmd(link.to_str().unwrap())
             .arg0(name)

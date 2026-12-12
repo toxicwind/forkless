@@ -25,7 +25,7 @@
 use std::process::Command;
 
 fn run_rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-n")
         .arg("-c")
         .arg(script)
@@ -66,7 +66,7 @@ fn issue_repro_function_body_cond_then() {
 
 #[test]
 fn issue_repro_runs_when_defined_and_called() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("f() {\n  if [[ $1 == y ]] then\n    echo a\n  fi\n}\nf y\nf n\n")
         .output()

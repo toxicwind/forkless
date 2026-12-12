@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "niubash_regressions/issue_niubash1001_env_posix_path_conv.rs"]
 mod issue_niubash1001_env_posix_path_conv;
 

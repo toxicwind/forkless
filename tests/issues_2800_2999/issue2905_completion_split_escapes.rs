@@ -23,9 +23,9 @@
 //! The pre-#2905 shapes pinned by rubash#2578 must keep holding
 //! (`foo a=b` -> [foo a = b]).
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

@@ -18,6 +18,7 @@
 //! compound-list token machinery in both append_array_value copies
 //! (executor + declare storage), so `a+=[2]=z` wrote element 2, `a+=[0]=z`
 //! replaced element 0, and `a+=*.txt` glob-expanded into new elements.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
@@ -25,7 +26,7 @@ fn shell_bin() -> std::path::PathBuf {
     // NOTE: the `bash` bin is a thin forwarder to the INSTALLED Niubash
     // (src/bin/bash.rs) — testing through it would exercise the old engine.
     // The real engine binary is `rubash`.
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return std::path::PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

@@ -80,7 +80,7 @@ struct RunOutcome {
 /// Spawn rubash on `script` inside `dir`. `markers` names files in
 /// `dir` whose existence is snapshotted at shell exit.
 fn run_rubash(dir: &Path, script: &str, markers: &[&str]) -> RunOutcome {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .current_dir(dir)

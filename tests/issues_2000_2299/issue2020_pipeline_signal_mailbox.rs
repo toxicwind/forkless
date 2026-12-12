@@ -52,7 +52,7 @@ fn run_pipeline_probe(tag: &str, script: &str, inject_at_started: bool) -> RunOu
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -93,7 +93,7 @@ fn run_pipeline_probe(tag: &str, script: &str, inject_at_started: bool) -> RunOu
         // mailbox (a second rubash: deliver_rubash_signal's production face).
         std::thread::sleep(Duration::from_millis(400));
         let killer_pid = child.id();
-        let killer = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let killer = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", &format!("kill -INT {killer_pid}")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())

@@ -18,7 +18,7 @@
 //! command substitution or `$((i++))` inside the offsets of an unset
 //! variable never executes (GNU probes, 2026-11-08).
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions plus exit code and stderr-substring assertions.
 //! `LC_ALL=C.UTF-8` is set on the child explicitly so the pin is
 //! hermetic under any ambient locale.
@@ -32,7 +32,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

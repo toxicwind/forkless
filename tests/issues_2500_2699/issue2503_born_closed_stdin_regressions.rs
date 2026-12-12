@@ -53,7 +53,7 @@ fn test_dir(tag: &str) -> PathBuf {
 /// binary under test; returns its absolute path.
 fn write_child(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    let script = format!("#!{}\n{body}", env!("CARGO_BIN_EXE_rubash"));
+    let script = format!("#!{}\n{body}", env!("CARGO_BIN_EXE_forkless"));
     std::fs::write(&path, script).expect("write child script");
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
@@ -88,7 +88,7 @@ fn run_born_closed_stdin(script: &Path) -> (String, String, Option<i32>) {
 /// Run a plain script file under the binary under test with stdin
 /// from /dev/null. Returns (stdout, stderr, exit code).
 fn run_script_file(script: &Path) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(script)
         .stdin(Stdio::null())
         .output()

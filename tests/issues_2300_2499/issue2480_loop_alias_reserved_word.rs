@@ -62,7 +62,7 @@ fn nested_brace_alias_after_sourced_expand_aliases() {
                   DONE\n\
                   echo \"c1 rc=$?\"\n";
     std::fs::write(dir.join("probe.sh"), script).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()
@@ -94,7 +94,7 @@ fn modernish_loop_triplet_end_to_end() {
                   LOOP for i in 1 2 3; DO echo \"body i=$i\"; DONE\n\
                   echo \"RC=$? loop_E=${_loop_E-unset}\"\n";
     std::fs::write(dir.join("probe.sh"), script).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()
@@ -121,7 +121,7 @@ fn same_line_after_sourced_shopt_stays_unexpanded_like_gnu() {
     std::fs::write(dir.join("inner.sh"), INNER).expect("write inner");
     let script = ". ./inner.sh; alias G='{ { { echo L3'; alias Z='} } }'; G x; Z; echo \"rc=$?\"\n";
     std::fs::write(dir.join("probe.sh"), script).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()
@@ -155,7 +155,7 @@ fn trailing_blank_alias_chain_expands_next_word() {
                   alias EMIT='echo EMITTED'\n\
                   L EMIT\n";
     std::fs::write(dir.join("probe.sh"), script).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("probe.sh")
         .output()

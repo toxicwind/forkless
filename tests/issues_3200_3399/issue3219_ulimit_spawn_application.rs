@@ -36,7 +36,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -58,7 +58,7 @@ fn assert_clean(stderr: &str) {
 fn child_limits_script() -> String {
     format!(
         "\"{}\" -c 'echo \"S=$(ulimit -Sn) H=$(ulimit -Hn)\"'",
-        env!("CARGO_BIN_EXE_rubash")
+        env!("CARGO_BIN_EXE_forkless")
     )
 }
 

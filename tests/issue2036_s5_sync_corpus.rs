@@ -27,6 +27,7 @@
 //! stage members before the inline arm. The audit's "script yields,
 //! ELF is replaced" reading compared a pipeline measurement against a
 //! simple-command one.
+#![allow(dead_code, unused)]
 
 #![cfg(unix)]
 
@@ -288,7 +289,7 @@ impl<'a> JsonParser<'a> {
 // ------------------------------------------------------------- harness
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

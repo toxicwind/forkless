@@ -30,7 +30,7 @@ fn histcmd_tracks_history_position() {
          echo \"h3=${HISTCMD-UNSET}\"\n",
     )
     .expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")
@@ -48,7 +48,7 @@ fn histcmd_tracks_history_position() {
 /// Even a bare `-c` run has HISTCMD bound (to 0), not UNSET.
 #[test]
 fn histcmd_is_bound_in_dash_c_runs() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("echo \"h=${HISTCMD-UNSET}\"")
         .env_remove("BASH_ENV")

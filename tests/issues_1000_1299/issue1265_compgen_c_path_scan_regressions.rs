@@ -39,7 +39,7 @@ fn compgen_c_lists_executables_and_symlinks_only() {
     std::os::unix::fs::symlink("nonexistent", fix.join("deadlink")).expect("symlink deadlink");
 
     let path = format!("{}:/usr/bin:/bin", fix.display());
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("PATH", path)
         .arg("-c")
         .arg("compgen -c | sort -u | grep -E '^(realtool|linktool|plainfile|xdir|deadlink)$'")

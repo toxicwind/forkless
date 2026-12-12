@@ -33,7 +33,7 @@ fn run(locale: &str, globignore: &str) -> String {
         format!("GLOBIGNORE='{globignore}'\necho u/*.txt\n"),
     )
     .expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .current_dir(&dir)

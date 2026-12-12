@@ -10,7 +10,7 @@
 //! substitutions. Only a `<(`/`>(` at the word's own scan level is a
 //! process substitution.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions plus exit code and stderr assertions. `LC_ALL=C.UTF-8`
 //! is set on the child explicitly so the pin is hermetic.
 
@@ -23,7 +23,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

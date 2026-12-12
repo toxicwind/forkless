@@ -16,6 +16,7 @@
 //! only while `Executor` is neither `Send` nor `Sync`. If it stops
 //! compiling, the threading contract changed shape — that is a design
 //! event for the Session API line, not a test to delete.
+#![allow(dead_code, unused)]
 
 /// Negative auto-trait assertion (the `static_assertions` pattern):
 /// the `_` in `AmbiguousIfImpl<_>` is inferable only when exactly one
@@ -38,8 +39,8 @@ macro_rules! assert_not_impl {
     };
 }
 
-assert_not_impl!(rubash::Executor: Send);
-assert_not_impl!(rubash::Executor: Sync);
+assert_not_impl!(forkless::Executor: Send);
+assert_not_impl!(forkless::Executor: Sync);
 
 #[test]
 fn executor_is_single_threaded_by_construction() {
@@ -61,8 +62,8 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
     use std::collections::HashMap;
 
     thread_local! {
-        static HOST_EXECUTOR_FIRST: RefCell<Option<rubash::Executor>> = const { RefCell::new(None) };
-        static HOST_EXECUTOR_SECOND: RefCell<Option<rubash::Executor>> = const { RefCell::new(None) };
+        static HOST_EXECUTOR_FIRST: RefCell<Option<forkless::Executor>> = const { RefCell::new(None) };
+        static HOST_EXECUTOR_SECOND: RefCell<Option<forkless::Executor>> = const { RefCell::new(None) };
     }
 
     // Order 1: host TLS initialized before `THREAD_LOCALE_VARS`.
@@ -70,10 +71,10 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
         HOST_EXECUTOR_FIRST.with(|cell| {
             *cell.borrow_mut() = None;
         });
-        let executor = rubash::Executor::new();
+        let executor = forkless::Executor::new();
         let mut vars = HashMap::new();
         vars.insert("LC_ALL".to_string(), "C".to_string());
-        rubash::locale::sync_process_locale(&vars);
+        forkless::locale::sync_process_locale(&vars);
         HOST_EXECUTOR_FIRST.with(|cell| {
             *cell.borrow_mut() = Some(executor);
         });
@@ -85,8 +86,8 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
     std::thread::spawn(|| {
         let mut vars = HashMap::new();
         vars.insert("LC_ALL".to_string(), "C".to_string());
-        rubash::locale::sync_process_locale(&vars);
-        let executor = rubash::Executor::new();
+        forkless::locale::sync_process_locale(&vars);
+        let executor = forkless::Executor::new();
         HOST_EXECUTOR_SECOND.with(|cell| {
             *cell.borrow_mut() = Some(executor);
         });

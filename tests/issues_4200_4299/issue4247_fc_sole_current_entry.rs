@@ -41,7 +41,7 @@ fn run_probe(script: &str, dir: &Path) -> Probe {
     // (builtins/set.def:461-464). Point it at an empty per-test file so
     // the host user's history cannot become invisible prior entries.
     std::fs::write(dir.join("histfile"), b"").expect("write empty histfile");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("probe.sh")
         .current_dir(dir)

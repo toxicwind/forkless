@@ -146,7 +146,7 @@ fn issue1531_plain_locale_assignments_take_effect_immediately() {
     let script_path =
         std::env::temp_dir().join(format!("rubash-issue1531-probe-{}.sh", std::process::id()));
     std::fs::write(&script_path, SCRIPT).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&fixture)
         .env_clear()

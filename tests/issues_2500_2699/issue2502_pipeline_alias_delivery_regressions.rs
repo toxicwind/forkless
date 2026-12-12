@@ -68,7 +68,7 @@ fn collect(child: std::process::Child) -> (String, String, Option<i32>) {
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("seed"), SEED).expect("write seed");
     std::fs::write(dir.join("seed2"), SEED2).expect("write seed2");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

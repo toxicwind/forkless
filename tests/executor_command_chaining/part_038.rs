@@ -226,7 +226,7 @@ fn test_exec_stdout_redirect_is_inherited_by_external_commands() {
     let _cwd_guard = CwdGuard::take();
     let output_path = target_test_path("rubash-exec-external-stdout-output.txt");
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(&output_path);
     let input = format!("exec > {shell_output_path}; {rubash} -c 'echo external-out'");
     let tokens = tokenize(&input);
@@ -246,7 +246,7 @@ fn test_exec_stderr_redirect_is_inherited_by_external_commands() {
     let _cwd_guard = CwdGuard::take();
     let error_path = target_test_path("rubash-exec-external-stderr-output.txt");
     let shell_error_path = shell_test_path(&error_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(&error_path);
     let input =
         format!("exec 2> {shell_error_path}; {rubash} -c 'builtin no_such_rubash_external_err'");
@@ -270,7 +270,7 @@ fn test_exec_stdin_redirect_is_inherited_by_external_commands() {
     let output_path = target_test_path("rubash-exec-external-stdin-output.txt");
     let shell_input_path = shell_test_path(&input_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(&input_path);
     let _ = fs::remove_file(&output_path);
     fs::write(&input_path, "external-in\n").unwrap();
@@ -295,7 +295,7 @@ fn test_exec_child_environment_contains_only_exported_variables() {
     let output_path = target_test_path("rubash-exec-child-env-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "RUBASH_EXEC_LOCAL=local; export RUBASH_EXEC_EXPORTED=exported; \
          exec {rubash} -c 'printf \"%s/%s\\n\" \"${{RUBASH_EXEC_LOCAL-unset}}\" \"$RUBASH_EXEC_EXPORTED\"' > {shell_output_path}"
@@ -450,7 +450,7 @@ fn test_exec_c_clears_external_command_environment() {
     let _cwd_guard = CwdGuard::take();
     let output_path = target_test_path("rubash-exec-clean-env-output.txt");
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(&output_path);
 
     let input = format!(

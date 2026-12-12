@@ -18,7 +18,7 @@ fn run_interactive(input: &str) -> (String, String, i32) {
     let dir = env::temp_dir().join(format!("rubash-2725-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create scratch home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()

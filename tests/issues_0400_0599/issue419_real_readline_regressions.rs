@@ -5,7 +5,7 @@
 //! readline-level line editing on a real console: the edit dispatcher is
 //! now factored into `apply_edit_char` and shared by the cooked byte
 //! stream and the new raw-console key reader
-//! ([`rubash::console_readline`]). These tests pin the dispatcher
+//! ([`forkless::console_readline`]). These tests pin the dispatcher
 //! semantics through the piped-`-i` driver (the byte-stream path keeps the
 //! #434 bridge normalization: only backspace/DEL, C-c, C-d, C-v, tab and
 //! the ESC arrow introducer survive a cooked line); the raw-console leg
@@ -16,7 +16,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(args: &[&str], stdin: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .env_remove("PS1")
         .env_remove("PS2")

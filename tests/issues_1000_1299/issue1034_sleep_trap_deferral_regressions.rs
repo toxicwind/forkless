@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 fn run_rubash(script: &str) -> (String, String, Option<i32>, Duration) {
     let start = Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn rubash_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT");

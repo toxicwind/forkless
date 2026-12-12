@@ -16,7 +16,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 fn run_held(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .arg("-c")
         .arg(script)

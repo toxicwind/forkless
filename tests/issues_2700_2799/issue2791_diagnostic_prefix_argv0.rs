@@ -35,7 +35,7 @@ struct Run {
 }
 
 fn run_zimsh(args: &[&str], cwd: Option<&std::path::Path>) -> Run {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg0("zimsh")
         .args(args)
         .stdin(Stdio::null())

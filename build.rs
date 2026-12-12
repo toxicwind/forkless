@@ -26,9 +26,9 @@ fn main() {
     // before the stamp moved out of this script (rubash#4207).
     println!(
         "cargo:rustc-env=RUBASH_GIT_STAMP={}",
-        rubash_build_info::stamp()
+        forkless_build_info::stamp()
     );
-    let dirty = rubash_build_info::dirty_suffix();
+    let dirty = forkless_build_info::dirty_suffix();
     if !dirty.is_empty() {
         println!("cargo:rustc-env=RUBASH_GIT_DIRTY_SUFFIX={dirty}");
     }

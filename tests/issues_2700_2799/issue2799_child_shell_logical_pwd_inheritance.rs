@@ -47,7 +47,7 @@ impl Drop for Tree {
 fn run_script_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg(&case)
         .stdin(std::process::Stdio::null())
@@ -65,7 +65,7 @@ fn run_script_in(dir: &std::path::Path, script: &str) -> (String, String, Option
 /// the symlink directory and a controlled PWD in its environment —
 /// the exact shape variables.c set_pwd adjudicates at startup.
 fn run_child_with_env(cwd: &std::path::Path, pwd: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(cwd)
         .env("PWD", pwd)
         .arg("-c")
@@ -86,7 +86,7 @@ fn issue2799_child_process_inherits_logical_pwd() {
     let script = format!(
         "cd \"{r}/link\"; \"{bin}\" -c 'pwd -L; pwd -P; echo \"PWD=$PWD\"'\n",
         r = tree.real,
-        bin = env!("CARGO_BIN_EXE_rubash")
+        bin = env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, code) = run_script_in(&tree.base, &script);
     assert_eq!(code, Some(0));
@@ -103,7 +103,7 @@ fn issue2799_child_process_with_explicit_pwd_prefix() {
     let script = format!(
         "cd \"{r}/link\"; PWD=\"$PWD\" \"{bin}\" -c 'pwd -L; pwd -P'\n",
         r = tree.real,
-        bin = env!("CARGO_BIN_EXE_rubash")
+        bin = env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, code) = run_script_in(&tree.base, &script);
     assert_eq!(code, Some(0));
@@ -155,7 +155,7 @@ fn issue2799_control_child_after_cd_dash_p() {
     let script = format!(
         "cd -P \"{r}/link\"; \"{bin}\" -c 'pwd -L; pwd -P; echo \"PWD=$PWD\"'\n",
         r = tree.real,
-        bin = env!("CARGO_BIN_EXE_rubash")
+        bin = env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, code) = run_script_in(&tree.base, &script);
     assert_eq!(code, Some(0));

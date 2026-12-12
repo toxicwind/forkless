@@ -49,7 +49,7 @@ fn run_rubash_script(script: &str) -> RunOutcome {
         .expect("write probe script");
     drop(file);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -69,7 +69,7 @@ fn run_rubash_c(argument: &str) -> RunOutcome {
     let dir = std::env::temp_dir().join(format!("rubash-issue393c-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create issue393c scratch dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(argument)
         .current_dir(&dir)

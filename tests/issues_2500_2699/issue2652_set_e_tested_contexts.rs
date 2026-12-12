@@ -101,7 +101,7 @@ fn scratch(case: &str) -> ScratchDir {
 fn run_rubash_file(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write probe script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&path)
         .current_dir(dir)
         .env_clear()
@@ -117,7 +117,7 @@ fn run_rubash_file(dir: &Path, script: &str) -> (String, String, Option<i32>) {
 /// (stdout, stderr, status code).
 fn run_rubash_stdin(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     use std::io::Write;
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(dir)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")

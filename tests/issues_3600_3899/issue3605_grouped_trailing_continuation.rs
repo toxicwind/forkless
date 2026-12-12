@@ -27,7 +27,7 @@ fn run(script_bytes: &[u8]) -> (String, String) {
     std::fs::create_dir_all(&dir).expect("mkdir fixture");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script_bytes).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .env_remove("BASH_ENV")

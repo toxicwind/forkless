@@ -11,11 +11,12 @@
 //!
 //! Verified expectations come from WSL GNU Bash 5.3.0 (/usr/local/bin/bash)
 //! script-file probes (`od -c` byte streams).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash_raw(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

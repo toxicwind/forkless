@@ -902,7 +902,7 @@ fn ash_named_invocation_uses_posix_redirection_glob_rules() {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create ash invocation temp dir");
     let ash_path = dir.join(if cfg!(windows) { "ash.exe" } else { "ash" });
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), &ash_path).expect("copy rubash as ash");
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), &ash_path).expect("copy rubash as ash");
 
     let output = Command::new(&ash_path)
         // ash-named probe: strip the same host-install variables as every

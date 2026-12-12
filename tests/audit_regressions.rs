@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "audit_regressions/audit_a1_parser_regressions.rs"]
 mod audit_a1_parser_regressions;
 

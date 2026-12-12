@@ -13,7 +13,7 @@ fn temp_script(tag: &str, body: &str) -> PathBuf {
 
 fn run_script(tag: &str, body: &str) -> (i32, String, String) {
     let path = temp_script(tag, body);
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

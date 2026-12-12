@@ -39,7 +39,7 @@ fn run(tag: &str, script: &str) -> Run {
     std::fs::create_dir_all(&dir).expect("create tempdir");
     std::fs::write(dir.join("case.sh"), script).expect("write fixture");
     std::fs::write(dir.join("in.txt"), "indata\n").expect("write input fixture");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&dir)
         .arg("case.sh")
         .env_clear()

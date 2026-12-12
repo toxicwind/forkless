@@ -32,7 +32,7 @@ fn interactive_cd_persists_into_later_external_children() {
     std::fs::write(base.join("PARENT-MARK"), "").unwrap();
     std::fs::write(sub.join("CHILD-MARK"), "").unwrap();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .arg("--norc")
         .current_dir(&base)
@@ -74,7 +74,7 @@ fn interactive_cd_and_child_on_one_line_reports_new_dir() {
     let sub = base.join("sub2");
     std::fs::create_dir_all(&sub).unwrap();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .arg("--norc")
         .current_dir(&base)

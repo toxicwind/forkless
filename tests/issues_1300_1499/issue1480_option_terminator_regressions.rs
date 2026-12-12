@@ -12,7 +12,7 @@ use std::process::Command;
 
 #[test]
 fn double_dash_ends_shell_options() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--", "-c", "echo nope"])
         .output()
         .expect("run rubash");

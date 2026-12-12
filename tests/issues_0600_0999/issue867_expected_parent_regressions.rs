@@ -74,7 +74,7 @@ fn unshare_available() -> bool {
 fn namespace_probe(script: &str, forge: bool) -> (Option<i32>, String) {
     let mut cmd = Command::new("unshare");
     cmd.args(["--pid", "--fork"])
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script]);
     if forge {
         cmd.env("__RUBASH_BACKGROUND_WRAPPER", "1");

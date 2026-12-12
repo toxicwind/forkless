@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {
@@ -67,7 +67,7 @@ fn command_not_found_gates_line_segment() {
     let script = script_with(&dir, "d1.sh", "shopt -s gnu_errfmt\nnonexistent_cmd_xyz\n");
     let (status, _, stderr) = run_script(&script);
     assert_eq!(status, 127);
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(
         stderr,
         format!("{name}:2: nonexistent_cmd_xyz: command not found\n")
@@ -81,7 +81,7 @@ fn arithmetic_division_by_zero_gates_line_segment() {
     let script = script_with(&dir, "d2.sh", "shopt -s gnu_errfmt\necho $((1/0))\n");
     let (status, _, stderr) = run_script(&script);
     assert_eq!(status, 1);
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(
         stderr,
         format!("{name}:2: 1/0: division by 0 (error token is \"0\")\n")
@@ -99,7 +99,7 @@ fn redirect_open_failure_gates_line_segment() {
     );
     let (status, _, stderr) = run_script(&script);
     assert_eq!(status, 1);
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -119,7 +119,7 @@ fn coproc_nounset_redirect_word_gates_line_segment() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 0);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -142,7 +142,7 @@ fn coproc_input_nounset_redirect_word_gates_line_segment() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 0);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -164,7 +164,7 @@ fn coproc_input_nounset_redirect_word_keeps_line_segment_without_gnu_errfmt() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 0);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -184,7 +184,7 @@ fn read_input_open_failure_gates_line_segment() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 1);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -200,7 +200,7 @@ fn compound_dup_bad_fd_gates_line_segment_at_closing_line() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 1);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(stderr, format!("{name}:4: 9: Bad file descriptor\n"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -213,7 +213,7 @@ fn buffered_builtin_input_redirect_failure_gates_line_segment() {
     let (status, stdout, stderr) = run_script(&script);
     assert_eq!(status, 1);
     assert_eq!(stdout, "");
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(stderr.lines().count(), 1);
     assert_eq!(
         stderr,
@@ -247,7 +247,7 @@ fn builtin_errors_keep_line_segment() {
     );
     let (status, _, stderr) = run_script(&script);
     assert_eq!(status, 1);
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(
         stderr,
         format!("{name}: line 2: cd: /nonexistent_dir_xyz: No such file or directory\n")
@@ -265,7 +265,7 @@ fn compgen_pair_splits_warning_and_lookup() {
     );
     let (status, _, stderr) = run_script(&script);
     assert_eq!(status, 1);
-    let name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     assert_eq!(
         stderr,
         format!(

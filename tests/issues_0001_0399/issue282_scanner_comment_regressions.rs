@@ -64,7 +64,7 @@ fn run_pair(driver: &str, module: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("mod.sh"), module).expect("write mod.sh");
     std::fs::write(dir.join("driver.sh"), driver).expect("write driver.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("driver.sh")
         .current_dir(&dir)
         .output()
@@ -78,7 +78,7 @@ fn run_pair(driver: &str, module: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

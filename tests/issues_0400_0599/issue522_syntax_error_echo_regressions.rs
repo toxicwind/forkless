@@ -26,7 +26,7 @@ fn rubash_file(script: &str) -> String {
         script.len()
     ));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -80,7 +80,7 @@ fn arith_for_error_reports_its_own_line() {
 /// Exit status stays 2 (GNU: rc=2, already matched before the fix).
 #[test]
 fn arith_for_error_exit_status_is_two() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("for ((i=0; i<3)); do :; done")
         .output()

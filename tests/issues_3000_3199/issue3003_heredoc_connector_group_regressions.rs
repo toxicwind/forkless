@@ -56,7 +56,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
     let dir = tempdir(tag);
     let file = dir.join("case.sh");
     std::fs::write(&file, script).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .output()
         .expect("run rubash");
@@ -81,7 +81,7 @@ fn issue3003_parse_only_form() {
     let dir = tempdir("parseonly");
     let file = dir.join("case.sh");
     std::fs::write(&file, "echo a. b\ncat <<EOF &&\ny\nEOF\necho done\n").expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-n")
         .arg(&file)
         .output()

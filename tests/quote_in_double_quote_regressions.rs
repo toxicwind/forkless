@@ -4,11 +4,12 @@
 //! single-quote delimiter at expansion, dropping the quote characters and
 //! suppressing parameter expansion across the pseudo span
 //! (busybox ash-getopts/local1 differential rows; GNU bash 5.2.21 baseline).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

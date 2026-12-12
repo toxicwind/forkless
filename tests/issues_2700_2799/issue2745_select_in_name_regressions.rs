@@ -11,7 +11,7 @@ use std::{
 };
 
 fn run_stdin(source: &str, stdin_text: &str) -> (String, String, i32) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(source)
         .stdin(Stdio::piped())

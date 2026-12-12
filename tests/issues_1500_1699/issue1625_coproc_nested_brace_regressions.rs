@@ -28,7 +28,7 @@ fn rubash_script(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir(&dir).expect("create scratch dir");
     let path = dir.join("s.sh");
     std::fs::write(&path, script).expect("seed script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -71,7 +71,7 @@ fn coproc_word_before_brace_stays_a_plain_argument() {
     // The walk's guard, kept: after a plain command word, `coproc`
     // is data and `{` does not open a group (parse-level: the words
     // survive verbatim and no parse error is recorded).
-    let ast = rubash::parser::parse(&rubash::lexer::tokenize("echo coproc a {"));
+    let ast = forkless::parser::parse(&forkless::lexer::tokenize("echo coproc a {"));
     assert_eq!(ast.commands.len(), 1);
     assert_eq!(ast.commands[0].words, ["echo", "coproc", "a", "{"]);
     assert!(ast.commands[0]

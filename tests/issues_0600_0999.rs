@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_0600_0999/issue604_prompt_substitution_path_regressions.rs"]

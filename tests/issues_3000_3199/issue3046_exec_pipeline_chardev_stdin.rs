@@ -39,7 +39,7 @@
 //! `~/workspace/fix-W2b/probes/gnu/` (p1-p15). All expected values
 //! below are the GNU outputs byte-for-byte.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level
 //! stdout/stderr assertions; `LC_ALL=C.UTF-8` is set on the child
 //! explicitly so the pin is hermetic under any ambient locale.
 //! File-carrying cells run in a per-test temp dir. None of the cells
@@ -57,7 +57,7 @@ struct Out {
 }
 
 fn run(script: &str, cwd: Option<&PathBuf>) -> Out {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")

@@ -12,11 +12,12 @@
 //! untrapped delivery dies at 128+n; an armed EXIT trap reroutes the
 //! named terminating signals (but not URG/WINCH or the realtime block,
 //! which GNU's compile-time terminating set cannot name).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C.UTF-8")

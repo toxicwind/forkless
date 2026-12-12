@@ -18,7 +18,7 @@ use std::process::{Command, Stdio};
 fn run_script(script: &str, dir: &std::path::Path) -> (Option<i32>, String, String) {
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(dir)
         .stdin(Stdio::null())

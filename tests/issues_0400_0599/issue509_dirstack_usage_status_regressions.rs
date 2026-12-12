@@ -22,7 +22,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(script: &str) -> (Option<i32>, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -75,7 +75,7 @@ fn issue_table_validation_failures_exit_2() {
 /// exit 0 — nothing on stdout now.
 #[test]
 fn dirs_l_plus_q_prints_nothing() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -106,7 +106,7 @@ fn valid_forms_still_succeed() {
         "dirs -l -v\n",
     ] {
         let (code, stdout) = {
-            let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+            let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())

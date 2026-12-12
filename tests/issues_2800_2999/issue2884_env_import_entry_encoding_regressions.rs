@@ -17,7 +17,7 @@
 use std::process::Command;
 
 fn run_rubash(script: &str, extra_env: &[(&str, String)]) -> String {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script);
     cmd.env_remove("BASH_ENV").env_remove("WINUXSH_ROOT");
     for (name, value) in extra_env {
@@ -109,7 +109,7 @@ fn imported_function_body_marker_literal_survives() {
 /// crossings with its length intact.
 #[test]
 fn imported_value_round_trips_through_nested_shell() {
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let script = format!(
         "\"{bin}\" -c 'v=$IMPORTED; echo \"inner len=${{#v}}\"'",
         bin = bin

@@ -43,7 +43,7 @@ fn run_case(tag: &str, body_template: &str) -> (PathBuf, Option<String>) {
     let body = body_template.replace("HISTDIR", &dir_fwd);
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -160,7 +160,7 @@ fn run_stdout(tag: &str, body: &str) -> String {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

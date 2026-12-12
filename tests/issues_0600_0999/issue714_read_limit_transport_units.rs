@@ -43,7 +43,7 @@ fn scratch_dir() -> std::path::PathBuf {
 /// raw stdout bytes, stderr and the exit status.
 fn run_c(script: &str) -> (Vec<u8>, String, Option<i32>) {
     let sandbox = scratch_dir();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&sandbox)
@@ -63,7 +63,7 @@ fn run_c(script: &str) -> (Vec<u8>, String, Option<i32>) {
 /// Run `rubash -c <script>` with `stdin` piped in, sandboxed CWD.
 fn run_stdin(script: &str, stdin: &[u8]) -> (Vec<u8>, String, Option<i32>) {
     let sandbox = scratch_dir();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&sandbox)
@@ -96,7 +96,7 @@ fn run_stdin(script: &str, stdin: &[u8]) -> (Vec<u8>, String, Option<i32>) {
 /// (`é` + `Z`) is only valid where one character is one unit.
 fn run_c_locale(script: &str, locale: &str) -> (Vec<u8>, String, Option<i32>) {
     let sandbox = scratch_dir();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&sandbox)

@@ -51,7 +51,7 @@ fn run_with_fixture(fixture: &Path, script: &str) -> (String, i32) {
         "{};C:\\Windows\\System32;C:\\Windows",
         fixture.to_string_lossy().replace('/', "\\")
     );
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .env("PATH", &path_var)
         .stdin(Stdio::null())
@@ -171,7 +171,7 @@ fn sourcing_gitconfig_aliases_returns_after_the_fold() {
         "{};C:\\Windows\\System32;C:\\Windows",
         dir.to_string_lossy().replace('/', "\\")
     );
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .env("PATH", &path_var)
         .current_dir(script_path.parent().unwrap())

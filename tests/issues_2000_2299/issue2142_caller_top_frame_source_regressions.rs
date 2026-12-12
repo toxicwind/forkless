@@ -38,7 +38,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn base_command(dir: &PathBuf) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .current_dir(dir)
         .env_clear()
@@ -145,7 +145,7 @@ fn caller_nested_c_frame_source_control_issue2142() {
     // makes even GNU print the absolute path).
     let dir = tempdir("nested");
     let bin_link = dir.join("bash");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_rubash"), &bin_link).expect("symlink binary");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_forkless"), &bin_link).expect("symlink binary");
     let path = format!("{}:/usr/bin:/bin", dir.display());
     let output = Command::new("bash")
         .current_dir(&dir)

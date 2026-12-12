@@ -36,7 +36,7 @@
 //! as negative controls so a fix cannot pass by simply never
 //! reporting ambiguity.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash` in a per-test
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless` in a per-test
 //! temp working directory; created filenames are asserted on the
 //! filesystem, contents read back through the shell (chain form:
 //! one step's state feeds the next, with the intermediate filename
@@ -54,7 +54,7 @@ struct Out {
 }
 
 fn run(script: &str, cwd: &PathBuf) -> Out {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .current_dir(cwd)

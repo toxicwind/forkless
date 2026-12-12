@@ -61,7 +61,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>, PathBuf)
     let (dir, files) = fixture(tag);
     let file = dir.join("case.sh");
     std::fs::write(&file, script).expect("write script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .current_dir(&files)
         .output()
@@ -130,7 +130,7 @@ fn issue3205_previous_line_shopt_enables_glob() {
 #[test]
 fn issue3205_dash_c_newline_separated_shopt_enables_glob() {
     let (_dir, files) = fixture("dashc");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("shopt -s extglob\necho !(bbc)")
         .current_dir(&files)

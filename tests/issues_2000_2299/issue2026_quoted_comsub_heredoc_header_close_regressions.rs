@@ -46,7 +46,7 @@ impl Scratch {
         let out_file = fs::File::create(&out_path).unwrap();
         let err_file = fs::File::create(&err_path).unwrap();
         let start = Instant::now();
-        let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&case)
             .env("HOME", &self.dir)
             .current_dir(&self.dir)

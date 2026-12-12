@@ -32,7 +32,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_no_tty(args: &[&str], stdin_bytes: &[u8]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -164,7 +164,7 @@ fn interactive_script_under_pty_keeps_m() {
     std::fs::write(&script, "echo FLAGS=$-\n").expect("write script");
     let cmdline = format!(
         "{} -i {}",
-        env!("CARGO_BIN_EXE_rubash"),
+        env!("CARGO_BIN_EXE_forkless"),
         script.to_string_lossy()
     );
     let out = Command::new("script")

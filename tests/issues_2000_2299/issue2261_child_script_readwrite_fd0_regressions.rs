@@ -61,7 +61,7 @@ impl Fixture {
     fn run(&self, script: &str) -> (String, String, Option<i32>) {
         let script_path = self.root.join("probe.sh");
         std::fs::write(&script_path, script).expect("write probe script");
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script_path)
             .current_dir(&self.work)
             .stdin(Stdio::null())
@@ -237,7 +237,7 @@ rm -f num.txt
 \"{}\" -c 'echo via3 >&3' 3<>num.txt; echo \"rc=$?\"
 echo \"num.txt: [$(cat num.txt)]\"
 ",
-        env!("CARGO_BIN_EXE_rubash")
+        env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, _code) = fx.run(&script);
     assert_eq!(stdout, "rc=0\nnum.txt: [via3]\n");

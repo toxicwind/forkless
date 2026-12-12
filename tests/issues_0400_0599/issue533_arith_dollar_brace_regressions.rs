@@ -28,7 +28,7 @@ fn run_script(lines: &str) -> RunOutcome {
     std::fs::create_dir_all(&dir).expect("create issue533 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, lines).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

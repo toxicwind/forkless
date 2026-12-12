@@ -8,6 +8,7 @@
 //!
 //! Owner: src/executor/external_finish.rs::open_cat_output_sink plus the two
 //! streaming callers in src/executor/external_file_builtins.rs.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -27,7 +28,7 @@ fn shell_bin() -> PathBuf {
             return p;
         }
     }
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

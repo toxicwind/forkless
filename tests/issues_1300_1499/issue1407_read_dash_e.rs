@@ -11,7 +11,7 @@ use std::process::Command;
 fn rubash_with_stdin(script: &str, stdin: &str) -> (String, String, Option<i32>) {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::piped())

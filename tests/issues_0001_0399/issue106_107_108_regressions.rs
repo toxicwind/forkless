@@ -29,7 +29,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .output()
         .expect("run rubash");
@@ -150,7 +150,7 @@ fn c_flag_without_command_string_is_a_usage_error() {
     // rubash#3254: GNU prints argv[0] verbatim, and the harness invokes
     // by full path, so the expected name is the binary path.
     let (stdout, stderr, code) = run_rubash(&["-c"]);
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     assert_eq!(code, Some(2));
     assert!(stdout.is_empty());
     assert_eq!(stderr, format!("{bin}: -c: option requires an argument\n"));

@@ -15,7 +15,7 @@ for n in BASH BASHOPTS BASH_VERSION EUID HOSTNAME HOSTTYPE LINENO MACHTYPE OLDPW
   printf '%s=%s\n' "$n" "$attrs"
 done
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH", "/x")
         .env("BASHOPTS", "dotglob")
@@ -96,7 +96,7 @@ done
 echo "ALIASES=[$BASH_ALIASES] ARGC=[$BASH_ARGC] ARGV=[$BASH_ARGV] CMDS=[$BASH_CMDS] LINENO2=[$BASH_LINENO] SOURCE=[$BASH_SOURCE] DIRSTACK=[$DIRSTACK] FUNCNAME=[$FUNCNAME]"
 declare -p BASH_VERSINFO
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH_ALIASES", "aliases_scalar")
         .env("BASH_ARGC", "7")
@@ -154,7 +154,7 @@ second=$SECONDS
 echo "first=$first second=$second"
 declare -p SECONDS
 "#;
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("SECONDS", "10")
         .arg("-c")
@@ -199,7 +199,7 @@ fn imported_bash_execution_string_kept_in_script_mode_replaced_in_c_mode() {
     // via the ordinary bind path.
     let script_path = env::temp_dir().join(format!("issue3534_execstr_{}.sh", std::process::id()));
     fs::write(&script_path, "echo \"ES=[$BASH_EXECUTION_STRING]\"\n").expect("write probe script");
-    let script_out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let script_out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH_EXECUTION_STRING", "execstr_imported")
         .arg(&script_path)
@@ -214,7 +214,7 @@ fn imported_bash_execution_string_kept_in_script_mode_replaced_in_c_mode() {
         String::from_utf8_lossy(&script_out.stdout).trim(),
         "ES=[execstr_imported]"
     );
-    let c_out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let c_out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_clear()
         .env("BASH_EXECUTION_STRING", "execstr_imported")
         .arg("-c")

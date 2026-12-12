@@ -30,7 +30,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn run_rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -213,7 +213,7 @@ fn group_sigint_during_emulated_sleep_runs_trap_promptly() {
     .expect("write nested script");
 
     let mut child = Command::new("setsid")
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .arg(&nested)
         .arg(&dir)
         .stdout(Stdio::piped())
@@ -240,7 +240,7 @@ fn group_sigint_during_emulated_sleep_runs_trap_promptly() {
     // before the receiver adjudicates the delivery, and its sender
     // group becomes unobservable — the receiver then keeps the
     // rubash#1034 deferral, as it must for a sender it cannot place.)
-    let mut sender = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut sender = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(format!("kill -INT -- -{pid}; sleep 5"))
         .spawn()

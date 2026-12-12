@@ -3,13 +3,14 @@
 //! produce GNU Bash 5.3.0 behavior through the real semantic path — signal
 //! table lookup, the BRE `sed` engine, parser error propagation, and history
 //! expansion quote state — with no source-text fingerprints.
+#![allow(dead_code, unused)]
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .output()
         .expect("run rubash");

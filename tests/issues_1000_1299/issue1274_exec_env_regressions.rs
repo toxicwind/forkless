@@ -19,7 +19,7 @@
 use std::process::Command;
 
 fn rubash(script: &str, envs: &[(&str, &str)]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script);
     for (k, v) in envs {
         cmd.env(k, v);
@@ -47,7 +47,7 @@ fn issue1274_exec_child_env_carries_bash_func_entries() {
 
 #[test]
 fn issue1274_exec_into_shell_runs_exported_function() {
-    let self_path = env!("CARGO_BIN_EXE_rubash");
+    let self_path = env!("CARGO_BIN_EXE_forkless");
     let (stdout, _stderr, code) = rubash(
         "f() { echo FUNC_F; }; export -f f; exec \"$RUBASH_SELF\" -c 'f'",
         &[("RUBASH_SELF", self_path)],
@@ -58,7 +58,7 @@ fn issue1274_exec_into_shell_runs_exported_function() {
 
 #[test]
 fn issue1274_exec_multi_function_and_var_controls() {
-    let self_path = env!("CARGO_BIN_EXE_rubash");
+    let self_path = env!("CARGO_BIN_EXE_forkless");
     // Multi-function body: b calls a; both exported (issue leg 2).
     let (stdout, _stderr, code) = rubash(
         "a() { echo A; }; b() { echo B; a; }; export -f a; export -f b; \

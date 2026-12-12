@@ -28,7 +28,7 @@ fn run_stdout_file(tag: &str, script_text: &str) -> (Vec<u8>, String, Option<i32
     std::fs::write(&script, script_text).expect("write script");
     let out_path = dir.join("out.txt");
     let out_file = std::fs::File::create(&out_path).expect("create out file");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

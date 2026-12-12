@@ -5,7 +5,7 @@ use std::process::Command;
 #[cfg(not(feature = "alloc-counter"))]
 #[test]
 fn default_build_has_no_alloc_stats_output() {
-    let bin = env!("CARGO_BIN_EXE_rubash");
+    let bin = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(bin)
         .env("RUBASH_ALLOC_STATS", "1")
         .args(["-c", "x=hello; echo $x"])
@@ -43,15 +43,15 @@ mod alloc_counter_enabled {
 
     #[test]
     fn library_api_tracks_and_resets_allocations() {
-        rubash::reset_alloc_stats();
-        let before = rubash::alloc_stats();
+        forkless::reset_alloc_stats();
+        let before = forkless::alloc_stats();
         assert_eq!(before.alloc_count, 0);
         assert_eq!(before.alloc_bytes, 0);
 
         let mut buf: Vec<u8> = Vec::with_capacity(4096);
         buf.push(1);
         buf.resize(8192, 2);
-        let mid = rubash::alloc_stats();
+        let mid = forkless::alloc_stats();
         assert!(
             mid.alloc_count >= 1,
             "expected alloc_count >= 1, got {mid:?}"
@@ -66,7 +66,7 @@ mod alloc_counter_enabled {
         );
         drop(buf);
 
-        let after = rubash::alloc_stats();
+        let after = forkless::alloc_stats();
         assert!(
             after.dealloc_count >= 1,
             "expected dealloc_count >= 1, got {after:?}"
@@ -75,7 +75,7 @@ mod alloc_counter_enabled {
 
     #[test]
     fn binary_emits_deterministic_stats_to_stderr_and_file() {
-        let bin = env!("CARGO_BIN_EXE_rubash");
+        let bin = env!("CARGO_BIN_EXE_forkless");
         let script = "x=0; for i in 1 2 3 4 5; do x=$((x + i)); done; echo $x";
 
         let run1 = Command::new(bin)

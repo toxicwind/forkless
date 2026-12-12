@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn rubash_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT");
@@ -95,7 +95,7 @@ fn run_outer(dir: &Path) -> std::process::Output {
     command
         .current_dir(dir)
         .arg(shell_test_path(&script))
-        .env("RUBASH_BIN", env!("CARGO_BIN_EXE_rubash"));
+        .env("RUBASH_BIN", env!("CARGO_BIN_EXE_forkless"));
     command.output().expect("run outer")
 }
 

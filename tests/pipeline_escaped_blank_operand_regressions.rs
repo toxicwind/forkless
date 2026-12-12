@@ -4,6 +4,7 @@
 //! and used to leave the guard in the argv, so `cat a\ b | wc -l` tried to
 //! open `a<U+E401> b` and failed with "No such file or directory". Seen
 //! in niubash 1.5.1 through the interactive reader (`-i`).
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -26,7 +27,7 @@ fn run_interactive(input: &str, tag: &str) -> (String, String) {
     let dir = tempdir(tag);
     let home = dir.join("home");
     std::fs::create_dir_all(&home).expect("create home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()

@@ -41,7 +41,7 @@ fn run_bounded(script: &str) -> (bool, Option<i32>) {
     // stdout/stderr are discarded rather than piped: a child that fills a pipe
     // nobody reads would block for a reason that has nothing to do with this
     // issue, and none of these pipelines is expected to produce output.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

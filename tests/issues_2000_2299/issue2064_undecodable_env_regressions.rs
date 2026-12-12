@@ -95,7 +95,7 @@ fn assert_probe_output(text: &str, face: &str) {
 
 #[test]
 fn binary_starts_and_drops_undecodable_entries() {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.arg("-c").arg(PROBE_SCRIPT);
     let Some(command) = poisoned(&mut command) else {
         return;
@@ -152,11 +152,11 @@ fn issue2064_session_child_entry() {
     }
     let out = std::env::var("RUBASH_2064_OUT").expect("parent passes the probe output path");
     let script = format!("{{ {PROBE_SCRIPT} }} > {} 2>&1", shell_quote(&out));
-    let mut session = rubash::api::Session::builder()
+    let mut session = forkless::api::Session::builder()
         .build()
         .expect("session builds over a poisoned environment");
     let outcome = session
-        .run(&script, &rubash::api::RunOptions::default())
+        .run(&script, &forkless::api::RunOptions::default())
         .expect("session runs over a poisoned environment");
     assert_eq!(outcome.status, 0, "probe script exit status");
 }

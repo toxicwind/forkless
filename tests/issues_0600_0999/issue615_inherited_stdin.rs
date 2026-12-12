@@ -2,7 +2,7 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 fn run_with_stdin(script: &str, input: &[u8]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -16,7 +16,7 @@ fn run_with_stdin(script: &str, input: &[u8]) -> Output {
 }
 
 fn external_cat_script() -> String {
-    let shell = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let shell = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     format!("exec 3<&0; '{shell}' -c cat <&3")
 }
 
@@ -39,7 +39,7 @@ fn external_child_preserves_raw_stdin_bytes() {
 
 #[test]
 fn closed_input_descriptor_still_fails() {
-    let shell = env!("CARGO_BIN_EXE_rubash").replace('\\', "/");
+    let shell = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
     let output = run_with_stdin(&format!("exec 3<&-; '{shell}' -c cat <&3"), b"");
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());

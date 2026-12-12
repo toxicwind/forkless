@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -47,7 +47,7 @@ fn rubash_in_dir(script: &str, tag: &str) -> (PathBuf, String, String, Option<i3
     let dir = std::env::temp_dir().join(format!("rubash-bfd-jobs-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&dir)
@@ -131,7 +131,7 @@ fn issue1256_interactive_start_notice_prints_job_and_pid() {
     // `[1] <pid>` to stderr (GNU jobs.c job start notification). The
     // engine applies interactive defaults under -i (see the #1252
     // pins), so the notice is observable without a PTY.
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-i", "-c", "sleep 0.5 & fg"])
         .output()
         .expect("spawn rubash");

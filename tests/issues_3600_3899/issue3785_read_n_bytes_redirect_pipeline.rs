@@ -35,7 +35,7 @@ const INPUT: &[u8] = b"\xc3\xa9\xc3\xa9\n";
 const INPUT_NO_NL: &[u8] = b"\xc3\xa9";
 
 fn run_c_stdin(script: &str, locale: &str, stdin: &[u8]) -> (Vec<u8>, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", locale)
@@ -73,7 +73,7 @@ fn run_script_file(
     }
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .current_dir(&dir)
         .env("LC_ALL", locale)

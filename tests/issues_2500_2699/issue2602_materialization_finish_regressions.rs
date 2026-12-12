@@ -78,7 +78,7 @@ fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
         std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o755))
             .expect("chmod badinterp.sh");
     }
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

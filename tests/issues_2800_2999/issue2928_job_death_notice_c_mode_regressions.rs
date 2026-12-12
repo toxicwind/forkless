@@ -22,7 +22,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_shell(body: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(body)
         .stdin(Stdio::null())
@@ -45,7 +45,7 @@ fn run_script_file(body: &str) -> (String, String, Option<i32>) {
         let mut file = std::fs::File::create(&path).expect("write script");
         file.write_all(body.as_bytes()).expect("write script");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

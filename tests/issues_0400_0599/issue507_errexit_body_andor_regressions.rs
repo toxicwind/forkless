@@ -32,7 +32,7 @@ use std::process::{Command, Stdio};
 
 /// Issue-driver shape: the script arrives on stdin, like the corpus replay.
 fn run_stdin(script: &str) -> (Option<i32>, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -59,7 +59,7 @@ fn run_file(script: &str) -> (Option<i32>, String) {
     std::fs::create_dir_all(&dir).expect("create issue507 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

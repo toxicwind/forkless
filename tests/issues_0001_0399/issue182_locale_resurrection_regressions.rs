@@ -15,7 +15,7 @@ use std::process::Command;
 
 #[test]
 fn imported_lang_survives_startup() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("LANG", "marker123")
         .arg("-c")
         .arg("echo \"LANG=[$LANG]\"")
@@ -28,7 +28,7 @@ fn imported_lang_survives_startup() {
 
 #[test]
 fn lang_assignment_round_trips() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("LANG=abc123; echo \"LANG=[$LANG]\"")
         .output()

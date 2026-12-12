@@ -33,7 +33,7 @@ struct Timed {
 /// Spawn `rubash -c script`, streaming stdout lines with arrival
 /// times; kill the child if it outlives `deadline`.
 fn run_timed(script: &str, deadline: Duration) -> Timed {
-    let shell = env!("CARGO_BIN_EXE_rubash");
+    let shell = env!("CARGO_BIN_EXE_forkless");
     let mut child = Command::new(shell)
         .arg("-c")
         .arg(script)

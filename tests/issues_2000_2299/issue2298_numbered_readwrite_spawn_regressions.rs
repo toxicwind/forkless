@@ -33,7 +33,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 #[cfg(unix)]
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 #[cfg(unix)]
 struct Fixture {

@@ -53,7 +53,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>) {
         std::fs::create_dir_all(&dir).expect("create tempdir");
         let case = dir.join("case.sh");
         std::fs::write(&case, &script).expect("write fixture");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .current_dir(&dir)
             .arg(&case)
             .stdin(Stdio::null())
@@ -86,7 +86,7 @@ fn run_script_stdout_file(tag: &str, script: &str) -> (String, String, Option<i3
         std::fs::write(&case, &script).expect("write fixture");
         let cap = dir.join("cap.txt");
         let cap_file = std::fs::File::create(&cap).expect("create capture file");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .current_dir(&dir)
             .arg(&case)
             .stdin(Stdio::null())
@@ -215,7 +215,7 @@ fn run_script_stderr_file(tag: &str, script: &str) -> (String, String, Option<i3
         std::fs::write(&case, &script).expect("write fixture");
         let cap = dir.join("caperr.txt");
         let cap_file = std::fs::File::create(&cap).expect("create capture file");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .current_dir(&dir)
             .arg(&case)
             .stdin(Stdio::null())
@@ -518,7 +518,7 @@ fn run_script_stdin_file(
         let feed = dir.join("feed.txt");
         std::fs::write(&feed, &stdin_content).expect("write stdin fixture");
         let feed_file = std::fs::File::open(&feed).expect("open stdin fixture");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .current_dir(&dir)
             .arg(&case)
             .stdin(Stdio::from(feed_file))

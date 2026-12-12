@@ -14,11 +14,12 @@
 //! - `08` is a base error in arithmetic but decimal 8 in `test`;
 //! - `set -u` on an unbound name inside arithmetic is fatal (kept LAST so
 //!   a harness that sources rather than forks stays unpolluted).
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C.UTF-8")

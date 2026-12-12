@@ -26,7 +26,7 @@ fn sandbox(tag: &str) -> PathBuf {
 }
 
 fn engine(dir: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .current_dir(dir)
         .env_remove("BASH_ENV")
@@ -66,8 +66,8 @@ fn run_with_stdin(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, Strin
     )
 }
 
-fn invocation(args: &[&str]) -> rubash::invocation::ShellInvocation {
-    rubash::invocation::ShellInvocation::parse(
+fn invocation(args: &[&str]) -> forkless::invocation::ShellInvocation {
+    forkless::invocation::ShellInvocation::parse(
         &args
             .iter()
             .map(|arg| (*arg).to_string())

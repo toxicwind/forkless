@@ -27,7 +27,7 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
 fn run_interactive(args: &[&str], input: Option<&str>) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

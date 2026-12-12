@@ -43,7 +43,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn rubash_c(script: &str, dir: &Path) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .stdin(Stdio::null())
@@ -60,7 +60,7 @@ fn rubash_c(script: &str, dir: &Path) -> Run {
 
 fn rubash_c_with_stdin(script: &str, dir: &Path, payload: &[u8]) -> Run {
     use std::io::Write;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .stdin(Stdio::piped())

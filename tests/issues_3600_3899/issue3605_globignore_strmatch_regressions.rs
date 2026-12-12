@@ -35,7 +35,7 @@ fn run(script: &str) -> String {
     std::fs::write(dir.join("ab/cd/efg"), "").expect("touch fixture");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .current_dir(&dir)
@@ -156,7 +156,7 @@ fn run_loadable(locale: &str) -> (String, String, Option<i32>) {
         ),
     )
     .expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg(&script_path)
         .current_dir(&dir)

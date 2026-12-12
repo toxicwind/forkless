@@ -21,7 +21,7 @@ fn run_script(lines: &[&str]) -> (String, i32) {
     let mut file = std::fs::File::create(&path).unwrap();
     writeln!(file, "{}", lines.join("\n")).unwrap();
     drop(file);
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .unwrap();

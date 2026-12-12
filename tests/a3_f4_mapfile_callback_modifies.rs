@@ -11,11 +11,12 @@
 //! - `cb() { unset arr; }; mapfile -C cb -c 1 -t arr` on a/b lines
 //!   -> n=1, arr=([1]="b").
 //! The pre-fix build printed n=3 [a b c] and n=2 respectively.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

@@ -25,7 +25,7 @@ const DECLARE_HELP: &str = "declare: declare [-aAfFgiIlnrtux] [name[=value] ...]
 const TYPESET_HELP: &str = "typeset: typeset [-aAfFgiIlnrtux] name[=value] ... or typeset -p [-aAfFilnrtux] [name ...]\n    Set variable values and attributes.\n    \n    A synonym for `declare'.  See `help declare'.\n";
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

@@ -35,7 +35,7 @@ fn run_script(script: &str, stdin: &[u8]) -> (String, String, Option<i32>) {
     // its own sandbox so none land in the repository root.
     let sandbox = std::env::temp_dir().join(format!("rubash-938-dir-{}", stamp()));
     std::fs::create_dir_all(&sandbox).expect("create sandbox");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(&sandbox)
         .arg(&path)
         .stdin(Stdio::piped())

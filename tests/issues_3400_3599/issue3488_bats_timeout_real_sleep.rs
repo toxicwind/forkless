@@ -60,7 +60,7 @@ use std::time::{Duration, Instant};
 /// address its process group without touching the harness's) with
 /// piped stdout/stderr.
 fn spawn_rubash(script: &str) -> std::process::Child {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .stdin(Stdio::null())

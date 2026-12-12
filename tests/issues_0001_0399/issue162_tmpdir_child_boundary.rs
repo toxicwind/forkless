@@ -27,7 +27,7 @@
 use std::process::Command;
 
 fn rubash(args: &[&str], env_clear: bool) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(args);
     if env_clear {
         command.env_remove("TMPDIR");
@@ -97,7 +97,7 @@ fn exported_slash_drive_tmpdir_crosses_as_native() {
 /// set it natively) stays valid for the child after the boundary pass.
 #[test]
 fn exported_native_tmpdir_crosses_forward_slash() {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(["-c", r#"cmd /c "echo %TMPDIR%""#])
         .env("TMPDIR", r"C:\Users\probe162\tmp");

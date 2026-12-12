@@ -84,7 +84,7 @@ fn tag_count(dir: &Path, tag: &str) -> usize {
 }
 
 fn bin() -> String {
-    env!("CARGO_BIN_EXE_rubash").replace('\\', "/")
+    env!("CARGO_BIN_EXE_forkless").replace('\\', "/")
 }
 
 /// Spawn the binary with a scrubbed environment (the whole carrier

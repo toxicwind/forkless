@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 
 /// Bounded `-c` runner (poll + kill past the deadline, then drain).
 fn run_c(script: &str) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -128,7 +128,7 @@ fn issue2793_external_cat_reads_file_fd_control() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
     std::fs::write(dir.join("hello.txt"), "file-body\n").expect("write fixture");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", "exec 3< hello.txt; cat <&3; exec 3<&-"])
         .current_dir(&dir)
         .stdin(Stdio::null())

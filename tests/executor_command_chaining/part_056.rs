@@ -137,7 +137,7 @@ fn test_local_without_assignment_unsets_shell_value_but_preserves_export_env() {
     let _cwd_guard = CwdGuard::take();
     let output_path = target_test_path("rubash-local-export-env-output.txt");
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let _ = fs::remove_file(&output_path);
     let input = format!(
         "unset RUBASH_LOCAL_ENV; export RUBASH_LOCAL_ENV=abc; \

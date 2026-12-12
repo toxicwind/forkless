@@ -25,7 +25,7 @@ use std::process::Command;
 fn rubash(script: &str) -> (String, String, Option<i32>) {
     let path = std::env::temp_dir().join(format!("rubash535_{}.sh", std::process::id()));
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -125,7 +125,7 @@ fn builtin_input_redirect_word_is_fatal() {
 /// FORCE_EOF arm — the same containment the plain word-nounset path uses).
 #[test]
 fn dash_c_mode_remaps_fatal_to_127() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("set -u; read x < $nope")
         .output()

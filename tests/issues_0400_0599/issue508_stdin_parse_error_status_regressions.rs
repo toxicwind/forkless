@@ -25,7 +25,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_stdin(script: &str) -> (Option<i32>, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -115,7 +115,7 @@ fn file_driven_syntax_error_still_exits_2() {
     std::fs::create_dir_all(&dir).expect("create issue508 scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, "echo \"${x:-\n").expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

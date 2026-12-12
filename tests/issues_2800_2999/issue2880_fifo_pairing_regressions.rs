@@ -39,7 +39,7 @@ struct BoundedOutput {
 fn run_bounded(dir: &PathBuf, text: &str, deadline: Duration) -> BoundedOutput {
     let script = dir.join("probe.sh");
     std::fs::write(&script, text).expect("write script");
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(dir)
         .stdin(Stdio::null())

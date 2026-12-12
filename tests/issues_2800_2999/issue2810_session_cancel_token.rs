@@ -29,7 +29,7 @@
 
 use std::time::{Duration, Instant};
 
-use rubash::api::{CancelToken, Flow, RunOptions, Session};
+use forkless::api::{CancelToken, Flow, RunOptions, Session};
 
 /// Arm a helper thread that cancels the token after `delay`. The
 /// token is the only thing the thread owns — the session never

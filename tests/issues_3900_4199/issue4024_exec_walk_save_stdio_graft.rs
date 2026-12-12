@@ -36,7 +36,7 @@ fn test_dir(tag: &str) -> PathBuf {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -86,7 +86,7 @@ fn run_script_with_stdin_file(dir: &Path, body: &str, data: &str) -> (String, St
     std::fs::write(dir.join("probe.sh"), body).expect("write probe.sh");
     std::fs::write(dir.join("data"), data).expect("write data");
     let stdin_file = std::fs::File::open(dir.join("data")).expect("open data");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(dir)
         .stdin(Stdio::from(stdin_file))

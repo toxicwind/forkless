@@ -3,12 +3,13 @@
 //! Each test names the finding it pins. Expected outputs are byte-verified
 //! against GNU Bash 5.3.20 (the vendored oracle binary), with the owning
 //! GNU C source cited per finding.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -24,7 +25,7 @@ fn rubash_c(script: &str) -> (String, String, Option<i32>) {
 /// Windows drive spellings render POSIX-style (`D:/...` -> `/d/...`),
 /// while Unix paths pass through unchanged.
 fn invocation_display_name() -> String {
-    rubash::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_rubash").replace('\\', "/"))
+    forkless::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_forkless").replace('\\', "/"))
 }
 
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
@@ -32,7 +33,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash file");
@@ -44,7 +45,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

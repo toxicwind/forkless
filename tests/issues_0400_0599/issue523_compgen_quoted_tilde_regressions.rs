@@ -29,7 +29,7 @@ struct RunOutcome {
 }
 
 fn run_with_home(home: &std::path::Path, command: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", command])
         .stdin(Stdio::null())
         .env_remove("BASH_ENV")

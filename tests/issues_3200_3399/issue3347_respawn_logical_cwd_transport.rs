@@ -58,7 +58,7 @@ impl Drop for Tree {
 fn run_script_in(dir: &std::path::Path, script: &str) -> (String, String, Option<i32>) {
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg(&case)
         .stdin(std::process::Stdio::null())
@@ -143,7 +143,7 @@ fn issue3347_control_explicit_c_child_adopts_forged_pwd() {
     let script = format!(
         "cd \"{r}/real\"; export PWD=\"{r}/link\"; \"{bin}\" -c 'pwd -L; pwd -P; echo \"PWD=$PWD\"'\n",
         r = tree.real,
-        bin = env!("CARGO_BIN_EXE_rubash")
+        bin = env!("CARGO_BIN_EXE_forkless")
     );
     let (stdout, stderr, code) = run_script_in(&tree.base, &script);
     assert_eq!(code, Some(0));

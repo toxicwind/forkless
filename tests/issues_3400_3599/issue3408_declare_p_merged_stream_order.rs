@@ -39,7 +39,7 @@ fn path_spellings(path: &Path) -> Vec<String> {
 }
 
 fn rubash_bin() -> String {
-    env!("CARGO_BIN_EXE_rubash").to_string()
+    env!("CARGO_BIN_EXE_forkless").to_string()
 }
 
 struct Run {

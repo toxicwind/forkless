@@ -35,7 +35,7 @@ fn run_script(script: &str) -> (String, i32) {
     fs::create_dir_all(&dir).expect("scratch dir");
     let script_path: PathBuf = dir.join("probe.sh");
     fs::write(&script_path, script).expect("write probe script");
-    let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

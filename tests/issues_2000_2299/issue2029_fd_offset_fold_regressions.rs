@@ -28,7 +28,7 @@ fn run_script(body: &str) -> String {
     let mut path = std::env::temp_dir();
     path.push(format!("issue2029_{}.sh", std::process::id()));
     std::fs::write(&path, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .current_dir(&std::env::temp_dir())
         .output()

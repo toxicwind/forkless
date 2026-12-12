@@ -47,7 +47,7 @@ fn tempdir(tag: &str) -> PathBuf {
 /// before exec). The caller keeps the source descriptors alive for
 /// the duration of the call.
 fn rubash_with_fds(args: &[&str], fds: &[(u32, i32)]) -> Run {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

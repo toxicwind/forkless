@@ -39,7 +39,7 @@ fn collect(output: std::process::Output) -> (String, String, Option<i32>) {
 }
 
 fn run_c(script: &str, stdin: Stdio, tag: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(stdin)
         .current_dir(fixture_dir(tag))
@@ -49,7 +49,7 @@ fn run_c(script: &str, stdin: Stdio, tag: &str) -> (String, String, Option<i32>)
 }
 
 fn run_c_pipe_stdin(script: &str, tag: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -183,7 +183,7 @@ fn issue2132_ambient_stdout_and_stderr_files_are_files_not_pipes() {
     let dir = fixture_dir("stdio");
     // stdout is a regular file: the verdicts ride stderr instead.
     let out_file = std::fs::File::create(dir.join("stdout.txt")).expect("create stdout file");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             "[ -f /dev/stdout ] && echo out_f=T >&2 || echo out_f=F >&2\n\
@@ -198,7 +198,7 @@ fn issue2132_ambient_stdout_and_stderr_files_are_files_not_pipes() {
     assert_verdicts(&stderr, &[("out_f", true), ("out_p", false)]);
     // stderr is a regular file: a dup of it onto fd 1 is a file too.
     let err_file = std::fs::File::create(dir.join("stderr.txt")).expect("create stderr file");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args([
             "-c",
             "[ -f /dev/stderr ] && echo err_f=T || echo err_f=F\n\

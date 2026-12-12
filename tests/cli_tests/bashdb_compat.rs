@@ -57,7 +57,7 @@ fn ensure_bash_shim_fixture() {
     let bin = root.join("winuxcmd").join("usr").join("bin");
     fs::create_dir_all(&bin).unwrap();
     fs::create_dir_all(root.join("tmp")).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_rubash"), root.join("winuxsh.exe")).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_forkless"), root.join("winuxsh.exe")).unwrap();
     // The `bash` face is the feature-gated shim bin (Cargo.toml:
     // required-features = ["windows-shim"], and the default feature
     // set is empty), so lanes that do not opt into the shim never
@@ -70,7 +70,7 @@ fn ensure_bash_shim_fixture() {
     let bash_source: &Path = if bash_face.exists() {
         bash_face
     } else {
-        Path::new(env!("CARGO_BIN_EXE_rubash"))
+        Path::new(env!("CARGO_BIN_EXE_forkless"))
     };
     fs::copy(bash_source, bin.join("bash.exe")).unwrap();
     // The generated launcher's nested-shell entry points exec the

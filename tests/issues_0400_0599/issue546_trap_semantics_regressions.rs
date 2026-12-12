@@ -23,7 +23,7 @@
 use std::process::Command;
 
 fn run(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("__RUBASH_TRAP_ORIG_IGN")
         .env_remove("__RUBASH_TRAP_SIGRTMIN")
         .arg("-c")
@@ -68,7 +68,7 @@ fn inherited_ignore_marker_still_lists() {
     // A signal ignored BEFORE startup is a real inherited ignore (GNU
     // probe: parent `trap '' RTMIN` -> child lists `trap -- '' SIGRTMIN`);
     // rubash transports it in __RUBASH_TRAP_ORIG_IGN.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("__RUBASH_TRAP_ORIG_IGN", "SIGUSR2")
         .arg("-c")
         .arg("trap")

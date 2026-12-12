@@ -55,7 +55,7 @@ fn run_script_in_with_env(
 ) -> (String, String, Option<i32>) {
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(dir).arg(&case);
     for (key, value) in extra_env {
         cmd.env(key, value);

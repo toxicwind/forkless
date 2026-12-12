@@ -25,7 +25,7 @@ fn unterminated_quote_eof_reported_once() {
         "echo \"start\"\ne10='quote\\'dq\"'\ne11='hex\\x4'\ne12='fine'\necho \"end\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

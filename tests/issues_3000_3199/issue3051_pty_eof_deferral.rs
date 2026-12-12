@@ -181,7 +181,7 @@ const LONG: Duration = Duration::from_secs(20);
 fn stopped_sleep_session() -> Option<(PtySession, usize)> {
     let mut session = PtySession::spawn("/usr/bin/bash --norc -i")?;
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send("CHILD_MARKER=alive\n");
     std::thread::sleep(Duration::from_millis(500));
@@ -198,7 +198,7 @@ fn stopped_sleep_session() -> Option<(PtySession, usize)> {
 fn plain_session() -> Option<(PtySession, usize)> {
     let mut session = PtySession::spawn("/usr/bin/bash --norc -i")?;
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send("CHILD_MARKER=alive\n");
     std::thread::sleep(Duration::from_millis(500));
@@ -306,7 +306,7 @@ fn ctrl_d_without_stopped_job_exits() {
 fn pipe_eof_with_stopped_job_still_defers() {
     let home = std::env::temp_dir().join(format!("rubash3051-pipe-{}", std::process::id()));
     let _ = fs::create_dir_all(&home);
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .env_clear()
         .env("HOME", &home)

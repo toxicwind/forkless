@@ -26,7 +26,7 @@ fn run_file_env(tag: &str, script: &[u8], extra_env: &[(&str, &str)]) -> Run {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create tempdir");
     std::fs::write(dir.join("case.sh"), script).expect("write fixture");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .current_dir(&dir)
         .arg("case.sh")

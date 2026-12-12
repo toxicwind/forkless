@@ -24,7 +24,7 @@
 use std::process::Command;
 
 fn rubash_with_locale(script: &str, locale: Option<&str>) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-c")
         .arg(script)

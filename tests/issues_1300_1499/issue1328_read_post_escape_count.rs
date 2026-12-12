@@ -10,7 +10,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn read_with_stdin(args: &str, bytes: &[u8]) -> String {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(format!("IFS= read {args} x; printf '<%s>' \"$x\""))
         .stdin(Stdio::piped())

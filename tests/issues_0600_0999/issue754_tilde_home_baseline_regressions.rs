@@ -38,7 +38,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_script_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--norc", "--noprofile", "-s"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -60,7 +60,7 @@ fn run_script_stdin(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_command_string(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--norc", "--noprofile", "-c", script])
         .output()
         .expect("run rubash -c");

@@ -34,7 +34,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

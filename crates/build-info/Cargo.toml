@@ -1,12 +1,11 @@
 [package]
-name = "rubash-build-info"
-version = "1.5.6"
+name = "forkless-build-info"
+version = "1.5.6-forkless.0"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "Git-derived build provenance stamp for the rubash shell"
-homepage = "https://github.com/unixwin/rubash"
-repository = "https://github.com/unixwin/rubash"
+description = "Git-derived build provenance stamp for the forkless shell (fork of unixwin/rubash)"
+repository = "https://github.com/toxicwind/forkless"
 license = "MIT"
 
 # rubash#4207: the git-derived stamp lives in its own crate so the build

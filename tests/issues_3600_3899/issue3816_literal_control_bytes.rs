@@ -50,7 +50,7 @@ fn run_driver(tag: &str, driver: &[u8]) -> (String, String, Option<i32>) {
     let mut file = std::fs::File::create(dir.join("driver.sh")).expect("write driver");
     file.write_all(driver).expect("write driver");
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("driver.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

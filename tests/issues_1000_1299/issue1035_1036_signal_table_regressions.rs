@@ -20,7 +20,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run_shell(body: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(body)
         .stdin(Stdio::null())
@@ -156,7 +156,7 @@ fn background_script_cannot_trap_entry_ignored_int() {
             ready_path.display()
         ),
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&parent_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -231,7 +231,7 @@ fn background_compound_body_can_still_trap_int() {
             ready_path.display()
         ),
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&parent_path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

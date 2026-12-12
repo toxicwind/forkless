@@ -43,7 +43,7 @@ fn run_help_under_pty(cols: u32) -> Option<Vec<String>> {
     let manifest = env!("CARGO_MANIFEST_DIR");
     let mut cmd = Command::new("python3");
     cmd.arg(format!("{manifest}/{DRIVER}"))
-        .arg(env!("CARGO_BIN_EXE_rubash"))
+        .arg(env!("CARGO_BIN_EXE_forkless"))
         .arg(cols.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

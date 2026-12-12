@@ -9,7 +9,7 @@
 //! (`signals::delivery::kill_pid`, GNU jobs.c:3961) live in the shared
 //! `crate::signals` runtime, which crate-internal callers address
 //! directly (rubash#4205). The glob re-export below is kept only as the
-//! historical public path (`rubash::builtins::kill::...`, e.g. the CLI's
+//! historical public path (`forkless::builtins::kill::...`, e.g. the CLI's
 //! `apply_async_child_entry_ignores`).
 
 use crate::platform::Platform;

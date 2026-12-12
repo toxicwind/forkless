@@ -50,7 +50,7 @@ fn shell_test_path(path: &Path) -> String {
 fn run_script(dir: &Path, name: &str, body: &str) -> (i32, String) {
     let script = dir.join(name);
     fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT")
         .current_dir(dir)

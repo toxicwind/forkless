@@ -24,7 +24,7 @@ fn rubash_empty_path(script: &str) -> (String, Option<i32>) {
     let dir = std::env::temp_dir().join(format!("rubash-1795-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("PATH", &dir)
@@ -93,7 +93,7 @@ fn command_candidates_keep_path_duplicates_after_the_tables() {
         perms.set_mode(0o755);
         std::fs::set_permissions(&fake, perms).expect("chmod");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("compgen -A command echo")
         .env("PATH", &dir)

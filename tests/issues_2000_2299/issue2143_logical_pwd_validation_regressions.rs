@@ -50,7 +50,7 @@ impl Drop for Tree {
 fn run_script_in(dir: &std::path::Path, script: &str) -> (String, Option<i32>) {
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg(&case)
         .stdin(std::process::Stdio::null())
@@ -177,7 +177,7 @@ fn issue2143_forged_env_pwd_replaced_at_startup() {
     let tree = make_tree("startup");
     let case = tree.base.join("case.sh");
     std::fs::write(&case, "pwd; echo \"PWD=$PWD\"\n").expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&tree.base)
         .arg(&case)
         .env("PWD", "/nonexistent-xyz")

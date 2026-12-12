@@ -11,7 +11,7 @@ fn run_script(script: &str, args: &[&str]) -> (String, String, Option<i32>) {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(args).arg("case.sh").current_dir(&dir);
     let output = command.output().expect("run rubash");
     let _ = std::fs::remove_dir_all(&dir);

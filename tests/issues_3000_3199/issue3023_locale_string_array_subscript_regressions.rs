@@ -35,14 +35,14 @@
 //! walker mechanism in other faces and are filed separately:
 //! the `$'` token leak is #3085, the walker `$"` gap is #3086.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout /
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout /
 //! stderr / status assertions. `LC_ALL=C.UTF-8` is set on the child
 //! explicitly so the pin is hermetic under any ambient locale.
 
 use std::process::{Command, Stdio};
 
 fn run_full(script: &str) -> (i32, Vec<u8>, Vec<u8>) {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

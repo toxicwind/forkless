@@ -31,7 +31,7 @@
 use std::process::{Command, Stdio};
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())
@@ -55,7 +55,7 @@ fn rubash_script(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir(&dir).expect("create scratch dir");
     let path = dir.join("s.sh");
     std::fs::write(&path, script).expect("seed script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdin(Stdio::null())
         .output()

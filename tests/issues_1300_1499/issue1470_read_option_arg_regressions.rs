@@ -36,7 +36,7 @@ fn read_trailing_option_without_argument_errors() {
          printf 'zz\\n' | read x; echo \"control x=[$x] rc=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

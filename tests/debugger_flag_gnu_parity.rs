@@ -22,6 +22,7 @@
 //! The bare interactive shell has no start_debugger call site at all
 //! (shell.c:795's `reading_shell_script || interactive_shell == 0` gate) —
 //! structural, not testable without a pty.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -48,7 +49,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn spawn(args: &[&str], envs: &[(&str, &str)], stdin: &[u8]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .args(args)
         .stdout(Stdio::piped())

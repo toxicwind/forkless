@@ -35,7 +35,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
             .replace(std::path::MAIN_SEPARATOR, "/"),
     );
     file.write_all(script.as_bytes()).expect("write probe");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");

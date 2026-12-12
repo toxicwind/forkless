@@ -3613,9 +3613,9 @@ fn issue2859_jobs_face_procsub_child_does_not_count() {
 /// rejects `-c` with a misleading error.
 fn issue2875_require_rubash_binary() {
     let binary_name = if cfg!(windows) {
-        "rubash.exe"
+        "forkless.exe"
     } else {
-        "rubash"
+        "forkless"
     };
     let env_arm = crate::executor::test_rubash_binary_from_env();
     let exe_arm = crate::executor::test_rubash_binary_from_current_exe();
@@ -3624,14 +3624,14 @@ fn issue2875_require_rubash_binary() {
         .clone()
         .or(exe_arm.clone())
         .or_else(|| current.clone());
-    let is_rubash = resolved
+    let is_forkless = resolved
         .as_ref()
         .is_some_and(|path| path.file_name().and_then(|name| name.to_str()) == Some(binary_name));
     assert!(
-        is_rubash,
-        "issue2875 precondition (rubash#3292): no rubash binary found — on a fresh target run `cargo build --locked --bin rubash` first, or run the full `cargo test` so cargo builds the bin; otherwise the `<(` child falls back to the lib-test binary, which rejects `-c`.\n\
-         diagnostics: CARGO_BIN_EXE_rubash={:?} env_arm={:?} exe_arm={:?} current_exe={:?} resolved={:?}",
-        std::env::var_os("CARGO_BIN_EXE_rubash"),
+        is_forkless,
+        "issue2875 precondition (rubash#3292): no forkless binary found — on a fresh target run `cargo build --locked --bin forkless` first, or run the full `cargo test` so cargo builds the bin; otherwise the `<(` child falls back to the lib-test binary, which rejects `-c`.\n\
+         diagnostics: CARGO_BIN_EXE_forkless={:?} env_arm={:?} exe_arm={:?} current_exe={:?} resolved={:?}",
+        std::env::var_os("CARGO_BIN_EXE_forkless"),
         env_arm,
         exe_arm,
         current,
@@ -3642,7 +3642,7 @@ fn issue2875_require_rubash_binary() {
 #[test]
 /// rubash#2875: an input process-substitution child must be a real
 /// rubash shell, not the lib-test binary. The `<(` spawn resolved
-/// its exe as `CARGO_BIN_EXE_rubash` -> `current_exe()` with no
+/// its exe as `CARGO_BIN_EXE_forkless` -> `current_exe()` with no
 /// `test_rubash_binary_from_current_exe()` fallback (unlike the
 /// `>(...)` sibling and the compound_exec spawns), so under
 /// `cargo test --lib` the child was the test binary invoked with

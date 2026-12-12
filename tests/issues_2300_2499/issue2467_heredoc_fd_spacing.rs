@@ -43,7 +43,7 @@ fn collect(output: std::process::Output) -> Run {
 }
 
 fn rubash_c(script: &str, dir: &Path) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .stdin(Stdio::null())
@@ -57,7 +57,7 @@ fn rubash_c(script: &str, dir: &Path) -> Run {
 fn rubash_script(script: &str, dir: &Path) -> Run {
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .current_dir(dir)
         .stdin(Stdio::null())

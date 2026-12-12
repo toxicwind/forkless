@@ -34,7 +34,7 @@ fn run_pty_session(lines: &[&str]) -> String {
         eprintln!("no script(1) on this host; skipping");
         return String::new();
     }
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env("TERM", "dumb")
@@ -140,7 +140,7 @@ fn bare_disown_removes_stopped_current_job() {
 /// silently (no warning) — the non-PTY path, which already worked.
 #[test]
 fn bare_disown_removes_running_background_job_silently() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("sleep 5 & disown; echo rc=$?; jobs; echo END")
         .stdin(Stdio::null())
@@ -168,7 +168,7 @@ fn bare_disown_removes_running_background_job_silently() {
 /// Control: bare `disown` with no jobs at all errors rc 1.
 #[test]
 fn bare_disown_with_no_jobs_errors() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("disown; echo rc=$?")
         .stdin(Stdio::null())

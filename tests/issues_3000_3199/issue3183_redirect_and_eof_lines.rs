@@ -28,7 +28,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 const BAD: &str = "/nonexistent-xyz/file";
 
 fn scratch(tag: &str) -> PathBuf {

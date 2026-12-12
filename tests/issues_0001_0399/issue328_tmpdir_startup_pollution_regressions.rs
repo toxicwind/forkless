@@ -34,7 +34,7 @@ fn tmp_probe_dir(tag: &str) -> PathBuf {
 }
 
 fn rubash_in(dir: &PathBuf, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env("TMPDIR", dir)

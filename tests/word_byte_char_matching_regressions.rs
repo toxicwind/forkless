@@ -12,12 +12,13 @@
 //!   x=$'\x11'; [[ $x == ?? ]]         -> NOMATCH
 //!   x=$'\x11'; case $x in ?) single   -> single
 //!   plain words keep working as before.
+#![allow(dead_code, unused)]
 
 use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

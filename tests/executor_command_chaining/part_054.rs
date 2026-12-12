@@ -78,7 +78,7 @@ fn test_export_f_makes_function_available_to_child_rubash() {
     let output_path = target_test_path("rubash-exported-function-child-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "rubash_child_func() {{ echo child; }}; export -f rubash_child_func; \
          {rubash} -c rubash_child_func > {shell_output_path}"
@@ -101,7 +101,7 @@ fn test_export_f_preserves_function_heredoc_in_child_rubash() {
     let output_path = target_test_path("rubash-exported-function-heredoc-child-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "rubash_heredoc_func()\n{{\ncat <<EOF > /dev/null\nbody\nEOF\naa=1\n}}\n\
          export -f rubash_heredoc_func; \

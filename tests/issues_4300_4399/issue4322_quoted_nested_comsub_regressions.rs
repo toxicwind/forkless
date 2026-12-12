@@ -45,7 +45,7 @@ fn run_bounded(script: &str, bound: Duration) -> Option<(String, Option<i32>)> {
             .expect("write probe script");
     }
     let stdout_file = std::fs::File::create(&out_path).expect("create probe stdout");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .stdout(Stdio::from(stdout_file))
         .stderr(Stdio::null())

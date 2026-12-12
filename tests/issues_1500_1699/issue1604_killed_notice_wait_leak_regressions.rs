@@ -31,7 +31,7 @@ fn killed_notice_does_not_leak_past_wait_redirect() {
     // The pre-fix failure was intermittent (~1/6), so the seed runs
     // several times; every single run must show exactly one notice.
     for run in 0..6 {
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("-c")
             .arg(SEED)
             .output()

@@ -7,11 +7,12 @@
 //! (`echo ${IFS+'}'z}` arrived at the echo shortcut as the corrupted word
 //! `${IFS+}z}`), so posixexp2.tests cases 11/12 mis-paired.
 //! GNU baseline: WSL GNU Bash 5.2.21, script-file comparison.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

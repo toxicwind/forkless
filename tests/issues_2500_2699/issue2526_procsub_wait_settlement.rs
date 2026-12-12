@@ -64,7 +64,7 @@ fn run_rubash(
     script: &str,
     limit: Duration,
 ) -> (String, String, Option<i32>, Duration) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg(script)
         .current_dir(dir)

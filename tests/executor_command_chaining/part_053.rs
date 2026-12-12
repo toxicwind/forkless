@@ -35,7 +35,7 @@ fn test_hyphenated_function_name_can_be_called_and_exported() {
     let output_path = target_test_path("rubash-hyphen-function-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "foo-a() {{ echo local; }}; foo-a > {shell_output_path}; \
          export -f foo-a; {rubash} -c foo-a >> {shell_output_path}"
@@ -240,7 +240,7 @@ fn test_declare_fx_exports_function_to_child_rubash() {
     let output_path = target_test_path("rubash-declare-export-function-child-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input =
         format!("foo() {{ echo child; }}; declare -fx foo; {rubash} -c foo > {shell_output_path}");
     let tokens = tokenize(&input);
@@ -261,7 +261,7 @@ fn test_declare_fx_exports_nested_function_body_to_child_rubash() {
     let output_path = target_test_path("rubash-declare-export-nested-function-child-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "outer() {{ inner() {{ echo nested; }}; inner; }}; \
          declare -fx outer; {rubash} -c outer > {shell_output_path}"

@@ -51,7 +51,7 @@ fn run_interactive(lines: &str) -> Session {
 /// Same, with extra environment variables (the PC probes pass
 /// PROMPT_COMMAND through the environment, the way a real shell does).
 fn run_interactive_env(lines: &str, vars: &[(&str, &str)]) -> Session {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-i")
         .arg("--norc")

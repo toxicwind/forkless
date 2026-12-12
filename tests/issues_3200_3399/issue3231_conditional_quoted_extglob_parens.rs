@@ -33,7 +33,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("cond.sh"), script).expect("write cond.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("cond.sh")
         .current_dir(&dir)
         .env("LC_ALL", "C.UTF-8")

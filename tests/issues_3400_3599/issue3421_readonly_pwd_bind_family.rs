@@ -82,7 +82,7 @@ fn run_case(tag: &str, body: &str) -> (String, String, String, Option<i32>) {
     let tree = Tree::new(tag);
     let script = tree.base.join("probe.sh");
     fs::write(&script, body.replace("@R@", &tree.real)).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .current_dir(&tree.base)
         .output()

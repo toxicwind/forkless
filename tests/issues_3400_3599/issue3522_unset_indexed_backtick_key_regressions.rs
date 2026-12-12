@@ -29,7 +29,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -48,7 +48,7 @@ fn rubash(script: &str) -> (String, String, Option<i32>) {
     // (see tests/issue2749_arith_for_attribution_regressions.rs).
     #[cfg(windows)]
     let stderr = {
-        let exe = env!("CARGO_BIN_EXE_rubash");
+        let exe = env!("CARGO_BIN_EXE_forkless");
         let slashed = exe.replace('\\', "/");
         let mut normalized = stderr.replace(exe, "bash").replace(&slashed, "bash");
         if let Some(drive) = slashed.chars().next().filter(|c| c.is_ascii_alphabetic()) {

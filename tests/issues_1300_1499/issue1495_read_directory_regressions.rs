@@ -25,7 +25,7 @@ fn read_from_directory_diagnoses() {
         "read x < $PWD/d; echo \"rc=$?\"\nread y < /dev/null; echo \"rc2=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

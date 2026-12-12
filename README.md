@@ -1,3 +1,23 @@
+# forkless
+
+**forkless** is our fork of [unixwin/rubash](https://github.com/unixwin/rubash) — an
+embeddable Bash engine with native fork-semantics reimplementation. We fork rubash
+because it is the engine that already owns the contract: three-layer fork model
+(in-process subshell clone, raw-handle fd table, real processes only at true
+boundaries), per-child dialect contract, stable Session API. Upstream README and
+docs below remain canonical for engine semantics; our additions:
+
+- Package/binary renamed `rubash` -> `forkless` (upstream version lineage kept:
+  `1.5.6-forkless.0`). The `bash` face shim is unchanged.
+- `docs/forkless.md` — fork thesis, rename map, and roadmap (sill conformance
+  suite port as the agent-boundary CI contract; host modeled on niubash).
+
+Upstream: `origin` (toxicwind/forkless) · `upstream` (unixwin/rubash, master).
+
+---
+
+![forkless](assets/header.png)
+
 <p align="center">
   <img src="assets/rubash-lockup.svg" alt="rubash — embeddable bash-compatible engine" width="620" />
 </p>

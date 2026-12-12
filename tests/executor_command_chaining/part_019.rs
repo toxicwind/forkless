@@ -97,7 +97,7 @@ fn test_child_environment_contains_only_exported_variables() {
     let output_path = target_test_path("rubash-child-export-env-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "RUBASH_CHILD_LOCAL=local; export RUBASH_CHILD_EXPORTED=exported; \
          {rubash} -c 'printf \"%s/%s\\n\" \"${{RUBASH_CHILD_LOCAL-unset}}\" \"$RUBASH_CHILD_EXPORTED\"' > {shell_output_path}"
@@ -125,7 +125,7 @@ fn test_temporary_assignment_reaches_external_command_environment() {
     let output_path = target_test_path("rubash-temp-assignment-env-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "RUBASH_TEMP_ENV=command {rubash} -c 'printf \"%s\\n\" \"$RUBASH_TEMP_ENV\"' > {shell_output_path}"
     );
@@ -148,7 +148,7 @@ fn test_temporary_assignment_expands_value_for_external_command_environment() {
     let output_path = target_test_path("rubash-temp-assignment-expanded-env-output.txt");
     let _ = fs::remove_file(&output_path);
     let shell_output_path = shell_test_path(&output_path);
-    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_rubash")));
+    let rubash = shell_test_path(std::path::Path::new(env!("CARGO_BIN_EXE_forkless")));
     let input = format!(
         "title=hello; RUBASH_TEMP_ENV=$title {rubash} -c 'printf \"%s\\n\" \"$RUBASH_TEMP_ENV\"' > {shell_output_path}"
     );

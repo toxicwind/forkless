@@ -48,7 +48,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn run_rubash(script: &str, dir: &PathBuf) -> (String, String, i32) {
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(dir)
         .stdin(Stdio::null())
@@ -146,7 +146,7 @@ fn run_rubash_interactive(input: &str, dir: &PathBuf) -> (String, String, i32) {
     // Interactive rubash with piped stdin (no PTY needed): the HISTIGNORE
     // filter applies at read time, so the `fc` line itself is never
     // recorded — the shape in which face 2 diverges on base.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--norc", "-i"])
         .env("HISTIGNORE", "fc *")
         .env("HISTFILE", dir.join("hist"))

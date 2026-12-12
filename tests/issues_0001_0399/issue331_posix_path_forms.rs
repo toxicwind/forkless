@@ -12,7 +12,7 @@
 use std::process::Command;
 
 fn run(args: &[&str], env_clear: bool) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(args);
     if env_clear {
         command

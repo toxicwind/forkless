@@ -15,7 +15,7 @@
 //! Expectations below are byte-measured against GNU bash 5.3.20
 //! (probes in the E3 lane REPORT). Harness mirrors
 //! issue3024_unset_substring_arith_shortcircuit: `rubash -c` via
-//! `CARGO_BIN_EXE_rubash`, `LC_ALL=C.UTF-8` pinned on the child.
+//! `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8` pinned on the child.
 
 use std::process::{Command, Stdio};
 
@@ -26,7 +26,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

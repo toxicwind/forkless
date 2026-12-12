@@ -30,7 +30,7 @@ use std::process::Command;
 fn rubash(script: &str) -> (String, String, Option<i32>) {
     let path = std::env::temp_dir().join(format!("rubash532_{}.sh", std::process::id()));
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");

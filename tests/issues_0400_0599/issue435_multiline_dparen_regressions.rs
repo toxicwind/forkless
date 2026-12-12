@@ -23,7 +23,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -180,7 +180,7 @@ fn noexec_accepts_multiline_dparen_file() {
         "a=1\n(( a&&(b=5),\nc+=${a} ))\n((h1=H%120,h2=120-h1,\n  x+=1))\n",
     )
     .expect("write temp script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-n")
         .arg(&file)
         .output()

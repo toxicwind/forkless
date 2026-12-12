@@ -30,7 +30,7 @@
 //! regression locks for the neighbouring materialization paths and are
 //! marked as such.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions plus exit code and empty-stderr assertions.
 //! `LC_ALL=C.UTF-8` is set on the child explicitly so the pin is
 //! hermetic under any ambient locale.
@@ -44,7 +44,7 @@ struct Outcome {
 }
 
 fn run_args(script: &str, extra_args: &[&str]) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .args(extra_args)

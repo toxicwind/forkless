@@ -31,7 +31,7 @@ fn run_c(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_c_with_stdin(script: &str, stdin_payload: Option<&str>) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(["-c", script]).current_dir(fixture_dir());
     if stdin_payload.is_some() {
         command.stdin(std::process::Stdio::piped());

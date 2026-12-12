@@ -97,7 +97,7 @@ fn victim_script(name: &str, body: &str) -> PathBuf {
 /// A killer rubash process: `kill -TERM <pid>` from its OWN process, with the
 /// given TMP/TEMP forwarded raw (the MSYS-passthrough shape) or native.
 fn killer(signal: &str, victim_pid: u32, tmp: &str, temp: &str, cwd: &str) -> WatchedChild {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command
         .arg("-c")
         .arg(format!("kill -{signal} {victim_pid}"))
@@ -127,7 +127,7 @@ fn term_trap_runs_across_raw_msys_mailbox_split() {
         "trap 'echo TRAPPED; exit 7' TERM\nwhile :; do :; done\necho NOTRAPPED\n",
     );
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", RAW)
             .env("TEMP", RAW)
@@ -156,7 +156,7 @@ fn term_trap_runs_when_killer_resolves_raw_msys_mailbox() {
         "trap 'echo TRAPPED; exit 7' TERM\nwhile :; do :; done\n",
     );
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", &native_temp())
             .env("TEMP", &native_temp())
@@ -187,7 +187,7 @@ fn term_trap_defers_until_foreground_command_completes() {
     );
     let started = Instant::now();
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", RAW)
             .env("TEMP", RAW)
@@ -217,7 +217,7 @@ fn term_trap_defers_until_foreground_command_completes() {
 fn untrapped_term_kills_child_with_143() {
     let script = victim_script("busy-notrap.sh", "while :; do :; done\n");
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", RAW)
             .env("TEMP", RAW)
@@ -243,7 +243,7 @@ fn kill_nine_remains_a_hard_kill() {
         "trap 'echo TRAPPED; exit 7' TERM\nwhile :; do :; done\n",
     );
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", RAW)
             .env("TEMP", RAW)
@@ -266,7 +266,7 @@ fn kill_nine_remains_a_hard_kill() {
 fn raw_msys_env_registers_marker_in_canonical_box() {
     let script = victim_script("busy-marker.sh", "while :; do :; done\n");
     let mut victim = WatchedChild::spawn(
-        Command::new(env!("CARGO_BIN_EXE_rubash"))
+        Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&script)
             .env("TMP", RAW)
             .env("TEMP", RAW)

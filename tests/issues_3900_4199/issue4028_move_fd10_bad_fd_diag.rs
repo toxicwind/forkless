@@ -26,7 +26,7 @@ fn test_dir(tag: &str) -> PathBuf {
 
 fn run_script(dir: &PathBuf, body: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("probe.sh"), body).expect("write probe.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(dir)
         .output()

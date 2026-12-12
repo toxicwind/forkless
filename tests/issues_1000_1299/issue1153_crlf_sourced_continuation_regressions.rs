@@ -32,9 +32,9 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use rubash::lexer::stdin_line_ends_with_continuation;
+use forkless::lexer::stdin_line_ends_with_continuation;
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_rubash");
+const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rubash-issue1153-{tag}-{}", std::process::id()));

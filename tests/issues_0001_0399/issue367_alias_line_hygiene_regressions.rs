@@ -13,7 +13,7 @@ fn run_script(source: &str, nested: &str) -> std::process::Output {
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::write(directory.join("nested.sh"), nested).unwrap();
     std::fs::write(directory.join("probe.sh"), source).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["--noprofile", "--norc", "probe.sh"])
         .current_dir(&directory)
         .env("HOME", &directory)

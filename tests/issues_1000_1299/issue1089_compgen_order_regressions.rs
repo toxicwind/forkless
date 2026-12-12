@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn rubash_in(dir: &PathBuf, script: &str, path_env: Option<&str>) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script).current_dir(dir);
     if let Some(p) = path_env {
         cmd.env("PATH", p);

@@ -21,7 +21,7 @@ fn bash_env_runs_for_dash_c() {
     let dir = tempdir("benv");
     let benv = dir.join("benv.sh");
     std::fs::write(&benv, "echo BASHENV-MARKER\n").expect("write benv");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", "echo body"])
         .env("BASH_ENV", &benv)
         .output()

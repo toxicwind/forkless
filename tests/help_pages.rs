@@ -4,11 +4,12 @@
 //! target/gc/helptext-gen/ (compare-topics.sh / compare-edges.sh); these
 //! tests pin the load-bearing invariants so regressions surface in
 //! `cargo test` without the external oracle.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn run(args: &[&str]) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .output()
         .expect("run rubash");

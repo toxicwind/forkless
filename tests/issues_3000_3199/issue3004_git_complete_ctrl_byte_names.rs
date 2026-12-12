@@ -29,7 +29,7 @@
 //!    the same decoded argv. GNU: execute_cmd.c:6139 shell_execve
 //!    hands the child the raw word bytes.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_rubash`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
 //! assertions; filesystem cells create fixtures with std::fs under
 //! raw-byte names (never through the shell under test) and inspect the
 //! directory with std::fs afterwards. `LC_ALL=C.UTF-8` is pinned on
@@ -51,7 +51,7 @@ fn run(script: &str) -> Vec<u8> {
 }
 
 fn run_in(dir: Option<&std::path::Path>, script: &str) -> Vec<u8> {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

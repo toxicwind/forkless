@@ -11,6 +11,7 @@
 //! keep (documented in the S5 corpus, which pins their shapes) or
 //! are unruled and registered-only there — this file pins B1 and its
 //! face contrasts.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
@@ -22,7 +23,7 @@ fn rubash() -> std::path::PathBuf {
     // is the compile-time anchor cargo sets for integration tests of a
     // package with a `rubash` bin — layout-independent on every
     // toolchain (rubash#3605 CI).
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_rubash"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
 }
 
 struct Output {

@@ -31,7 +31,7 @@ const LS_ERROR: &str = "cannot access '/nonexistent_xyz_probe'";
 const LS_ERROR_ABC: &str = "cannot access '/nonexistent_abc_probe'";
 
 fn rubash_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_rubash")
+    env!("CARGO_BIN_EXE_forkless")
 }
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {

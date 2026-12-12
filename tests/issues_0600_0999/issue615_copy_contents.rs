@@ -7,7 +7,7 @@ fn run_case(tag: &str, script: &str) -> Output {
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("dst")).unwrap();
     fs::write(root.join("file"), b"original\n").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(&root)
         .args(["-c", script])
         .output()

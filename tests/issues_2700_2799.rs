@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 #[path = "issues_2700_2799/issue2700_declare_dynamic_listing_regressions.rs"]
 mod issue2700_declare_dynamic_listing_regressions;
 #[path = "issues_2700_2799/issue2701_question_assign_outside_word_pipeline.rs"]

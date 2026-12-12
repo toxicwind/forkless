@@ -13,9 +13,9 @@
 //!   `foo a=`   -> COMP_WORDS=[foo a =],    COMP_CWORD=2, cur `=`
 //!   `foo a `   -> COMP_WORDS=[foo a ""],   COMP_CWORD=2, cur ``
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

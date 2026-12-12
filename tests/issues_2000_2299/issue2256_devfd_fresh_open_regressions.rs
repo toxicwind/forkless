@@ -57,7 +57,7 @@ fn collect(child: std::process::Child) -> (String, String, Option<i32>) {
 /// Run `script` as rubash's stdin inside `dir` (seed pre-written).
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("seed"), SEED).expect("write seed");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -79,7 +79,7 @@ fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
 fn run_with_file_stdin(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::write(dir.join("seed"), SEED).expect("write seed");
     let stdin_file = std::fs::File::open(dir.join("seed")).expect("open seed as stdin");
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .current_dir(dir)
         .arg("-c")
         .arg(script)

@@ -38,7 +38,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use rubash::script_driver::script_may_set_onecmd;
+use forkless::script_driver::script_may_set_onecmd;
 
 /// Forms where GNU sets onecmd: `'t'` anywhere in a `-` bundle
 /// counts, before or after `'o'`, with or without a following word.
@@ -129,7 +129,7 @@ fn case_dir(tag: &str) -> PathBuf {
 fn run_script(body: &str) -> (i32, String, String) {
     let dir = case_dir("script");
     std::fs::write(dir.join("case.sh"), body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("case.sh")
         .current_dir(&dir)
         .env("LC_ALL", "C")

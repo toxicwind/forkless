@@ -29,7 +29,7 @@
 
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_rubash");
+const BIN: &str = env!("CARGO_BIN_EXE_forkless");
 
 const SCRIPT: &str = r#"dump() { /usr/bin/printf '%s' "$1" | od -An -tx1 | tr -d '\n'; echo " <- $2"; }
 raw1f=$(printf 'x\037y\nz\037w')

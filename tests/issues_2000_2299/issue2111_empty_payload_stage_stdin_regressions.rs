@@ -42,7 +42,7 @@ fn rubash_with_stdin_file(
     stdin_file: &std::path::Path,
 ) -> (String, String, Option<i32>) {
     let file = std::fs::File::open(stdin_file).expect("open stdin file");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::from(file))
@@ -176,7 +176,7 @@ fn empty_payload_stage_does_not_block_on_open_pipe_stdin() {
         .expect("spawn fifo writer");
     let read_end = std::fs::File::open(&fifo).expect("open fifo read end");
     let (tx, rx) = std::sync::mpsc::channel();
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("true | command cat")
         .stdin(Stdio::from(read_end))

@@ -53,7 +53,7 @@ fn write_defs(home: &PathBuf) -> PathBuf {
 /// Spawn `rubash -i` with piped stdio in a sandboxed HOME, feed `lines`,
 /// and return the combined stdout+stderr text.
 fn run_pipe_session(home: &PathBuf, lines: &[String], timeout_s: u64) -> String {
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-i")
         .env_clear()
         .env("HOME", home)
@@ -206,7 +206,7 @@ fn interactive_pty_background_child_is_clean_and_history_file_untouched() {
     let home = sandbox("pty");
     let defs = write_defs(&home);
     let input = home.join("input2072.txt");
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_rubash"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env_clear()

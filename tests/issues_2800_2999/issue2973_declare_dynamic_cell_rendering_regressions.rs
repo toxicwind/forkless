@@ -41,7 +41,7 @@ fn run_script(body: &str) -> (String, String, i32, u32) {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&script)
         .env_clear()
         .env("PATH", "/usr/local/bin:/usr/bin:/bin")

@@ -34,9 +34,10 @@
 //! Run with: cargo test --test multi_session_isolation --locked
 //! A human-readable deviation summary is written to
 //! target/multi_session_summary.txt (relative to the crate root).
+#![allow(dead_code, unused)]
 
-use rubash::executor::Executor;
-use rubash::script_driver::run_source;
+use forkless::executor::Executor;
+use forkless::script_driver::run_source;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Barrier;

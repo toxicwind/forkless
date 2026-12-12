@@ -65,7 +65,7 @@ fn entries(dir: &ScratchDir) -> Vec<String> {
 }
 
 fn run_rubash(dir: &ScratchDir, script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .current_dir(&dir.0)

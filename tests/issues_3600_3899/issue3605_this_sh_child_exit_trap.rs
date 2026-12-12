@@ -13,7 +13,7 @@
 //! Pin shape: a CLI `${THIS_SH} script` child is a REAL spawned process
 //! wherever `real_shell_children_apply()` holds (external_finish.rs
 //! :181-183 — owns_process_image && the binary's own opt-in), so a
-//! Command::new(CARGO_BIN_EXE_rubash) probe never reaches the emulation
+//! Command::new(CARGO_BIN_EXE_forkless) probe never reaches the emulation
 //! and is vacuous on both base and head. The discriminating surface is
 //! the library Session: `enable_real_shell_children` runs only in
 //! rubash's own main (builtins/exec.rs), so a Session executor keeps the
@@ -21,7 +21,7 @@
 //! latch exactly like the pre-fix path. The finish guard
 //! (`Session::begin_finish` -> `Finish::run_exit_trap`) is the session's
 //! exit funnel — the same run_exit_trap_action the CLI exit takes.
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 use std::path::PathBuf;
 
 fn scratch(tag: &str) -> PathBuf {

@@ -49,7 +49,7 @@ impl Scratch {
     fn run(&self, script: &str) -> (String, String, i32) {
         let case = self.dir.join("case.sh");
         fs::write(&case, script).unwrap();
-        let out = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&case)
             .env_clear()
             .env("PATH", "/usr/bin:/bin")

@@ -14,9 +14,9 @@
 //! first word, and build_arg_list (pcomplete.c:1004) hands it to
 //! the generator as $1.
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

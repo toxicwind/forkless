@@ -43,7 +43,7 @@ fn run_rubash_in(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(dir).expect("create scratch dir");
     let script_path = dir.join("script.sh");
     std::fs::write(&script_path, script).expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(dir)
         .arg(&script_path)
         .stdin(Stdio::null())

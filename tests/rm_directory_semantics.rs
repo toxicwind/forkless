@@ -5,12 +5,13 @@
 //! The same wrapper swallowed every failure under -f, so a locked file
 //! reported success (niubash D3). These assertions pin the GNU outcome
 //! table for both shapes.
+#![allow(dead_code, unused)]
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

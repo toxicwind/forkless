@@ -4,6 +4,7 @@
 //! `dyn_unload_builtin` (:536).  The fixture (tests/fixtures/dynamic_builtin/
 //! dynprobe.c) is a genuine bash-ABI shared object exporting a
 //! `struct builtin` plus the optional load/unload hooks.
+#![allow(dead_code, unused)]
 
 #![cfg(unix)]
 
@@ -35,7 +36,7 @@ fn fixture() -> &'static Path {
 
 fn run(script: &str, extra_env: &[(&str, &str)]) -> (String, String, Option<i32>) {
     let dir = fixture().parent().expect("fixture dir");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
     command.args(["-c", script]).current_dir(dir).env(
         "PATH",
         std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_string()),

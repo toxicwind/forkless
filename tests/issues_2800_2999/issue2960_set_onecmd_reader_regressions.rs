@@ -60,7 +60,7 @@ fn run_script(body: &str, child: Option<&str>, args: &[&str]) -> Run {
     if let Some(child) = child {
         std::fs::write(dir.join("child.sh"), child).expect("write child script");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .arg("case.sh")
         .current_dir(&dir)
@@ -72,7 +72,7 @@ fn run_script(body: &str, child: Option<&str>, args: &[&str]) -> Run {
 
 fn run_command_string(script: &str) -> Run {
     let dir = case_dir("cstr");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(&dir)
         .env("LC_ALL", "C")
@@ -83,7 +83,7 @@ fn run_command_string(script: &str) -> Run {
 
 fn run_stdin(args: &[&str], stdin_text: &str) -> Run {
     let dir = case_dir("stdin");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     let mut child = cmd
         .args(args)
         .current_dir(&dir)

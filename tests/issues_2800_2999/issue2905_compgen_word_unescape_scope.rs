@@ -11,7 +11,7 @@
 use std::process::Command;
 
 fn rubash(script: &str, cwd: Option<&std::path::Path>) -> (String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script).env("LC_ALL", "C");
     if let Some(dir) = cwd {
         cmd.current_dir(dir);

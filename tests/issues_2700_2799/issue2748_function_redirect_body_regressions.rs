@@ -9,7 +9,7 @@
 use std::{env, process::Command};
 
 fn run(source: &str) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(source)
         .output()

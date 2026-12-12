@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn rubash_tz(tz: &str, epoch: &str, extra_env: &[(&str, &str)]) -> (String, String, Option<i32>) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c")
         .arg("printf '%(%Y-%m-%d %H:%M:%S %Z %z)T\\n' ".to_string() + epoch)
         .env("TZ", tz);

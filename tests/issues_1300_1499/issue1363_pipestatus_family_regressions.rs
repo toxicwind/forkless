@@ -22,7 +22,7 @@ use std::process::Command;
 
 /// `-c` form under a cleared environment (mirrors the matrix harness).
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .env_clear()
@@ -49,7 +49,7 @@ impl Scratch {
     fn rubash_file(&self, script: &str, args: &[&str]) -> (String, String, Option<i32>) {
         let file = self.0.join("case.sh");
         fs::write(&file, script).expect("write script");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg(&file)
             .args(args)
             .current_dir(&self.0)

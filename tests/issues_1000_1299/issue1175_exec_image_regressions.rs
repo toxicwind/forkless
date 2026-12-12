@@ -16,7 +16,7 @@ use std::process::Command;
 
 #[test]
 fn exec_replaces_process_image_same_pid() {
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let script = format!("echo \"self=$$\"\nexec \"{exe}\" -c 'echo \"after pid=$$\"'");
     let output = Command::new(exe)
         .arg("-c")
@@ -41,7 +41,7 @@ fn exec_replaces_process_image_same_pid() {
 
 #[test]
 fn exec_inside_function_replaces_image() {
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let script = format!(
         "f() {{ exec \"{exe}\" -c 'echo \"in-func-exec pid=$$\"'; }}\n\
          echo \"self=$$\"\n\

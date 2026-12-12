@@ -67,7 +67,7 @@ impl Fixture {
 
     fn run(&self, script: &str) -> Outcome {
         std::fs::write(self.dir.join("case.sh"), script).expect("write case.sh");
-        let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("case.sh")
             .current_dir(&self.dir)
             .env("LC_ALL", "C.UTF-8")

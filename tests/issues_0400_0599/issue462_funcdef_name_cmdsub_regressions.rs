@@ -17,7 +17,7 @@
 use std::process::Command;
 
 fn run_rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -55,7 +55,7 @@ fn assert_gnu_definition_rejected(script: &str, raw_fragment: &str, later_stdout
     );
     // -n (noexec) parses the same input cleanly: the issue's own repro is a
     // parse-acceptance failure, so the no-exec pass must be silent rc=0.
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-n", "-c", script])
         .output()
         .expect("run rubash -n");

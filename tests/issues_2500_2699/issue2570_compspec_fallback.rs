@@ -36,9 +36,9 @@
 //! materializes the mark itself and the host only consumes the list.
 //! Without filename semantics the candidates stay bare.
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

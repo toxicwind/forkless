@@ -25,7 +25,7 @@ fn run_script(tag: &str, body: &str, extra_flags: &[&str]) -> Run {
     let script_arg = script.to_string_lossy().into_owned();
     let mut args: Vec<&str> = extra_flags.to_vec();
     args.push(&script_arg);
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(&args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -43,7 +43,7 @@ fn run_script(tag: &str, body: &str, extra_flags: &[&str]) -> Run {
 fn run_interactive_stdin(stdin_body: &str, extra_flags: &[&str]) -> Run {
     let mut args: Vec<&str> = vec!["--norc", "-i"];
     args.extend_from_slice(extra_flags);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(&args)
         .env("PS1", "P> ")
         .env("PS2", "S> ")

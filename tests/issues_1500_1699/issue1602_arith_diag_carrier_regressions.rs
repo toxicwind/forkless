@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 fn run_rubash_file(script: &str, tag: &str) -> (String, String, Option<i32>) {
     let path = std::env::temp_dir().join(format!("issue1602_{}_{}.sh", tag, std::process::id()));
     std::fs::write(&path, script).expect("write probe script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&path).stdout(Stdio::piped()).stderr(Stdio::piped());
     let out = cmd.output().expect("run rubash");
     let _ = std::fs::remove_file(&path);

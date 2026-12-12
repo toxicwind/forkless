@@ -25,7 +25,7 @@ fn output_procsub_delivers_data_to_file() {
         "tee >(cat > tee_out.txt) <<< \"hello\"\nsleep 0.5\ncat tee_out.txt\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

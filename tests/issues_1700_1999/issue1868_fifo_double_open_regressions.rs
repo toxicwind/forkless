@@ -78,7 +78,7 @@ fn run_script_watchdog(
     fs::create_dir_all(&dir).expect("create temp dir");
     let script_path: PathBuf = dir.join("case.sh");
     fs::write(&script_path, script).expect("write script");
-    let bin = PathBuf::from(env!("CARGO_BIN_EXE_rubash"));
+    let bin = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
     let mut child = Command::new(bin)
         .arg(&script_path)
         .current_dir(&dir)

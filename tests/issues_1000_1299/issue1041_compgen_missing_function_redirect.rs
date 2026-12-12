@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_rubash") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {
@@ -82,7 +82,7 @@ fn compgen_missing_function_stays_on_redirected_stderr_in_order() {
         printed.is_empty(),
         "stdout redirect stays empty, got {printed:?}"
     );
-    let script_name = rubash::executor::shell_pwd_display_path(&script.to_string_lossy());
+    let script_name = forkless::executor::shell_pwd_display_path(&script.to_string_lossy());
     let expected = format!(
         "{script_name}: line 1: compgen: warning: -F option may not work as you expect\n\
          {script_name}: line 1: completion: function `_nosuchfunc_xyz' not found\n"

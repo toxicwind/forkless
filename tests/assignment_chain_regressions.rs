@@ -3,11 +3,12 @@
 //! bash 5.2.21 script-file baseline). Rubash stored assignments in a
 //! HashMap (arbitrary order) and expanded pure-assignment words up front,
 //! so chained assignments like X=usbdev1.2 X=${X#usbdev} saw nothing.
+#![allow(dead_code, unused)]
 
 use std::process::Command;
 
 fn rubash(script: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()

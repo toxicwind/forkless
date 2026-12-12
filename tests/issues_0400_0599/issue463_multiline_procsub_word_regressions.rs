@@ -17,7 +17,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -32,7 +32,7 @@ fn rubash(script: &str) -> (String, String, Option<i32>) {
 fn rubash_n(script: &str) -> (String, String, Option<i32>) {
     let file = std::env::temp_dir().join(format!("issue463-{}.sh", std::process::id()));
     std::fs::write(&file, script).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-n")
         .arg(&file)
         .output()
@@ -113,7 +113,7 @@ fn multiline_attached_output_procsub() {
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     let file = std::env::temp_dir().join(format!("issue463-exec-{}.sh", std::process::id()));
     std::fs::write(&file, script).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&file)
         .output()
         .expect("run rubash");

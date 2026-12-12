@@ -38,7 +38,7 @@
 //! GNU's; the status/flow/unwind spelling is the engine's contract
 //! surface for the same fates).
 
-use rubash::api::{Flow, InvocationShape, RunOptions, RunUnwind, Session};
+use forkless::api::{Flow, InvocationShape, RunOptions, RunUnwind, Session};
 
 fn interactive_session() -> Session {
     Session::builder()

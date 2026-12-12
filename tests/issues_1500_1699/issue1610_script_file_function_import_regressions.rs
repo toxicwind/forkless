@@ -27,7 +27,7 @@ fn tempdir(tag: &str) -> PathBuf {
 fn script_file_child_imports_exported_function() {
     let dir = tempdir("direct");
     std::fs::write(dir.join("callf.sh"), "f\n").expect("write callf");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .current_dir(&dir)
         .arg("-c")
@@ -55,7 +55,7 @@ fn script_file_child_reexports_imported_function_to_grandchildren() {
     )
     .expect("write stage1");
     std::fs::write(dir.join("stage2.sh"), "f\n\"$SELF\" -c 'f'\n").expect("write stage2");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .current_dir(&dir)
         .env("SELF", exe)
@@ -80,7 +80,7 @@ fn imported_function_does_not_linger_as_a_variable() {
         "declare -F f\nexport -p | grep -c '^declare -x BASH_FUNC_' || true\n",
     )
     .expect("write check");
-    let exe = env!("CARGO_BIN_EXE_rubash");
+    let exe = env!("CARGO_BIN_EXE_forkless");
     let output = Command::new(exe)
         .current_dir(&dir)
         .arg("-c")

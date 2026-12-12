@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 mod common;
 
 #[path = "issues_2000_2299/issue2006_2007_history_faces.rs"]

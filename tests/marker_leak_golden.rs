@@ -1,3 +1,4 @@
+#![allow(dead_code, unused)]
 use std::process::{Command, Stdio};
 
 /// Golden leak assertions (governance 3.1/3.2): transport marker codepoints
@@ -25,7 +26,7 @@ fn run(args: &[&str]) -> Vec<u8> {
 }
 
 fn run_full(args: &[&str], envs: &[(&str, &str)]) -> (Vec<u8>, Vec<u8>) {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .envs(envs.iter().copied())
         .stdin(Stdio::null())
@@ -46,7 +47,7 @@ fn run_full(args: &[&str], envs: &[(&str, &str)]) -> (Vec<u8>, Vec<u8>) {
 /// env var), so an inherited env would make the cell count the harness,
 /// not the product.
 fn run_clean_env(args: &[&str]) -> Vec<u8> {
-    let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(args)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -128,7 +129,7 @@ fn xtrace_carries_no_markers() {
         "set -x; v='a\\$b'; echo \"$v\" 'q q' $'\\x11\\x1f'; arr=(1 2); echo \"${arr[@]}\"; set +x",
     ]);
     let child_err = {
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args([
                 "-c",
                 "set -x; v='a\\$b'; echo \"$v\" 'q q' $'\\x11\\x1f'; arr=(1 2); echo \"${arr[@]}\"; set +x",
@@ -151,7 +152,7 @@ fn xtrace_carries_no_markers() {
     // instead: exactly one char per traced word, no E400 escape, no named
     // protocol string.
     let child_err = {
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", "set -x; v=$'\\uE314Z'; echo \"$v\"; set +x"])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -255,7 +256,7 @@ fn printf_paths_carry_no_markers() {
 fn user_e002_quoted_null_char_roundtrips_as_data() {
     let e002 = "\u{E002}";
     let run_utf8 = |script: &str| -> Vec<u8> {
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", script])
             .env("LC_ALL", "C.UTF-8")
             .stdin(Stdio::null())
@@ -343,7 +344,7 @@ fn user_e002_quoted_null_char_roundtrips_as_data() {
 #[test]
 fn user_e002_quoted_null_char_matches_case_patterns() {
     let run_utf8 = |script: &str| -> String {
-        let child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .args(["-c", script])
             .env("LC_ALL", "C.UTF-8")
             .stdin(Stdio::null())
@@ -474,7 +475,7 @@ fn ps4_template_decodes_expansion_introduced_markers() {
 /// the stored char must fold at the prompt transport decode.)
 #[test]
 fn prompts_via_public_api_carry_no_markers() {
-    use rubash::api::{RunOptions, Session};
+    use forkless::api::{RunOptions, Session};
     let mut session = Session::builder().build().expect("session builds");
     session
         .run(
@@ -1029,7 +1030,7 @@ struct DapClient {
 
 impl DapClient {
     fn spawn() -> DapClient {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rubash"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
             .arg("--dap")
             .env_clear()
             .env("PATH", "/usr/bin:/bin")

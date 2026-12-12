@@ -74,7 +74,7 @@ struct Run {
 /// top-level `-c` shell per check, real inherited descriptors absent —
 /// the placement faces here do not need the hand-off harness).
 fn rubash_c(dir: &Path, script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])
         .current_dir(dir)
         .env_clear()

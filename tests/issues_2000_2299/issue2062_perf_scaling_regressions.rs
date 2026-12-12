@@ -38,7 +38,7 @@ fn rubash_file(script: &str, stdin: Option<&str>) -> (String, String, Option<i32
     ));
     std::fs::write(&path, script).expect("write probe script");
     let t0 = Instant::now();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg(&path);
     if stdin.is_some() {
         cmd.stdin(Stdio::piped());

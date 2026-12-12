@@ -25,7 +25,7 @@ use std::process::Command;
 const NEAR: &str = "syntax error near unexpected token `)'";
 
 fn rubash_dash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -43,7 +43,7 @@ fn rubash_script(body: &str, tag: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create probe dir");
     let path = dir.join("case.sh");
     std::fs::write(&path, body).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash script");

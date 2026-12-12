@@ -19,9 +19,9 @@
 //!                                           reads no substitution status)
 //!   q2=$(true)                           -> rc 0 (rule itself intact)
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));

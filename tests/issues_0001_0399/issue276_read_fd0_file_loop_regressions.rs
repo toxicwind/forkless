@@ -35,7 +35,7 @@ fn run_script(script: &str, stdin: &[u8]) -> (String, String, Option<i32>) {
             .as_nanos()
     ));
     std::fs::create_dir_all(&sandbox).expect("create sandbox");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.current_dir(&sandbox)
         .arg(&path)
         .stdin(Stdio::piped())

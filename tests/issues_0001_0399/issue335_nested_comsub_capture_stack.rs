@@ -34,7 +34,7 @@ fn run_rubash_script(body: &str) -> (String, String, Option<i32>) {
     // LF line endings: the repo's .sh contract (CRLF breaks the WSL-side
     // baseline the expectations were byte-verified against).
     let _ = file.write_all(body.replace("\r\n", "\n").as_bytes());
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg(&path)
         .output()
         .expect("run rubash");

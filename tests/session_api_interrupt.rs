@@ -24,11 +24,12 @@
 //! the trap action mid-run, and the run then completes
 //! normally (a trap that does not exit lets execution resume,
 //! exactly as under GNU).
+#![allow(dead_code, unused)]
 
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rubash::api::{RunOptions, Session};
+use forkless::api::{RunOptions, Session};
 
 #[test]
 fn queued_sigint_dispatches_the_trap_at_a_boundary() {

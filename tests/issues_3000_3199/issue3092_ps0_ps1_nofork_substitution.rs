@@ -35,9 +35,9 @@
 //! orphaned. Where script(1) is unavailable the PTY cells return
 //! without asserting.
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));
@@ -268,7 +268,7 @@ const LONG: Duration = Duration::from_secs(20);
 fn prompt_session() -> Option<(PtySession, usize)> {
     let mut session = PtySession::spawn("/usr/bin/bash --norc -i")?;
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send(r#"PS0='${ P0=yes; printf "PS0sub=%s\n" "$BASH_SUBSHELL"; }'"#);
     session.send("\n");
@@ -326,7 +326,7 @@ fn pty_prompt_dollar_paren_still_forks() {
         }
     };
     std::thread::sleep(Duration::from_millis(800));
-    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_rubash")));
+    session.send(&format!("{} -i\n", env!("CARGO_BIN_EXE_forkless")));
     std::thread::sleep(Duration::from_millis(1000));
     session.send(r#"PS1='$(printf "dollarsub=%s" "$BASH_SUBSHELL")$ '"#);
     session.send("\n");

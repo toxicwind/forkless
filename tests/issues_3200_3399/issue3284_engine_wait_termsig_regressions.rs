@@ -27,7 +27,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 fn rubash_bin() -> String {
-    env!("CARGO_BIN_EXE_rubash").to_string()
+    env!("CARGO_BIN_EXE_forkless").to_string()
 }
 
 /// Spawn rubash on a script FILE; return (stdout, exit code, killing

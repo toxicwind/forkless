@@ -28,7 +28,7 @@ fn printf_diagnostic_precedes_value_in_merged_stream() {
     let merged_path = dir.join("merged.txt");
     let file = std::fs::File::create(&merged_path).expect("create merged file");
     let file2 = file.try_clone().expect("clone merged file handle");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("printf '%d\\n' abc")
         .stdout(Stdio::from(file))

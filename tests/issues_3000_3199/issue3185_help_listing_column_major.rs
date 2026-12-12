@@ -30,7 +30,7 @@
 use std::process::Command;
 
 fn run_help(script: &str, env: &[(&str, Option<&str>)]) -> Vec<String> {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rubash"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
     cmd.arg("-c").arg(script);
     cmd.env_remove("COLUMNS");
     for (name, value) in env {

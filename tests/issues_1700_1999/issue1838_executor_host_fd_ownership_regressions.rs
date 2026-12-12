@@ -27,9 +27,9 @@
 
 #![cfg(unix)]
 
-use rubash::executor::Executor;
-use rubash::lexer::tokenize;
-use rubash::parser::parse;
+use forkless::executor::Executor;
+use forkless::lexer::tokenize;
+use forkless::parser::parse;
 use std::io::Write;
 use std::os::unix::io::AsRawFd;
 use std::path::PathBuf;
@@ -275,7 +275,7 @@ fn issue1838_shell_move_of_adopted_fd_spares_host_original() {
 /// ownership invariant as raw `Executor::new()`.
 #[test]
 fn issue1838_session_close_of_adopted_fd_spares_host_original() {
-    use rubash::api::{RunOptions, Session};
+    use forkless::api::{RunOptions, Session};
 
     let dir = tempdir("session-close");
     let data_path = dir.join("data.txt");

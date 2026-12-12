@@ -14,7 +14,7 @@ use std::process::Command;
 /// The reported case: `env -i` shows the full compiled-in default.
 #[test]
 fn missing_path_installs_compiled_in_default() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("echo \"PATH=[$PATH]\"")
         .env_clear()
@@ -29,7 +29,7 @@ fn missing_path_installs_compiled_in_default() {
 /// Boundary: an inherited PATH is never overwritten by the default.
 #[test]
 fn inherited_path_wins_over_default() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg("echo \"PATH=[$PATH]\"")
         .env_clear()

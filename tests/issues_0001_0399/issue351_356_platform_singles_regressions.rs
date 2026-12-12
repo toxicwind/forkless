@@ -32,7 +32,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(script)
         .output()
@@ -81,14 +81,14 @@ fn quoted_delimiter_heredoc_still_works() {
 /// tokenized before any in-script export runs).
 #[test]
 fn explicit_c_locale_keeps_u_escape_literal() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("LC_ALL", "C")
         .arg("-c")
         .arg(r"printf '%s\n' $'\u00e9'")
         .output()
         .expect("run rubash");
     assert_eq!(String::from_utf8_lossy(&output.stdout), "\\u00E9\n");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("LC_ALL", "C")
         .arg("-c")
         .arg(r"printf '%s\n' $'\U000000e9'")
@@ -102,14 +102,14 @@ fn explicit_c_locale_keeps_u_escape_literal() {
 /// locales decode normally.
 #[test]
 fn ascii_and_utf8_locale_decode_normally() {
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .env("LC_ALL", "C")
         .arg("-c")
         .arg(r"printf '%s' $'\u0041'")
         .output()
         .expect("run rubash");
     assert_eq!(String::from_utf8_lossy(&output.stdout), "A");
-    let output = Command::new(env!("CARGO_BIN_EXE_rubash"))
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
         .arg(r"printf '%s' $'\u00e9'")
         .output()
