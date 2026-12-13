@@ -48,7 +48,25 @@ pub fn execute(args: &[String]) -> i32 {
         }
     }
     let rows = enumerate();
-    let filter = |name: &str| devices.is_empty() || devices.iter().any(|d| name == d);
+    if rows.is_empty() {
+        eprintln!("lsblk: no block devices enumerated");
+        return 1;
+    }
+    // Device operands normalize: `C`, `C:`, `C:\`, `C:/` all mean drive C:.
+    let norm_dev = |d: &str| -> String {
+        let d = d.trim_end_matches(['\\', '/']);
+        let d = d.strip_suffix(':').unwrap_or(d);
+        d.to_ascii_uppercase()
+    };
+    let wanted: Vec<String> = devices.iter().map(|d| norm_dev(d)).collect();
+    for w in &wanted {
+        let hit = rows.iter().any(|(name, ..)| norm_dev(name) == *w);
+        if !hit {
+            eprintln!("lsblk: unknown device: {w}");
+            return 1;
+        }
+    }
+    let filter = move |name: &str| wanted.is_empty() || wanted.iter().any(|w| norm_dev(name) == *w);
     // Header
     println!("{}", cols.join("  "));
     for (name, size, typ, fstype, label, mount, uuid) in &rows {

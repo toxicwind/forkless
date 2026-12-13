@@ -31,20 +31,42 @@ pub fn execute(args: &[String]) -> i32 {
         }
     };
     for spec in FACES {
-        // help/version generated + contains name
-        let help = crate::builtins::face_spec::help_text(spec);
-        check(&format!("{}.help", spec.name), help.contains(spec.name) && help.contains("Examples:"), "help text missing name/examples (generated from spec?)");
-        let ver = crate::builtins::face_spec::version_text(spec);
-        check(&format!("{}.version", spec.name), ver.contains("forkless"), "version text not forkless-labelled");
-        check(&format!("{}.examples", spec.name), !spec.examples.is_empty(), "no examples in spec");
-        check(&format!("{}.codes", spec.name), !spec.exit_codes.is_empty(), "no exit codes in spec");
+        // Spec-structure cells (cheap invariants, not behavior claims):
+        check(&format!("{}.spec", spec.name), !spec.examples.is_empty() && !spec.exit_codes.is_empty() && !spec.version.is_empty(), "spec row incomplete (examples/codes/version)");
     }
-    // Behavior probes (real execution, not spec echo):
-    // head labelled cut on a temp file via the builtin's own execute-path helpers is
-    // covered by unit tests; here probe process-level faces that must not 127.
-    check("timeout.help.stdout", crate::builtins::timeout::execute(&["--help".into()]) == 0, "timeout --help rc!=0");
-    check("lsblk.version", crate::builtins::lsblk::execute(&["--version".into()]) == 0, "lsblk --version rc!=0");
-    check("userland.usage", crate::builtins::userland::execute(&[]) == 125, "userland bare usage rc!=125");
+    // Behavior probes: spawn THIS binary as a subprocess per probe and
+    // assert on captured stdout/rc. In-process execute() calls print to
+    // the real stdout and can only echo the spec back — both are lies.
+    fn probe(script: &str) -> (String, i32) {
+        let exe = std::env::current_exe().unwrap_or_default();
+        match std::process::Command::new(exe).arg("-c").arg(script).output() {
+            Ok(o) => (String::from_utf8_lossy(&o.stdout).into_owned(), o.status.code().unwrap_or(-1)),
+            Err(_) => (String::new(), -1),
+        }
+    }
+    let (out, rc) = probe("timeout --help");
+    check("timeout.help.stdout", rc == 0 && out.contains("Usage: timeout"), &format!("timeout --help rc={rc}, stdout missing Usage"));
+    let (out, rc) = probe("lsblk --version");
+    check("lsblk.version", rc == 0 && out.contains("forkless"), &format!("lsblk --version rc={rc}"));
+    let (_out, rc) = probe("userland");
+    check("userland.usage", rc == 125, &format!("userland bare rc={rc}, want 125"));
+    for spec in FACES {
+        if spec.name == "userland" {
+            continue; // covered by userland.usage above
+        }
+        let (hout, hrc) = probe(&format!("{} --help", spec.name));
+        check(&format!("{}.help.live", spec.name), hrc == 0 && hout.contains("Examples:"), &format!("{} --help rc={hrc}, stdout missing Examples:", spec.name));
+        let (vout, vrc) = probe(&format!("{} --version", spec.name));
+        check(&format!("{}.version.live", spec.name), vrc == 0 && vout.contains("forkless"), &format!("{} --version rc={vrc}, stdout={vout:.60}", spec.name));
+    }
+    let (out, rc) = probe("head --version");
+    check("head.version.face", rc == 0 && out.contains("forkless head"), &format!("head --version rc={rc}, stdout={out:.60}"));
+    let (out, rc) = probe("head --help");
+    check("head.help.face", rc == 0 && out.contains("--lines"), &format!("head --help rc={rc}"));
+    let (out, rc) = probe("tail --version");
+    check("tail.version.face", rc == 0 && out.contains("forkless tail"), &format!("tail --version rc={rc}, stdout={out:.60}"));
+    let (out, rc) = probe("doctor | tail -1");
+    check("doctor.pipeline", rc == 0 && out.contains("doctor:"), &format!("doctor in pipeline rc={rc}, stdout={out:.60}"));
     if failures == 0 {
         println!("doctor: {} cells, all hold", cells);
         0

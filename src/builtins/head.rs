@@ -134,9 +134,30 @@ fn run(opts: &Opts) -> i32 {
 }
 
 pub fn execute(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--help") {
+        println!("Usage: head [OPTION]... [FILE]...");
+        println!("Print the first 10 lines of each FILE to standard output.");
+        println!("With no FILE, or when FILE is -, read standard input.");
+        println!("Mandatory arguments to long options are mandatory for short options too.");
+        println!("  -n, --lines=[-]NUM   print the first NUM lines instead of the first 10;");
+        println!("                       with the leading '-', print all but the last");
+        println!("                       NUM lines of each FILE");
+        println!("      --help     display this help and exit");
+        println!("      --version  output version information and exit");
+        println!("Forkless note: this face implements the Reflex labelled-cut contract");
+        println!("(first N lines + [reflex: D of T lines omitted] iff dropped).");
+        return 0;
+    }
+    if args.iter().any(|a| a == "--version") {
+        println!("forkless head (Reflex labelled-cut face)");
+        return 0;
+    }
     match parse(args) {
         Some(opts) => run(&opts),
-        None => 1,
+        None => {
+            eprintln!("head: unsupported form (byte count, multiple files, or bad option)");
+            1
+        }
     }
 }
 

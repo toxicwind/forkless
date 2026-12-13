@@ -16,7 +16,23 @@ pub fn can_execute(args: &[String]) -> bool {
 }
 
 pub fn execute(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--help") {
+        println!("Usage: tail [OPTION]... [FILE]...");
+        println!("Print the last 10 lines of each FILE to standard output.");
+        println!("With no FILE, or when FILE is -, read standard input.");
+        println!("  -n, --lines=[-]NUM   output the last NUM lines instead of the last 10");
+        println!("  -f, --follow[=NAME]  output appended data as the file grows (external)");
+        println!("      --help     display this help and exit");
+        println!("      --version  output version information and exit");
+        println!("Forkless note: Reflex labelled-cut face (marker first, then last N lines).");
+        return 0;
+    }
+    if args.iter().any(|a| a == "--version") {
+        println!("forkless tail (Reflex labelled-cut face)");
+        return 0;
+    }
     let Some(opts) = parse(args) else {
+        eprintln!("tail: unsupported form (byte count, multiple files, follow, or bad option)");
         return 1;
     };
     // Reuse head's streaming runner in tail mode via the shared module:

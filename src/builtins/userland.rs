@@ -83,8 +83,12 @@ pub fn execute(args: &[String]) -> i32 {
         }
     }
     println!("DLLs copied: {ndll}");
+    if !donor.exists() {
+        eprintln!("userland: donor not found: {}", donor.display());
+        return 1;
+    }
     let mut copied: Vec<&str> = Vec::new();
-    let mut kept = 0usize;
+    let mut present: Vec<&str> = Vec::new();
     let mut absent: Vec<&str> = Vec::new();
     for name in CORE.iter().chain(AGENT.iter()) {
         let src = donor.join(format!("{name}.exe"));
@@ -92,18 +96,24 @@ pub fn execute(args: &[String]) -> i32 {
         if !src.exists() {
             absent.push(name);
         } else if dst.exists() {
-            kept += 1;
+            present.push(name);
         } else if std::fs::copy(&src, &dst).is_ok() {
             copied.push(name);
         } else {
             absent.push(name);
         }
     }
-    println!("copied: {}", if copied.is_empty() { "(none)".into() } else { copied.join(" ") });
-    println!("already present: {kept}");
+    println!("copied: {}", if copied.is_empty() { "(none — nothing newly installed)".into() } else { copied.join(" ") });
+    println!("already present: {} ({})", present.len(), present.join(" "));
     println!("not in donor: {}", if absent.is_empty() { "(none)".into() } else { absent.join(" ") });
+    if copied.is_empty() && present.is_empty() {
+        eprintln!("userland: NOTHING installed and nothing present — donor {} yielded zero binaries", donor.display());
+        return 1;
+    }
+    // Smoke-verify ALL present binaries (kept copies included), not only
+    // newly copied: a stale/corrupt kept copy must fail loudly here.
     let mut bad = 0;
-    for name in &copied {
+    for name in copied.iter().chain(present.iter()) {
         let exe = root.join(format!("{name}.exe"));
         let ok = Command::new(&exe)
             .arg("--version")
@@ -118,8 +128,8 @@ pub fn execute(args: &[String]) -> i32 {
         }
     }
     let _ = Path::new("");
-    println!("smoke failures: {bad}");
-    if bad > 0 {
+    println!("smoke failures: {bad} (verified {} present+copied)", copied.len() + present.len());
+    if bad > 0 || !absent.is_empty() {
         1
     } else {
         0

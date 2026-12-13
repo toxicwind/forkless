@@ -8,20 +8,44 @@
 use std::process::{Command, Stdio};
 
 pub fn execute(args: &[String]) -> i32 {
-    let wait = args.iter().any(|a| a == "--wait" || a == "-w");
-    let cmd: Vec<&String> = args.iter().filter(|a| *a != "--wait" && *a != "-w" && *a != "-c" && *a != "--ctty").collect();
+    // Parse ONLY leading setsid flags; everything after the command name
+    // (or `--`) belongs to the child verbatim (`setsid sh -c ...` safe).
+    let mut wait = false;
+    let mut i = 0usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-w" | "--wait" => { wait = true; i += 1; }
+            "-f" | "--fork" => { i += 1; } // detached face already forks-equivalent
+            "-c" | "--ctty" => { i += 2; } // consumes its argument; no ctty on Windows face
+            "--" => { i += 1; break; }
+            "-h" | "--help" => {
+                println!("Usage: setsid [options] <program> [arguments...]");
+                println!("Run a program in a new session.");
+                println!("  -w, --wait     wait for the execution of the program to end1");
+                println!("  -f, --fork     always fork (no-op: detached face)");
+                println!("  -c, --ctty     set the controlling terminal (no-op on Windows)");
+                println!("  -h, --help     display this help and exit");
+                println!("  -V, --version  output version information and exit");
+                return 0;
+            }
+            "-V" | "--version" => {
+                println!("forkless setsid (LLM-labelled GNU-compatible)");
+                return 0;
+            }
+            other if other.starts_with('-') && other.len() > 1 => {
+                eprintln!("setsid: unrecognized option '{other}'");
+                eprintln!("Try 'setsid --help' for more information.");
+                return 125;
+            }
+            _ => break,
+        }
+    }
+    let cmd: Vec<&String> = args[i..].iter().collect();
     let Some((prog, rest)) = cmd.split_first() else {
-        eprintln!("Usage: setsid [--wait] COMMAND [ARG]...");
+        eprintln!("setsid: missing command operand");
+        eprintln!("Try 'setsid --help' for more information.");
         return 125;
     };
-    if *prog == "--help" {
-        println!("Usage: setsid [--wait] COMMAND [ARG]...");
-        return 0;
-    }
-    if *prog == "--version" {
-        println!("forkless setsid (LLM-labelled GNU-compatible)");
-        return 0;
-    }
     let mut c = Command::new(prog.as_str());
     c.args(rest.iter().map(|s| s.as_str())).stdin(Stdio::null());
     #[cfg(windows)]
