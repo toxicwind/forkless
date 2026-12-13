@@ -77,20 +77,79 @@ pub fn cut(lines: &[String], n: usize, tail: bool) -> (Vec<String>, Option<Strin
     }
 }
 
+/// Streaming head for stdin: write each of the first `n` complete
+/// lines as it is read and return immediately after the n-th — never
+/// read toward EOF. The previous shape buffered the whole stream
+/// (`yes | head -n 1` hung forever: EOF never arrives, nothing was
+/// written, the producer was never reaped). GNU head likewise exits
+/// after N lines without draining its input. A trailing partial line
+/// at EOF is written when it falls within the limit.
+fn write_first_n_stream<R: BufRead, W: Write>(reader: &mut R, out: &mut W, n: usize) -> i32 {
+    if n == 0 {
+        return 0;
+    }
+    let mut written: usize = 0;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {
+                let complete = line.ends_with('\n');
+                if complete {
+                    written += 1;
+                    let _ = out.write_all(line.as_bytes());
+                    if written >= n {
+                        let _ = out.flush();
+                        return 0;
+                    }
+                } else {
+                    // Partial final line (EOF without newline): GNU
+                    // head emits it when it is within the line budget.
+                    if written < n {
+                        let _ = out.write_all(line.as_bytes());
+                    }
+                    break;
+                }
+            }
+            Err(e) => {
+                crate::builtins::face_out::err_line(&format!("read error: {e}"));
+                return 1;
+            }
+        }
+    }
+    let _ = out.flush();
+    0
+}
+
 fn run(opts: &Opts) -> i32 {
     let tail = false;
+    // Stdin (pipe/stream): stream-and-stop. The reflex marker needs a
+    // known total line count, which a stream cannot provide without
+    // draining it — for stdin, GNU termination semantics win over the
+    // marker (the marker remains exact for file operands below, whose
+    // EOF is bounded).
+    let stdin_stream = matches!(&opts.file, None) || opts.file.as_deref() == Some("-");
+    if stdin_stream {
+        let mut reader = BufReader::new(io::stdin());
+        let mut out = crate::builtins::face_out::FaceOut;
+        return write_first_n_stream(&mut reader, &mut out, opts.n);
+    }
     let mut reader: Box<dyn BufRead> = match &opts.file {
         Some(f) if f != "-" => match File::open(f) {
             Ok(fh) => Box::new(BufReader::new(fh)),
             Err(e) => {
-                eprintln!("{}: cannot open '{}' for reading: {e}", if tail { "tail" } else { "head" }, f);
+                crate::builtins::face_out::err_line(&format!(
+                    "{}: cannot open '{}' for reading: {e}",
+                    if tail { "tail" } else { "head" },
+                    f
+                ));
                 return 1;
             }
         },
         _ => Box::new(BufReader::new(io::stdin())),
     };
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
+    let mut out = crate::builtins::face_out::FaceOut;
     // Stream: count newlines total while keeping only the needed window.
     // For head: write first n lines immediately, count the rest.
     // For tail: ring-buffer the last n lines, marker first is impossible
@@ -119,7 +178,7 @@ fn run(opts: &Opts) -> i32 {
                 }
             }
             Err(e) => {
-                eprintln!("read error: {e}");
+                crate::builtins::face_out::err_line(&format!("read error: {e}"));
                 return 1;
             }
         }
@@ -129,7 +188,12 @@ fn run(opts: &Opts) -> i32 {
         let _ = out.write_all(l.as_bytes());
     }
     if total > opts.n {
-        let _ = write!(out, "[reflex: {} of {} lines omitted]\n", total - opts.n, total);
+        let _ = write!(
+            out,
+            "[reflex: {} of {} lines omitted]\n",
+            total - opts.n,
+            total
+        );
     }
     let _ = out.flush();
     0
@@ -137,35 +201,45 @@ fn run(opts: &Opts) -> i32 {
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("head").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("head").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("head").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("head").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--help") {
-        println!("Usage: head [OPTION]... [FILE]...");
-        println!("Print the first 10 lines of each FILE to standard output.");
-        println!("With no FILE, or when FILE is -, read standard input.");
-        println!("Mandatory arguments to long options are mandatory for short options too.");
-        println!("  -n, --lines=[-]NUM   print the first NUM lines instead of the first 10;");
-        println!("                       with the leading '-', print all but the last");
-        println!("                       NUM lines of each FILE");
-        println!("      --help     display this help and exit");
-        println!("      --version  output version information and exit");
-        println!("Forkless note: this face implements the Reflex labelled-cut contract");
-        println!("(first N lines + [reflex: D of T lines omitted] iff dropped).");
+        { let s = format!("Usage: head [OPTION]... [FILE]..."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Print the first 10 lines of each FILE to standard output."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("With no FILE, or when FILE is -, read standard input."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Mandatory arguments to long options are mandatory for short options too."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("  -n, --lines=[-]NUM   print the first NUM lines instead of the first 10;"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("                       with the leading '-', print all but the last"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("                       NUM lines of each FILE"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("      --help     display this help and exit"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("      --version  output version information and exit"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Forkless note: this face implements the Reflex labelled-cut contract"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("(first N lines + [reflex: D of T lines omitted] iff dropped)."); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        println!("forkless head (Reflex labelled-cut face)");
+        { let s = format!("forkless head (Reflex labelled-cut face)"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     match parse(args) {
         Some(opts) => run(&opts),
         None => {
-            eprintln!("head: unsupported form (byte count, multiple files, or bad option)");
+            crate::builtins::face_out::err_line(&format!("head: unsupported form (byte count, multiple files, or bad option)"));
             1
         }
     }
@@ -183,7 +257,10 @@ mod tests {
     fn head_cut_labels_drop() {
         let (kept, marker) = cut(&lines(25), 3, false);
         assert_eq!(kept.len(), 3);
-        assert_eq!(marker.as_deref(), Some("[reflex: 22 of 25 lines omitted]\n"));
+        assert_eq!(
+            marker.as_deref(),
+            Some("[reflex: 22 of 25 lines omitted]\n")
+        );
     }
 
     #[test]
@@ -191,6 +268,39 @@ mod tests {
         let (kept, marker) = cut(&lines(3), 10, false);
         assert_eq!(kept.len(), 3);
         assert_eq!(marker, None);
+    }
+
+    #[test]
+    fn stream_stops_after_n_lines_without_draining() {
+        // Regression (2026-12-13): the stdin path buffered to EOF, so
+        // `yes | head -n 1` hung forever. The streaming writer must
+        // return after the n-th line, consuming nothing beyond it.
+        use std::io::Cursor;
+        let input: String = (1..=100).map(|i| format!("line {i}\n")).collect();
+        let total_bytes = input.len() as u64;
+        // Raw Cursor (itself BufRead): read_line consumes exactly the
+        // lines returned, so position proves early stop. BufReader
+        // would read ahead into its buffer and mask consumption.
+        let mut reader = Cursor::new(input.into_bytes());
+        let mut out: Vec<u8> = Vec::new();
+        assert_eq!(write_first_n_stream(&mut reader, &mut out, 3), 0);
+        assert_eq!(String::from_utf8(out).unwrap(), "line 1\nline 2\nline 3\n");
+        assert!(reader.position() < total_bytes);
+        assert_eq!(reader.position(), "line 1\nline 2\nline 3\n".len() as u64);
+    }
+
+    #[test]
+    fn stream_partial_final_line_and_zero() {
+        use std::io::Cursor;
+        let mut reader = Cursor::new(b"a\nb".to_vec());
+        let mut out: Vec<u8> = Vec::new();
+        assert_eq!(write_first_n_stream(&mut reader, &mut out, 5), 0);
+        assert_eq!(String::from_utf8(out).unwrap(), "a\nb");
+        let mut reader = Cursor::new(b"a\nb\n".to_vec());
+        let mut out: Vec<u8> = Vec::new();
+        assert_eq!(write_first_n_stream(&mut reader, &mut out, 0), 0);
+        assert!(out.is_empty());
+        assert_eq!(reader.position(), 0);
     }
 
     #[test]

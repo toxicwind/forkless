@@ -4092,7 +4092,18 @@ impl Executor {
         {
             return None;
         }
-        if self.routes_as_builtin(&expanded_name) {
+        // rubash#2026-12-13 fork-bomb incident: the builtin decline must
+        // not veto PipelineStandIn faces (head/wc/yes). Those entries
+        // exist precisely to be spawned as concurrent pipeline members
+        // (spawn_wait's <rubash-internal-*> arm); declining them routed
+        // `yes | head -n 1` to the sequential stage loop, which drains
+        // the producer's whole stream before the tail ever runs — an
+        // unbounded producer hangs forever and orphans under harness
+        // timeouts. GNU execute_cmd.c:2620 execute_pipeline forks every
+        // element on real pipes; a stateless filter face spawned as an
+        // internal stage is the same shape (and find_user_command below
+        // still prefers the real external binary when one resolves).
+        if self.routes_as_builtin(&expanded_name) && !pipeline_standin_claims(&expanded_name) {
             return None;
         }
         // GNU never routes a pipeline member straight to the disk command:
@@ -8810,6 +8821,7 @@ impl Executor {
                 | PipelineSlot::Lsblk
                 | PipelineSlot::PgRep
                 | PipelineSlot::PkKill
+                | PipelineSlot::KillAll
                 | PipelineSlot::Ps
                 | PipelineSlot::PsTree
                 | PipelineSlot::Who
@@ -8817,7 +8829,12 @@ impl Executor {
                 | PipelineSlot::Timeout
                 | PipelineSlot::Nohup
                 | PipelineSlot::Setsid,
-            ) => Ok(None),
+            ) => self.execute_builtin_pipeline_stage(
+                command,
+                input,
+                streaming_stdin,
+                live_stdin,
+            ),
             Some(PipelineSlot::Tail) => {
                 // Pipeline tail consumes the stage INPUT (not process
                 // stdin): last N lines + Reflex marker first, mirroring

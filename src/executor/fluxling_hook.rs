@@ -22,7 +22,24 @@ pub struct Suggestion {
     pub reason: String,
 }
 
+/// Re-entry depth of the suggestion hook. The hook spawns this very
+/// binary (`forkless <rsh>`) to reach Pens fluxling; without a guard,
+/// any failed lookup inside that inner shell re-triggers the hook and
+/// spawns again — an unbounded linear self-spawn chain (228-deep
+/// forkless.exe chain observed 2026-12-13, precheckcf hang-roots).
+/// The child is spawned with depth+1; at depth >= 1 the hook is
+/// disabled outright (fail-open to the normal 127 path).
+fn hook_depth() -> u32 {
+    std::env::var("FORKLESS_FLUXLING_HOOK_DEPTH")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0)
+}
+
 pub fn enabled() -> bool {
+    if hook_depth() >= 1 {
+        return false;
+    }
     if std::env::var_os("FORKLESS_NO_FLUXLING").is_some() {
         return false;
     }
@@ -49,7 +66,7 @@ import difflib\nfailed={failed:?}\n\
 cands=set()\n\
 import os, glob\n\
 for d in [os.path.expanduser('~/.local/bin'), '/home/toxic/pens/flux/product/fluxling']:\n    for p in glob.glob(d+'/*'):\n        cands.add(os.path.basename(p))\n\
-for c in 'head tail timeout nohup setsid lsblk pgrep pkill ps pstree w userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
+for c in 'head tail timeout nohup setsid lsblk pgrep pkill killall ps pstree w userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
 scored=[]\n\
 for c in cands:\n    r=difflib.SequenceMatcher(None, failed, c).ratio()\n    if r>0.6: scored.append((r,c))\n\
 scored.sort(reverse=True)\n\
@@ -80,6 +97,11 @@ PY\n"
         }
         None => Command::new("rsh"),
     };
+    // Re-entry guard: the spawned inner shell must never re-trigger
+    // this hook (see hook_depth). Depth 0 parent -> 1 child; the
+    // child's enabled() then returns false and failures inside it
+    // take the plain 127 path.
+    cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", (hook_depth() + 1).to_string());
     let out = cmd
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -151,6 +173,19 @@ pub fn hook_timeout() -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hook_depth_guard_disables_reentry() {
+        // Inner hook-spawned shell (depth>=1) must never re-trigger the
+        // hook — that re-entry was the 228-deep self-spawn chain.
+        std::env::set_var("FORKLESS_FLUXLING_HOOK_DEPTH", "1");
+        assert!(!enabled());
+        assert!(suggest("hed").is_empty());
+        std::env::set_var("FORKLESS_FLUXLING_HOOK_DEPTH", "99");
+        assert!(!enabled());
+        std::env::remove_var("FORKLESS_FLUXLING_HOOK_DEPTH");
+        assert_eq!(hook_depth(), 0);
+    }
 
     #[test]
     fn disabled_by_env() {
