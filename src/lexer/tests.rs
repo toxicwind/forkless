@@ -589,13 +589,15 @@ fn crlf_line_terminator_stripped_on_windows() {
         .find(|token| token.kind == TokenKind::Assignment)
         .expect("assignment token");
     assert!(!assignment.value.contains('\r'), "{tokens:?}");
-    // A CRLF heredoc still terminates on its own delimiter line.
+    // A CRLF heredoc still terminates on its own delimiter line, and the
+    // body keeps its CR verbatim (Lane AF, make_cmd.c:622 FASTCOPY; only
+    // the delimiter comparison strips it).
     let tokens = tokenize("cat <<EOF\r\nbody\r\nEOF\r\n");
     let body = tokens
         .iter()
         .find(|token| token.kind == TokenKind::HereDocBody)
         .map(|token| token.value.as_str());
-    assert_eq!(body, Some("body\n"));
+    assert_eq!(body, Some("body\r\n"));
 }
 
 /// On unix GNU keeps the `\r` as literal data (rubash#140): the delimiter

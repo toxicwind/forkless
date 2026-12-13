@@ -136,6 +136,58 @@ fn lone_carriage_return_without_newline_is_still_word_text() {
 }
 
 // ---------------------------------------------------------------------------
+// Lane AO (2026-12-13) — CR in word/data positions: probe battery verdict.
+// GNU citations: parse.y:2197 read_a_line (no CR branch; '\r' ordinary
+// word data, line ends only at '\n' parse.y:2309); subst.c:6682
+// read_comsub appends pipe bytes verbatim (subst.c:6759) and strips
+// trailing '\n' only (subst.c:6775) — the CR-before-LF pop is
+// `#ifdef __MSYS__` (subst.c:6788-6797), i.e. forkless's windows capture
+// trim mirrors MSYS-mode GNU (the niubash#120 product layer), it is not
+// a data-path strip bug. Binary pipe data passes through byte-exact
+// (probe c3: `printf 'a\\0b\\r\\nc' | cat | od` == GNU, sill
+// crlf-binary-pipe live PASS 2026-12-13; results.json's FAIL is stale).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn subst_lone_cr_is_word_data_both_layers() {
+    // alike-subst-lone-cr (d1): a lone trailing CR not followed by LF is
+    // preserved by read_comsub's newline strip on both layers.
+    let (stdout, stderr, code) = run_rubash(&[
+        "-c",
+        "x=$(printf 'a\\r'); printf '%s' \"${#x}\"",
+    ]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert_eq!(stdout, "2");
+}
+
+#[test]
+fn subst_cr_before_lf_platform_contract() {
+    // d2: `x=$(printf 'a\r\n')` — unix GNU keeps the CR (subst.c:6775
+    // strips '\n' only); windows applies the __MSYS__ CR pop
+    // (subst.c:6788) so native-tool CRLF captures compare equal (#120).
+    let (stdout, stderr, code) = run_rubash(&[
+        "-c",
+        "x=$(printf 'a\\r\\n'); printf '%s' \"${#x}\"",
+    ]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    if cfg!(windows) {
+        assert_eq!(stdout, "1", "MSYS-mode CR pop (subst.c:6788): {stdout:?}");
+    } else {
+        assert_eq!(stdout, "2", "GNU parity: {stdout:?}");
+    }
+}
+
+#[test]
+fn mid_token_cr_is_word_data_both_layers() {
+    // b1: a CR inside a word (not before LF) is word data everywhere —
+    // the windows line-tolerance strip only sees the physical line's
+    // trailing CR (lexer push_main_line), never mid-token bytes.
+    let (stdout, stderr, code) = run_rubash(&["-c", "x=$'a\\rb'; printf '%s' \"${#x}\""]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert_eq!(stdout, "3");
+}
+
+// ---------------------------------------------------------------------------
 // #107 — `bash -c` option parsing follows GNU "first non-option argument"
 // ---------------------------------------------------------------------------
 
