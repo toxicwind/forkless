@@ -111,6 +111,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &[],
     },
     FaceSpec {
+        name: "pstree",
+        version: "forkless pstree (native Windows enumeration)",
+        purpose: "Render the process tree from the ps snapshot (orphan roots, identical-leaf compaction, -p pids, -a arguments, -n numeric sort, PID subtree; no-such pid exits 0 silent).",
+        examples: &["pstree", "pstree -p", "pstree -p -n 1234", "pstree -a -p"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1],
+        stands_down_forms: &["-u/-T/-t thread and uid-change forms", "-g/-s/-l/-Z/-S/-G/-U highlight and namespace forms"],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",
@@ -170,6 +179,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 10);
+        assert_eq!(FACES.len(), 11);
     }
 }
