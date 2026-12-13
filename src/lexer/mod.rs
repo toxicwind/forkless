@@ -1218,27 +1218,32 @@ impl GroupScanFeeder {
         // Body lines never enter the logical-line mirror, so the gather's
         // pending text is no longer the mirror's twin (perf21 battery fusion).
         self.group_clean = false;
-        let body_line = if cfg!(windows) {
-            raw_line.strip_suffix('\r').unwrap_or(raw_line).to_string()
-        } else {
-            raw_line.to_string()
-        };
-        self.position += body_line.len() + 1;
+        // GNU make_here_document (make_cmd.c:512) copies each body line
+        // verbatim via FASTCOPY (make_cmd.c:622); read_a_line (parse.y:2197)
+        // has no CR branch, and heredoc_write (redir.c:402) writes the
+        // raw bytes. A trailing CR on a body line is therefore DATA on
+        // every platform — the windows command-line CRLF tolerance
+        // (niubash#106) must not strip it here. It is stripped only from
+        // the comparable form used for the delimiter test below (the
+        // header line already lost its CR to that tolerance, so an
+        // all-CRLF script's `EOF\r` line must still terminate, as GNU
+        // terminates when its unstripped header delimiter carries the
+        // CR, make_cmd.c:602). Position advances on the raw line.
+        self.position += raw_line.len() + 1;
         if counted {
             self.line_number += 1;
         }
-        let raw_line = body_line;
         let (found, found_with_warning) = {
             let awaiting = &mut self.awaiting_bodies[0];
             let mut comparable = if awaiting.delimiter.strip_tabs {
                 raw_line.trim_start_matches('\t').to_string()
             } else {
-                raw_line.clone()
+                raw_line.to_string()
             };
             if !awaiting.delimiter.quoted {
                 let trailing_slashes = raw_line.chars().rev().take_while(|ch| *ch == '\\').count();
                 if trailing_slashes % 2 == 1 {
-                    let mut continued = raw_line;
+                    let mut continued = raw_line.to_string();
                     continued.pop();
                     awaiting.continued_body_line.push_str(&continued);
                     return;
@@ -1248,18 +1253,30 @@ impl GroupScanFeeder {
                     comparable = std::mem::take(&mut awaiting.continued_body_line);
                 }
             }
+            // Delimiter-test form only: on windows the header line lost
+            // its CR to command-line CRLF tolerance, so an all-CRLF
+            // script's delimiter line carries one CR the token value
+            // lacks. Strip a single trailing CR for comparison; the
+            // body push below keeps `comparable` (CR verbatim).
+            let comparable_for_delim = if cfg!(windows) {
+                comparable
+                    .strip_suffix('\r')
+                    .map_or_else(|| comparable.clone(), |s| s.to_string())
+            } else {
+                comparable.clone()
+            };
             let value = awaiting.delimiter.value.clone();
             let allow_closing_paren = awaiting.delimiter.allow_closing_paren;
-            let strip_suffix_match = comparable
+            let strip_suffix_match = comparable_for_delim
                 .strip_suffix(')')
                 .is_some_and(|value| *value == awaiting.delimiter.value);
             let mut found = false;
             let mut found_with_warning = false;
-            if comparable == value {
+            if comparable_for_delim == value {
                 found = true;
             } else if allow_closing_paren
-                && comparable.starts_with(value.as_str())
-                && comparable[value.len()..].contains(')')
+                && comparable_for_delim.starts_with(value.as_str())
+                && comparable_for_delim[value.len()..].contains(')')
             {
                 found = true;
                 found_with_warning = true;
@@ -1267,8 +1284,8 @@ impl GroupScanFeeder {
                 found = true;
                 found_with_warning = true;
             } else if self.in_comsub
-                && comparable.starts_with(value.as_str())
-                && crate::executor::markers::strip_ifs_glue(&comparable[value.len()..])
+                && comparable_for_delim.starts_with(value.as_str())
+                && crate::executor::markers::strip_ifs_glue(&comparable_for_delim[value.len()..])
                     .trim()
                     .is_empty()
             {

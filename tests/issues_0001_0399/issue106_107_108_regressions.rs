@@ -9,10 +9,15 @@
 //! 5.3.0 rejects a CRLF `if` with a syntax error, rc 2, and keeps the
 //! '\r' in heredoc bodies and trailing words — WSL 5.3.0 verified bytes
 //! in #731). windows builds keep the #140 product tolerance: the shipped
-//! oh-my-niu bundle is 100% CRLF, so the trailing '\r' of a CRLF line is
-//! stripped before lexing and from heredoc bodies, cfg!(windows)-gated —
-//! a deliberate Windows product decision (rubash#140, niubash#120), not
-//! a GNU-parity claim. A strict-parity opt-in on Windows is a future
+//! oh-my-niu bundle is 100% CRLF, so the trailing '\r' of a CRLF command
+//! line is stripped before lexing (cfg!(windows)-gated) — a deliberate
+//! Windows product decision (rubash#140, niubash#120), not a GNU-parity
+//! claim. Heredoc BODY lines are the exception (Lane T/AF correction):
+//! GNU make_here_document copies them verbatim (make_cmd.c:512/622
+//! FASTCOPY; parse.y:2197 read_a_line has no CR branch), so a body's
+//! trailing '\r' is data on both layers; only the comparable delimiter
+//! test strips it (the header value already lost its CR). A
+//! strict-parity opt-in on Windows is a future
 //! enhancement, never a default flip. A lone '\r' not followed by '\n'
 //! is still ordinary word text on both.
 //!
@@ -49,12 +54,14 @@ fn write_crlf_script(rel_name: &str, body: &str) -> std::path::PathBuf {
 
 // ---------------------------------------------------------------------------
 // #106/#731 — CRLF scripts: a TWO-LAYER contract (owner ruling on #731,
-// 2026-10-18). windows = the #140 product tolerance (the CRLF compound
-// command parses; heredoc bodies come back clean of '\r'). unix = strict
-// GNU parity (WSL GNU 5.3.0 verified bytes: the CRLF `if` dies with
-// `syntax error: unexpected end of file from \`if' command on line 1`
-// (rc 2, empty stdout); the CRLF heredoc runs (the delimiter matches)
-// but every output line keeps its trailing '\r').
+// 2026-10-18, body clause corrected by Lane T/AF 2026-12-13). windows =
+// the #140 product tolerance (the CRLF compound command parses; the
+// heredoc delimiter test tolerates the CR, but heredoc BODIES keep
+// their trailing '\r' verbatim per make_cmd.c:622 FASTCOPY). unix =
+// strict GNU parity (WSL GNU 5.3.0 verified bytes: the CRLF `if` dies
+// with `syntax error: unexpected end of file from \`if' command on
+// line 1` (rc 2, empty stdout); the CRLF heredoc runs (the delimiter
+// matches) but every output line keeps its trailing '\r').
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -102,9 +109,11 @@ fn crlf_heredoc_body_platform_contract() {
     ]);
     let _ = fs::remove_file(&path);
     if cfg!(windows) {
-        // #140 tolerance: heredoc bodies come back clean of '\r'.
+        // #140 tolerance covers command lines and the delimiter test;
+        // the body is data (make_cmd.c:622 FASTCOPY): `hello\r` survives,
+        // while the `echo heredoc-done` command line loses its CR.
         assert_eq!(code, Some(0), "stderr: {stderr}");
-        assert_eq!(stdout, "hello\nheredoc-done\n");
+        assert_eq!(stdout, "hello\r\nheredoc-done\n");
     } else {
         // GNU parity: the delimiter matches but every line keeps '\r'
         // (WSL GNU 5.3.0: `hello\r\nheredoc-done\r\n`).

@@ -36,6 +36,66 @@ EOF"#,
 }
 
 #[test]
+fn crlf_heredoc_body_is_preserved_verbatim() {
+    // GNU make_cmd.c:512 make_here_document FASTCOPY (make_cmd.c:622)
+    // copies each read_a_line result verbatim (parse.y:2197 read_a_line
+    // has no CR branch); redir.c:402 heredoc_write writes raw bytes.
+    // A CR before LF in a BODY line is data, not line-ending syntax:
+    // `x\r\n` in the body must reach stdout as `x\r\n`. The command-line
+    // CRLF tolerance (niubash#106) applies to the header/delimiter
+    // comparison only, never to body bytes.
+    let script_path = "target/rubash-crlf-heredoc-body.sh";
+    std::fs::write(
+        script_path,
+        b"cat <<EOF\nx\r\nsecond\r\nEOF\necho after\n".as_slice(),
+    )
+    .expect("write CRLF heredoc body probe script");
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        .arg(script_path)
+        .output()
+        .expect("run CRLF heredoc body probe");
+    let _ = std::fs::remove_file(script_path);
+
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, b"x\r\nsecond\r\nafter\n".as_slice());
+    assert_eq!(output.stderr, "".as_bytes());
+}
+
+#[test]
+fn dash_heredoc_tab_kill_with_crlf_delimiter_terminates_and_preserves_cr() {
+    // <<- (make_cmd.c:587-597 kill_leading): leading tabs are killed on
+    // body and delimiter lines, but a CR data byte in the body survives.
+    // All-CRLF script: WSL GNU Bash 5.3 terminates on `\tEOF\r\n` because
+    // the header delimiter word itself carries the CR (make_cmd.c:602
+    // compares against redir_len including it); forkless strips CR on
+    // the command/header line (niubash#106), so the comparable delimiter
+    // test strips the trailing CR while the body keeps it verbatim.
+    let script_path = "target/rubash-crlf-heredoc-dash.sh";
+    std::fs::write(
+        script_path,
+        b"cat <<-EOF\r\n\tbodyline\r\n\tEOF\r\necho after\r\n".as_slice(),
+    )
+    .expect("write CRLF <<- heredoc probe script");
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        .arg(script_path)
+        .output()
+        .expect("run CRLF <<- heredoc probe");
+    let _ = std::fs::remove_file(script_path);
+
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, b"bodyline\r\nafter\n".as_slice());
+    assert_eq!(output.stderr, "".as_bytes());
+}
+
+#[test]
 fn unterminated_heredoc_with_backslash_newline_warns_at_last_physical_line() {
     // rubash#1028: file lines 1-5 arbitrary, `cat <<EOF` on line 6, body
     // `line1\` + `line2`, no terminator. GNU bash 5.3.20 prints the joined
