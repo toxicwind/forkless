@@ -121,6 +121,21 @@ edge `forkless-host -> forkless` (gate self-test 7/7, live rc=0).
 Host crate tests 5/5. Interactive line editing remains
 host-implemented per the niubash model (not duplicated here).
 
+## Slice 5 publish decision (2026-12-13)
+
+**Decision: publish to crates.io as `forkless` once maintainer token is
+provided; npm deferred until release binaries exist.** Rationale: name
+verified free (Slice 5 note); the crate is the distribution surface
+embedders actually consume (Session API + host crate), while npm would
+only wrap binaries that do not ship yet. Blockers are credential-side,
+not code-side: `cargo publish` needs the owner's crates.io token
+(never stored in-repo) and a `0.1.0`-style first release version
+decision (`1.5.6-forkless.0` is a fork-internal version — publish as-is
+or reset to `0.1.0` is the owner's call). CI workflows exist
+(ci/captain-census/code-size/contributors-sync); no publish workflow
+until the token decision lands. Recorded here so the gate is explicit,
+not silently absent.
+
 Integration triage (2026-12-13, full --tests run): lib suite green; the
 483-FAILED-line parallel run was environment noise, decomposed as:
 examples (10) = uninitialized third_party/bash submodule — fixed by
