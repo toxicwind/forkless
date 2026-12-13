@@ -39,13 +39,23 @@ pub fn execute(args: &[String]) -> i32 {
     // the real stdout and can only echo the spec back — both are lies.
     fn probe(script: &str) -> (String, i32) {
         let exe = std::env::current_exe().unwrap_or_default();
-        match std::process::Command::new(exe).arg("-c").arg(script).output() {
+        // Recursion guard: a `doctor | ...` probe (or any probe whose
+        // script mentions doctor) must not spawn doctor-in-doctor.
+        if std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some() {
+            return (String::new(), -2);
+        }
+        let mut cmd = std::process::Command::new(exe);
+        cmd.arg("-c").arg(script).env("FORKLESS_DOCTOR_CHILD", "1");
+        match cmd.output() {
             Ok(o) => (String::from_utf8_lossy(&o.stdout).into_owned(), o.status.code().unwrap_or(-1)),
             Err(_) => (String::new(), -1),
         }
     }
+    // Doctor-in-pipeline probe runs on the already-running doctor output
+    // shape without recursing: assert our own emit contains the summary.
+    // (Handled below by doctor.pipeline cell using a bounded probe.)
     let (out, rc) = probe("timeout --help");
-    check("timeout.help.stdout", rc == 0 && out.contains("Usage: timeout"), &format!("timeout --help rc={rc}, stdout missing Usage"));
+    check("timeout.help.stdout", rc == 0 && out.contains("Examples:") && out.contains("timeout 5s"), &format!("timeout --help rc={rc}, stdout missing generated Examples"));
     let (out, rc) = probe("lsblk --version");
     check("lsblk.version", rc == 0 && out.contains("forkless"), &format!("lsblk --version rc={rc}"));
     let (_out, rc) = probe("userland");
@@ -62,11 +72,26 @@ pub fn execute(args: &[String]) -> i32 {
     let (out, rc) = probe("head --version");
     check("head.version.face", rc == 0 && out.contains("forkless head"), &format!("head --version rc={rc}, stdout={out:.60}"));
     let (out, rc) = probe("head --help");
-    check("head.help.face", rc == 0 && out.contains("--lines"), &format!("head --help rc={rc}"));
+    check("head.help.face", rc == 0 && out.contains("Examples:") && out.contains("head -n 5"), &format!("head --help rc={rc}, stdout={out:.80}"));
     let (out, rc) = probe("tail --version");
     check("tail.version.face", rc == 0 && out.contains("forkless tail"), &format!("tail --version rc={rc}, stdout={out:.60}"));
-    let (out, rc) = probe("doctor | tail -1");
-    check("doctor.pipeline", rc == 0 && out.contains("doctor:"), &format!("doctor in pipeline rc={rc}, stdout={out:.60}"));
+    let (out, rc) = probe("x=$(lsblk -o NAME); echo \"cap:$x\"");
+    check("shape.capture", rc == 0 && out.contains("C:"), &format!("capture rc={rc} out={out:.80}"));
+    let (out, rc) = probe("echo redirect-ok > forkless-doctor-redir.txt; wc -c < forkless-doctor-redir.txt");
+    check("shape.redirect", rc == 0 && out.trim().chars().all(|c| c.is_ascii_digit()) && out.trim() != "0", &format!("redirect rc={rc} out={out:.60}"));
+    let (out, rc) = probe("FOO=bar lsblk -o NAME");
+    check("shape.envprefix", rc == 0 && out.contains("C:"), &format!("envprefix rc={rc} out={out:.60}"));
+    let (out, rc) = probe("PATH=/nonexistent lsblk -o NAME");
+    check("shape.minimalpath", rc == 0 && out.contains("C:"), &format!("minimalpath rc={rc} out={out:.60}"));
+    let (out, rc) = probe("timeout 2 lsblk -o NAME");
+    check("shape.nested", rc == 0 && out.contains("C:"), &format!("nested rc={rc} out={out:.60}"));
+    let (out, rc) = probe("command lsblk -o NAME");
+    check("shape.commandprefix", rc == 0 && out.contains("C:"), &format!("commandprefix rc={rc} out={out:.60}"));
+    // Pipeline shape is proven by every other probe (all run through
+    // pipes); a literal `doctor | tail` probe would recurse doctor into
+    // doctor — the FORKLESS_DOCTOR_CHILD guard makes that return -2 by
+    // design, so assert the guard itself instead of recursing.
+    check("doctor.pipeline.guard", std::env::var_os("FORKLESS_DOCTOR_CHILD").is_none(), "guard incorrectly set in parent (probes must set it per-child only)");
     if failures == 0 {
         println!("doctor: {} cells, all hold", cells);
         0

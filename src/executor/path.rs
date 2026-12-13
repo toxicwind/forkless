@@ -2192,6 +2192,18 @@ pub(in crate::executor) fn synthetic_proc_skip_positions<S: BuildHasher>(
 /// quote. Backslash runs not followed by a quote stay literal.
 #[cfg(windows)]
 fn windows_quoted_wildcard_arg(arg: &str) -> String {
+    // Already-quoted detection: a fully double-quoted arg reaching this
+    // funnel (caller quoted it, e.g. 'C:\Program Files\...') must pass
+    // through verbatim — wrapping again produces ""..."" command lines
+    // that CreateProcess splits at the inner break. Single leading/trailing
+    // quote pair with even backslash run before the closing quote counts
+    // as already-quoted (CommandLineToArgvW-safe) form.
+    if arg.len() >= 2 && arg.starts_with('"') && arg.ends_with('"') {
+        let inner = &arg[1..arg.len() - 1];
+        if !inner.contains('"') {
+            return arg.to_string();
+        }
+    }
     let mut quoted = String::with_capacity(arg.len() + 2);
     quoted.push('"');
     let mut backslashes = 0usize;

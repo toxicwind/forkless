@@ -57,7 +57,9 @@ pub fn parse(args: &[String]) -> Option<Opts> {
 }
 
 pub fn can_builtin(args: &[String]) -> bool {
-    parse(args).is_some()
+    // --help/--version are face-owned (generated from FaceSpec); refusing
+    // them here leaked to GNU head and broke the help/version contract.
+    args.iter().any(|a| a == "--help" || a == "--version") || parse(args).is_some()
 }
 
 /// Pure cut core (unit-tested): given lines, return kept lines plus the
@@ -134,6 +136,14 @@ fn run(opts: &Opts) -> i32 {
 }
 
 pub fn execute(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("head").unwrap()));
+        return 0;
+    }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("head").unwrap()));
+        return 0;
+    }
     if args.iter().any(|a| a == "--help") {
         println!("Usage: head [OPTION]... [FILE]...");
         println!("Print the first 10 lines of each FILE to standard output.");

@@ -1655,6 +1655,8 @@ impl Executor {
                 name,
                 not_found_message
             )?;
+            // Fluxling auto-step: close matches on stderr, never auto-run.
+            crate::executor::fluxling_hook::notify_failed(&name);
             self.finish_external_error(cmd, &stderr, 127)?;
             return Ok(());
         };

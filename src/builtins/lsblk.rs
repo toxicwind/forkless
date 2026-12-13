@@ -8,6 +8,14 @@
 //! -o columns error like GNU). `--version`/`--help` follow GNU faces.
 
 pub fn execute(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("lsblk").unwrap()));
+        return 0;
+    }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("lsblk").unwrap()));
+        return 0;
+    }
     if args.iter().any(|a| a == "--version") {
         println!("forkless lsblk (native Windows enumeration)");
         return 0;

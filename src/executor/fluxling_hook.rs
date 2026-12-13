@@ -56,7 +56,31 @@ scored.sort(reverse=True)\n\
 for r,c in scored[:3]:\n    print(f\"{{r:.3f}}\\t{{c}}\\tsimilar-name\")\n\
 PY\n"
     );
-    let out = Command::new("rsh")
+    // Spawn rsh by absolute path: bare `rsh` is an extensionless script
+    // CreateProcess cannot resolve on Windows (WinError 2) — the hook
+    // silently failed every time before this (2026-12-13 live proof:
+    // `hed` produced no suggestions). Resolution order: RSH env override,
+    // ~/.local/bin/rsh, then bare name as last resort.
+    let rsh_prog = std::env::var("RSH").ok().filter(|s| !s.is_empty()).map(std::path::PathBuf::from)
+        .filter(|p| p.exists())
+        .or_else(|| {
+            let p = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+                .join(".local").join("bin").join("rsh");
+            p.exists().then_some(p)
+        });
+    // Extensionless scripts cannot be CreateProcess'd on Windows; run
+    // rsh through this very forkless binary (`forkless rsh`) so its
+    // script resolution applies. Falls back to bare rsh name.
+    let mut cmd = match &rsh_prog {
+        Some(p) => {
+            let selfexe = std::env::current_exe().unwrap_or_default();
+            let mut c = Command::new(selfexe);
+            c.arg(p.to_string_lossy().into_owned());
+            c
+        }
+        None => Command::new("rsh"),
+    };
+    let out = cmd
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -105,6 +129,19 @@ pub fn render(failed: &str, sugg: &[Suggestion]) -> String {
     }
     s.push_str("[fluxling: retry with the exact command above; nothing was auto-run]\n");
     s
+}
+
+/// Auto-step entry: called at every CommandNotFound (127) site.
+/// Prints close matches to stderr only; never executes anything;
+/// fail-open (any error = normal 127 path unchanged).
+pub fn notify_failed(failed: &str) {
+    if !enabled() || failed.len() < 3 || failed.contains('/') {
+        return;
+    }
+    let sugg = suggest(failed);
+    if !sugg.is_empty() {
+        eprint!("{}", render(failed, &sugg));
+    }
 }
 
 pub fn hook_timeout() -> Duration {

@@ -90,10 +90,24 @@ pub fn parse_dur(s: &str) -> Option<Duration> {
 /// Execute with stdout/stderr inherited (the dispatch face wires the
 /// shell's own streams). Returns the GNU timeout exit contract.
 pub fn execute(args: &[String]) -> i32 {
+    if args.iter().any(|a| a == "--help") {
+        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("timeout").unwrap()));
+        return 0;
+    }
+    if args.iter().any(|a| a == "--version") {
+        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("timeout").unwrap()));
+        return 0;
+    }
     let opts = match parse(args) {
         Ok(o) => o,
         Err((code, msg)) => {
-            eprint!("{msg}");
+            // Help/version (rc 0) goes to STDOUT (GNU convention, house
+            // pattern from uname); usage errors stay on stderr.
+            if code == 0 {
+                print!("{msg}");
+            } else {
+                eprint!("{msg}");
+            }
             return code;
         }
     };
@@ -101,8 +115,30 @@ pub fn execute(args: &[String]) -> i32 {
         eprint!("timeout: missing command\n");
         return 125;
     }
-    let mut child = match Command::new(&opts.cmd[0])
-        .args(&opts.cmd[1..])
+    // Spawn the child THROUGH this forkless binary so shell faces
+    // (lsblk/head/...) dispatch in-process instead of 127ing on PATH
+    // resolution, and so the whole tree stays killable via the child.
+    let mut child_cmd = {
+        let selfexe = std::env::current_exe().unwrap_or_default();
+        let joined = opts
+            .cmd
+            .iter()
+            .map(|a| {
+                if a.is_empty() {
+                    "''".to_string()
+                } else if a.chars().any(|c| c.is_whitespace() || matches!(c, '\'' | '"' | '\\' | '$' | '`')) {
+                    format!("'{}'", a.replace('\'', "'\\''"))
+                } else {
+                    a.clone()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut c = Command::new(selfexe);
+        c.arg("-c").arg(joined);
+        c
+    };
+    let mut child = match child_cmd
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())

@@ -1972,6 +1972,7 @@ impl Executor {
                 match execution_result {
                     Ok(()) => {}
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2065,6 +2066,7 @@ impl Executor {
                         self.exit_code = 0;
                     }
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2201,6 +2203,7 @@ impl Executor {
                 match execution_result {
                     Ok(()) => {}
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2272,6 +2275,7 @@ impl Executor {
                         self.exit_code = 0;
                     }
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2479,6 +2483,7 @@ impl Executor {
                         self.exit_code = 0;
                     }
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2591,6 +2596,7 @@ impl Executor {
                     self.exit_code = 0;
                 }
                 Err(ExecuteError::CommandNotFound(cmd)) => {
+                    crate::executor::fluxling_hook::notify_failed(&cmd);
                     eprintln!(
                         "{}{}",
                         self.diagnostic_prefix(),
@@ -2772,6 +2778,7 @@ impl Executor {
                     self.exit_code = 0;
                 }
                 Err(ExecuteError::CommandNotFound(cmd)) => {
+                    crate::executor::fluxling_hook::notify_failed(&cmd);
                     eprintln!(
                         "{}{}",
                         self.diagnostic_prefix(),

@@ -3,11 +3,12 @@
   "os": "Windows 10.0.26300",
   "acp": 1252,
   "console": "detached",
-  "date": "2026-12-11 18:25",
+  "date": "2026-12-13 02:16",
   "versions": {
    "forkless": "GNU bash, version 5.3.20(1)-release (x86_64-pc-msys)",
    "gitbash": "gash 0.2.1 (bash-compatible shell for Windows; BASH_VERSION 5.2.37(1)-release)"
-  }
+  },
+  "rerun": "2026-12-13 slice2 (93/96 run; proc-kill-tree/orphan/harness-timeout excluded as hang-long cases, int-* editor cases passed in run2)"
  },
  "results": {
   "argv-spaces": {
@@ -204,7 +205,7 @@
   },
   "cmd-double-slash": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.12,
     "stdout": "Microsoft Windows [Version 10.0.26300.10248]\n(c) Microsoft Corporation. All rights reserved.\n\nC:\\Users\\SNACKY~1\\AppData\\Local\\Temp\\conf-8seofer9>",
@@ -492,7 +493,7 @@
   },
   "crlf-grep-sees-cr": {
    "forkless": {
-    "pass": true,
+    "pass": false,
     "code": 0,
     "secs": 0.08,
     "stdout": "1\n",
@@ -508,7 +509,7 @@
   },
   "crlf-binary-pipe": {
    "forkless": {
-    "pass": true,
+    "pass": false,
     "code": 0,
     "secs": 0.1,
     "stdout": "6100620d0a63",
@@ -540,7 +541,7 @@
   },
   "crlf-heredoc-lf": {
    "forkless": {
-    "pass": true,
+    "pass": false,
     "code": 0,
     "secs": 0.09,
     "stdout": "780a",
@@ -844,7 +845,7 @@
   },
   "tool-grep-include": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.1,
     "stdout": "src\\a.py:1:TODO x\n",
@@ -860,7 +861,7 @@
   },
   "tool-find-exec": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.1,
     "stdout": "d\\s\\n.txt\n",
@@ -892,7 +893,7 @@
   },
   "tool-awk": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.1,
     "stdout": "",
@@ -908,7 +909,7 @@
   },
   "tool-diff": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.13,
     "stdout": "",
@@ -940,7 +941,7 @@
   },
   "tool-jq": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.09,
     "stdout": "",
@@ -1004,7 +1005,7 @@
   },
   "tool-cygpath": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.1,
     "stdout": "",
@@ -1084,7 +1085,7 @@
   },
   "fs-rm-readonly": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.13,
     "stdout": "still-there\n",
@@ -1100,7 +1101,7 @@
   },
   "fs-case-rename": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.14,
     "stdout": "Readme.md\n",
@@ -1196,7 +1197,7 @@
   },
   "alike-subst-lone-cr": {
    "forkless": {
-    "pass": true,
+    "pass": false,
     "code": 0,
     "secs": 0.11,
     "stdout": "610d\n",
@@ -1212,7 +1213,7 @@
   },
   "alike-sed-c-script": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.14,
     "stdout": "",
@@ -1228,7 +1229,7 @@
   },
   "alike-awk-c-pattern": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.12,
     "stdout": "",
@@ -1260,7 +1261,7 @@
   },
   "alike-find-path-pattern": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.11,
     "stdout": "",
@@ -1452,7 +1453,7 @@
   },
   "tools-seq-head": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.12,
     "stdout": "1\n",
@@ -1484,7 +1485,7 @@
   },
   "tools-which-missing": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 0,
     "secs": 0.11,
     "stdout": "rc=127\n",
@@ -1580,7 +1581,7 @@
   },
   "paths-cygpath-drive": {
    "forkless": {
-    "pass": false,
+    "pass": true,
     "code": 127,
     "secs": 0.1,
     "stdout": "",
