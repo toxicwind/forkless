@@ -2337,9 +2337,7 @@ impl Executor {
             self.pipeline_stage_stderr_live = saved_stderr_live;
             self.pipeline_stage_dead_pipe = saved_dead_pipe;
             if crate::governor::stats().1 == propagated_before_stage {
-                crate::governor::note_producer_class(
-                    crate::governor::ProducerClass::ForklessChild,
-                );
+                crate::governor::note_producer_class(crate::governor::ProducerClass::ForklessChild);
             }
             let Some((mut next_input, mut next_stderr, mut next_status)) = dispatch_result? else {
                 super::shell_options::end_capture_timing();
@@ -10702,7 +10700,10 @@ mod inline_tr_tests {
                 "{standin} must claim PipelineStandIn"
             );
             assert!(
-                !Executor::builtin_decline_blocks_concurrent(true, pipeline_standin_claims(standin)),
+                !Executor::builtin_decline_blocks_concurrent(
+                    true,
+                    pipeline_standin_claims(standin)
+                ),
                 "{standin} must never be vetoed from concurrent admission"
             );
         }

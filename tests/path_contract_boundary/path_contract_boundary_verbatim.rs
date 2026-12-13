@@ -33,6 +33,107 @@
 use std::path::Path;
 use std::process::Command;
 
+fn winpath_scratch_dir(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("winpath-{tag}-{}", std::process::id()));
+    winpath_verbatim_remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn winpath_verbatim_remove_dir_all(dir: &Path) {
+    fn walk(p: &std::path::Path) {
+        if let Ok(rd) = std::fs::read_dir(p) {
+            for e in rd.flatten() {
+                let ep = e.path();
+                if ep.is_dir() {
+                    walk(&ep);
+                } else {
+                    let _ = std::fs::remove_file(&ep);
+                }
+            }
+        }
+        let _ = std::fs::remove_dir(p);
+    }
+    // \\?\ form so trailing-dot/space names are removable (checker only).
+    let v = std::path::PathBuf::from(format!(r"\\?\{}", dir.to_string_lossy()));
+    walk(&v);
+}
+
+fn run_rubash_cwd(script: &str, cwd: &Path) -> (Option<i32>, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        .args(["-c", script])
+        .current_dir(cwd)
+        .output()
+        .expect("spawn rubash");
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// CELL 09 (wingnu-09 / S3): trailing space/dot redirect targets must
+/// create TWO distinct files with distinct contents. Win32 CreateFile
+/// normalization strips trailing '.'/' ' unless the open emits the
+/// verbatim \\?\ form below word expansion (redir.c:298 anchor).
+#[test]
+fn cell09_trailing_dot_space_redirect_targets_stay_distinct() {
+    if !cfg!(windows) {
+        return;
+    }
+    let scratch = winpath_scratch_dir("cell09");
+    let (code, stdout, stderr) =
+        run_rubash_cwd("echo data > 'file.txt '; echo data2 > file.txt.", &scratch);
+    assert_eq!(code, Some(0), "stdout: {stdout} stderr: {stderr}");
+    let mut names: Vec<String> = std::fs::read_dir(&scratch)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        vec!["file.txt ".to_string(), "file.txt.".to_string()],
+        "trailing dot/space collapsed at Win32 open boundary: {names:?}"
+    );
+    // Checker reads by exact spelling via \\?\ (plumbing, not shell argv).
+    let space = std::path::PathBuf::from(format!(r"\\?\{}", scratch.join("file.txt ").display()));
+    let dot = std::path::PathBuf::from(format!(r"\\?\{}", scratch.join("file.txt.").display()));
+    assert_eq!(std::fs::read_to_string(&space).unwrap(), "data\n");
+    assert_eq!(std::fs::read_to_string(&dot).unwrap(), "data2\n");
+    winpath_verbatim_remove_dir_all(&scratch);
+}
+
+/// CELL 08-label (wingnu-08 / S3): AUX/PRN/COM1/LPT1 redirect targets get
+/// a labelled refusal naming the device, rc != 0; NUL keeps device
+/// semantics (sink, rc 0).
+#[test]
+fn cell08_dos_device_redirect_targets_refused_by_name() {
+    if !cfg!(windows) {
+        return;
+    }
+    let scratch = winpath_scratch_dir("cell08");
+    for dev in ["AUX", "PRN", "COM1", "LPT1"] {
+        let (code, stdout, stderr) =
+            run_rubash_cwd(&format!("echo hi > {dev}; echo rc:$?"), &scratch);
+        assert_eq!(code, Some(0), "{dev} stdout: {stdout} stderr: {stderr}");
+        assert!(
+            stdout.contains("rc:1") || code != Some(0),
+            "{dev} not refused rc!=0: stdout={stdout:?} stderr={stderr:?}"
+        );
+        assert!(
+            stderr.to_ascii_uppercase().contains(dev),
+            "{dev} refusal does not name the device: stderr={stderr:?} stdout={stdout:?}"
+        );
+    }
+    let (code, stdout, _stderr) = run_rubash_cwd("echo hi > NUL; echo rc:$?", &scratch);
+    assert_eq!(code, Some(0), "NUL stdout: {stdout}");
+    assert!(
+        stdout.contains("rc:0"),
+        "NUL lost device semantics: {stdout:?}"
+    );
+    winpath_verbatim_remove_dir_all(&scratch);
+}
+
 fn run_rubash(script: &str) -> (Option<i32>, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .args(["-c", script])

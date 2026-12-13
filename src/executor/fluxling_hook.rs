@@ -115,13 +115,27 @@ PY\n"
     // own failed lookups take the plain 127 path. Legacy depth env
     // written alongside for pre-governor parent/child pairs.
     let lineage = crate::governor::current_lineage();
-    let lease = match crate::governor::admit(
+    // M1 bounded replan: a Waiting verdict (pacemaker refill) gets
+    // exactly one retry after its refill hint (capped); Forbidden
+    // or a second Waiting takes the plain no-suggestion path.
+    let lease = match crate::governor::admit_verdict(
         crate::governor::SpawnKind::HookLookup,
         "rsh-suggest",
         &lineage,
     ) {
-        Ok(lease) => lease,
-        Err(_) => return Vec::new(),
+        crate::governor::AdmitVerdict::Ready(lease) => lease,
+        crate::governor::AdmitVerdict::Waiting { retry_after_ms, .. } => {
+            std::thread::sleep(std::time::Duration::from_millis(retry_after_ms.min(250)));
+            match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::HookLookup,
+                "rsh-suggest",
+                &lineage,
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => lease,
+                _ => return Vec::new(),
+            }
+        }
+        crate::governor::AdmitVerdict::Forbidden(_) => return Vec::new(),
     };
     cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
     cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", lease.depth().to_string());

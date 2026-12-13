@@ -55,7 +55,7 @@ fn ntstatus_signal(raw: u32) -> Option<i32> {
     match raw {
         0xC000_0005 | 0xC000_00FD => Some(11), // ACCESS_VIOLATION, STACK_OVERFLOW
         0xC000_001D => Some(4),                // ILLEGAL_INSTRUCTION
-        0xC000_0094 | 0xC000_0095 => Some(8),   // INTEGER_DIVIDE_BY_ZERO, INTEGER_OVERFLOW
+        0xC000_0094 | 0xC000_0095 => Some(8),  // INTEGER_DIVIDE_BY_ZERO, INTEGER_OVERFLOW
         _ => None,
     }
 }

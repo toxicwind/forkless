@@ -162,19 +162,52 @@ fn subst_lone_cr_is_word_data_both_layers() {
 
 #[test]
 fn subst_cr_before_lf_platform_contract() {
-    // d2: `x=$(printf 'a\r\n')` — unix GNU keeps the CR (subst.c:6775
-    // strips '\n' only); windows applies the __MSYS__ CR pop
-    // (subst.c:6788) so native-tool CRLF captures compare equal (#120).
+    // d2 (O8-S2 producer distinction): `x=$(printf 'a\r\n')` — printf
+    // is a forkless BUILTIN producer (LF-canonical), so its CR is data
+    // on every platform (GNU subst.c:6775 strips '\n' only; cr-816
+    // NIT-2 closed). The __MSYS__ CR pop (subst.c:6788, #120 relief)
+    // now applies ONLY to Native (.exe) producers via
+    // ProducerClass-tagged capture trim — pinned in
+    // substitution_metadata::readback_producer_distinction_*.
     let (stdout, stderr, code) = run_rubash(&[
         "-c",
         "x=$(printf 'a\\r\\n'); printf '%s' \"${#x}\"",
     ]);
     assert_eq!(code, Some(0), "stderr: {stderr}");
-    if cfg!(windows) {
-        assert_eq!(stdout, "1", "MSYS-mode CR pop (subst.c:6788): {stdout:?}");
-    } else {
-        assert_eq!(stdout, "2", "GNU parity: {stdout:?}");
+    assert_eq!(stdout, "2", "builtin producer keeps CR (GNU parity): {stdout:?}");
+}
+
+/// O8-S2 native side of the distinction above: a Native (.exe)
+/// producer's CRLF pair is still compensated at capture AND at `read`
+/// (#120 relief, subst.c:6788 __MSYS__ branch mirrored for native
+/// producers only). Gated on the owned coreutils printf.exe.
+#[test]
+fn subst_cr_before_lf_native_producer_compensated() {
+    if !cfg!(windows) {
+        return;
     }
+    let printf_exe = "C:/Program Files/coreutils/bin/printf.exe";
+    if !Path::new(printf_exe).exists() {
+        return;
+    }
+    let (stdout, stderr, code) = run_rubash(&[
+        "-c",
+        "x=$(\"/c/Program Files/coreutils/bin/printf.exe\" 'a\\r\\n'); printf '%s' \"${#x}\"",
+    ]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert_eq!(
+        stdout, "1",
+        "Native producer capture compensated (#120): {stdout:?}"
+    );
+    let (stdout, stderr, code) = run_rubash(&[
+        "-c",
+        "\"/c/Program Files/coreutils/bin/printf.exe\" 'x\\r\\n' | { read v; printf '%s' \"${#v}\"; }",
+    ]);
+    assert_eq!(code, Some(0), "stderr: {stderr}");
+    assert_eq!(
+        stdout, "1",
+        "Native producer read compensated: {stdout:?}"
+    );
 }
 
 #[test]

@@ -287,6 +287,11 @@ pub enum DenyReason {
     /// after first admission... it CAN, which is why this is an
     /// embedder opt-out, not a runtime control).
     Disabled,
+    /// Proof-carrying divergence (B1): the presented parent lineage
+    /// and the live in-process stack lineage disagree at equal depth
+    /// (same depth, different causal head) — forged token or
+    /// shared-evidence split. Terminal.
+    LineageDivergence { kind: &'static str },
 }
 
 impl DenyReason {
@@ -296,6 +301,7 @@ impl DenyReason {
             DenyReason::DepthCap { .. } => "depth-cap",
             DenyReason::BudgetExhausted { .. } => "budget-exhausted",
             DenyReason::Disabled => "disabled",
+            DenyReason::LineageDivergence { .. } => "lineage-divergence",
             DenyReason::Internal => "internal",
             DenyReason::StaleEpoch { .. } => "stale-epoch",
         }
@@ -514,6 +520,72 @@ pub fn parse_token(token: &str) -> Option<Lineage> {
     })
 }
 
+/// Which side of a hedge won commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HedgeWinner {
+    Primary,
+    Fallback,
+}
+
+impl HedgeWinner {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HedgeWinner::Primary => "primary",
+            HedgeWinner::Fallback => "fallback",
+        }
+    }
+}
+
+/// Why a hedge commit was refused. Typed like `DenyReason`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HedgeCommitError {
+    /// No hedge with this id (never admitted, or test reset).
+    UnknownHedge { id: u64 },
+    /// Hedge already committed (first-valid-wins is terminal;
+    /// fluxling losers abort, they do not re-decide).
+    AlreadyCommitted { id: u64, winner: HedgeWinner },
+    /// Winner side has no lease (e.g. commit Primary when the
+    /// primary admission was Waiting and only the fallback was
+    /// pre-propagated).
+    NoLeaseOnSide { id: u64, winner: HedgeWinner },
+    /// Fallback commit needs bucket tokens it does not have yet;
+    /// the hedge stays open and the caller may retry after the
+    /// refill hint (bounded replan, no authorization expansion).
+    Waiting { id: u64, retry_after_ms: u64 },
+    /// Governor unavailable on this thread (fail-closed).
+    Internal,
+}
+
+#[derive(Debug, Clone)]
+struct HedgeRecord {
+    lane: String,
+    epoch: u64,
+    kind: SpawnKind,
+    primary: Option<Lease>,
+    fallback: Option<Lease>,
+    committed: Option<HedgeWinner>,
+}
+
+/// A speculative hedged admission (GMAX): the primary lease is
+/// charged and ready now; the fallback lease is PRE-PROPAGATED
+/// (depth/cycle checked, token minted) but uncharged and
+/// unexecuted until `hedge_commit(Fallback)`. Mirrors the
+/// fluxling hedge contract (fluxling_model_new.ts:5-10,71-103):
+/// healthy primary costs exactly one completion; slow/dead
+/// primary is bounded by the backup already in flight; first
+/// valid completion wins and losers abort. `primary` is `None`
+/// when its admission was `Waiting` (budget) — the fallback is
+/// still pre-propagated so failover needs no second admission
+/// round-trip.
+#[derive(Debug, Clone)]
+pub struct HedgeLease {
+    pub id: u64,
+    pub lane: String,
+    pub epoch: u64,
+    pub primary: Option<Lease>,
+    pub fallback: Option<Lease>,
+}
+
 #[derive(Debug)]
 pub struct Governor {
     seq: u64,
@@ -528,6 +600,10 @@ pub struct Governor {
     /// Current epoch per lane (G1 fencing registry; squawk
     /// LeaseStore claims shape). Bumped only by `claim_lane`.
     lane_epochs: HashMap<String, u64>,
+    /// Open/committed hedge records by hedge id (GMAX layer).
+    hedges: HashMap<u64, HedgeRecord>,
+    /// Hedge id allocator (separate from lease seq space).
+    hedge_seq: u64,
     images_by_hash: HashMap<u64, String>,
     bucket_tokens: i64,
     bucket_last_ms: u64,
@@ -541,6 +617,10 @@ pub struct Governor {
     last_producer: Option<ProducerClass>,
     /// Live in-process lineage stack (ENOEXEC re-entry chain).
     stack: Vec<Lease>,
+    /// B2 bandit stats per SpawnKind index: (scans, hits) of the
+    /// expensive ancestor-image scan. Script-producer kinds are
+    /// seeded (64,64) — their prior says the scan always pays.
+    scan_stats: [(u64, u64); 5],
 }
 
 impl Default for Governor {
@@ -556,12 +636,18 @@ impl Default for Governor {
             denied_budget: 0,
             denied_stale_epoch: 0,
             lane_epochs: HashMap::new(),
+            hedges: HashMap::new(),
+            hedge_seq: 0,
             images_by_hash: HashMap::new(),
             bucket_tokens: BUCKET_CAPACITY,
             bucket_last_ms: 0,
             bucket_frozen: false,
             last_producer: None,
             stack: Vec::new(),
+            // Index order: External, InternalStage, ShellWrap,
+            // HookLookup, EnoexecReentry. ShellWrap/EnoexecReentry
+            // are Script producers — seeded always-scan priors.
+            scan_stats: [(0, 0), (0, 0), (64, 64), (0, 0), (64, 64)],
         }
     }
 }
@@ -629,6 +715,35 @@ fn pacemaker_try(st: &mut Governor, weight: u64) -> Result<(), u64> {
 
 fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
     pacemaker_try(st, weight).is_ok()
+}
+
+fn kind_index(kind: SpawnKind) -> usize {
+    match kind {
+        SpawnKind::External => 0,
+        SpawnKind::InternalStage => 1,
+        SpawnKind::ShellWrap => 2,
+        SpawnKind::HookLookup => 3,
+        SpawnKind::EnoexecReentry => 4,
+    }
+}
+
+/// B2 adaptive verification (bandit): scan while exploring (first
+/// 64 admissions per kind), then exploit only when measured scan
+/// yield is at least 1/16 — checks ranked by expected error
+/// reduction from observed outcomes, not by a static class list
+/// (arXiv:2611.28173). Script kinds carry seeded always-scan
+/// priors in `Governor::default`.
+fn scan_decision(st: &Governor, kind: SpawnKind) -> bool {
+    let (scans, hits) = st.scan_stats[kind_index(kind)];
+    scans < 64 || hits.saturating_mul(16) >= scans
+}
+
+fn scan_record(st: &mut Governor, kind: SpawnKind, hit: bool) {
+    let slot = &mut st.scan_stats[kind_index(kind)];
+    slot.0 += 1;
+    if hit {
+        slot.1 += 1;
+    }
 }
 
 /// Milliseconds until `deficit` tokens refill at the sustained rate
@@ -744,6 +859,35 @@ pub fn stale_epoch_denials() -> u64 {
     with_governor(|st| st.denied_stale_epoch).unwrap_or(0)
 }
 
+/// Shared epoch-fence check (G1/GMAX): `Err(StaleEpoch)` when
+/// `epoch` is not the lane's current epoch (counted + ledgered
+/// here so every lane admission path fences identically).
+fn lane_fence(
+    st: &mut Governor,
+    lane: &str,
+    epoch: u64,
+    kind: SpawnKind,
+) -> Result<(), DenyReason> {
+    let current = st.lane_epochs.get(lane).copied();
+    if current == Some(epoch) {
+        return Ok(());
+    }
+    st.denied_stale_epoch += 1;
+    let cur = current.unwrap_or(0);
+    ledger_append(&format!(
+        "{{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
+        kind.as_str(),
+        lane.replace('\\', "\\\\").replace('"', "\\\""),
+        epoch,
+        cur
+    ));
+    Err(DenyReason::StaleEpoch {
+        lane: lane.to_string(),
+        epoch,
+        current: cur,
+    })
+}
+
 /// Lane-admission (G1): like [`admit_verdict`], but the spawn must
 /// present the lane's CURRENT epoch. A superseded epoch (a newer
 /// `claim_lane` fenced this generation — the zombie-lane shape
@@ -760,22 +904,8 @@ pub fn admit_with_lane_verdict(
 ) -> AdmitVerdict {
     match GOVERNOR.try_with(|g| match g.try_borrow_mut() {
         Ok(mut guard) => {
-            let current = guard.lane_epochs.get(lane).copied();
-            if current != Some(epoch) {
-                guard.denied_stale_epoch += 1;
-                let cur = current.unwrap_or(0);
-                ledger_append(&format!(
-                    "{{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
-                    kind.as_str(),
-                    lane.replace('\\', "\\\\").replace('"', "\\\""),
-                    epoch,
-                    cur
-                ));
-                return AdmitVerdict::Forbidden(DenyReason::StaleEpoch {
-                    lane: lane.to_string(),
-                    epoch,
-                    current: cur,
-                });
+            if let Err(reason) = lane_fence(&mut guard, lane, epoch, kind) {
+                return AdmitVerdict::Forbidden(reason);
             }
             admit_inner_verdict(
                 &mut guard,
@@ -808,12 +938,208 @@ pub fn admit_with_lane(
     }
 }
 
+/// GMAX hedged admission: fence-check the lane epoch, admit the
+/// primary now (charged), and PRE-PROPAGATE the fallback
+/// (uncharged, unexecuted) so failover is a commit, not a second
+/// admission. Primary `Waiting` (budget) yields `primary: None`
+/// with the fallback still pre-propagated — the fluxling shape:
+/// fallbacks launch on primary failure instead of queueing behind
+/// it. `Forbidden` on the primary aborts the hedge (typed deny).
+/// Fail-closed `Internal` on governor re-entry, like `admit`.
+pub fn hedge_admit(
+    kind: SpawnKind,
+    primary_image: &str,
+    fallback_image: Option<&str>,
+    parent: &Lineage,
+    lane: &str,
+    epoch: u64,
+) -> Result<HedgeLease, DenyReason> {
+    let result = GOVERNOR.try_with(|g| match g.try_borrow_mut() {
+        Ok(mut guard) => {
+            let st = &mut guard;
+            lane_fence(st, lane, epoch, kind)?;
+            let lane_epoch = Some((lane.to_string(), epoch));
+            let primary = match admit_inner_verdict_charged(
+                st,
+                kind,
+                primary_image,
+                parent,
+                lane_epoch.clone(),
+                true,
+            ) {
+                AdmitVerdict::Ready(lease) => Some(lease),
+                // Budget-Waiting primary: hedge survives on the
+                // pre-propagated fallback alone (no queueing).
+                AdmitVerdict::Waiting { .. } => None,
+                AdmitVerdict::Forbidden(reason) => return Err(reason),
+            };
+            let fallback = fallback_image.and_then(|img| {
+                match admit_inner_verdict_charged(
+                    st,
+                    kind,
+                    img,
+                    parent,
+                    lane_epoch.clone(),
+                    false,
+                ) {
+                    AdmitVerdict::Ready(lease) => Some(lease),
+                    AdmitVerdict::Waiting { .. } => None,
+                    AdmitVerdict::Forbidden(reason) => {
+                        ledger_append(&format!(
+                            "{{\"event\":\"hedge.fallback-denied\",\"reason\":\"{}\",\"kind\":\"{}\",\"lane\":\"{}\"}}",
+                            reason.as_str(),
+                            kind.as_str(),
+                            lane.replace('\\', "\\\\").replace('"', "\\\"")
+                        ));
+                        None
+                    }
+                }
+            });
+            st.hedge_seq += 1;
+            let id = st.hedge_seq;
+            st.hedges.insert(
+                id,
+                HedgeRecord {
+                    lane: lane.to_string(),
+                    epoch,
+                    kind,
+                    primary: primary.clone(),
+                    fallback: fallback.clone(),
+                    committed: None,
+                },
+            );
+            ledger_append(&format!(
+                "{{\"event\":\"hedge.admitted\",\"id\":{},\"lane\":\"{}\",\"epoch\":{},\"primary_seq\":{},\"fallback_seq\":{}}}",
+                id,
+                lane.replace('\\', "\\\\").replace('"', "\\\""),
+                epoch,
+                primary.as_ref().map(|l| l.seq).unwrap_or(0),
+                fallback.as_ref().map(|l| l.seq).unwrap_or(0)
+            ));
+            Ok(HedgeLease {
+                id,
+                lane: lane.to_string(),
+                epoch,
+                primary,
+                fallback,
+            })
+        }
+        Err(_) => Err(DenyReason::Internal),
+    });
+    match result {
+        Ok(r) => r,
+        Err(_) => Err(DenyReason::Internal),
+    }
+}
+
+/// GMAX hedge commit: first valid completion wins. Marks the
+/// winner executed (charging the bucket NOW if the fallback won —
+/// the speculative path was free until it became real), then
+/// fences the loser generation by bumping the lane epoch
+/// (squawk recover shape): every later admission under the old
+/// epoch — including the loser's — is `StaleEpoch`. Returns the
+/// lane's new current epoch (the winner generation continues
+/// under it). Double-commit is refused; the hedge is terminal.
+pub fn hedge_commit(id: u64, winner: HedgeWinner) -> Result<u64, HedgeCommitError> {
+    let result = GOVERNOR.try_with(|g| match g.try_borrow_mut() {
+        Ok(mut guard) => {
+            let st = &mut guard;
+            let (lane, kind, primary, fallback, committed) = {
+                let rec = st.hedges.get(&id).ok_or(HedgeCommitError::UnknownHedge { id })?;
+                (
+                    rec.lane.clone(),
+                    rec.kind,
+                    rec.primary.clone(),
+                    rec.fallback.clone(),
+                    rec.committed,
+                )
+            };
+            if let Some(prev) = committed {
+                return Err(HedgeCommitError::AlreadyCommitted { id, winner: prev });
+            }
+            let (winner_lease, loser_seq) = match winner {
+                HedgeWinner::Primary => (
+                    primary
+                        .clone()
+                        .ok_or(HedgeCommitError::NoLeaseOnSide { id, winner })?,
+                    fallback.as_ref().map(|l| l.seq),
+                ),
+                HedgeWinner::Fallback => (
+                    fallback
+                        .clone()
+                        .ok_or(HedgeCommitError::NoLeaseOnSide { id, winner })?,
+                    primary.as_ref().map(|l| l.seq),
+                ),
+            };
+            if winner == HedgeWinner::Fallback {
+                if let Err(deficit) = pacemaker_try(st, kind.weight()) {
+                    return Err(HedgeCommitError::Waiting {
+                        id,
+                        retry_after_ms: retry_after_ms(deficit),
+                    });
+                }
+            }
+            mark_executed_inner(st, &winner_lease);
+            if let Some(rec) = st.hedges.get_mut(&id) {
+                rec.committed = Some(winner);
+            }
+            // Fence the loser generation (recover-bump), and record
+            // the boundary in the same audit vocabulary as claims.
+            let new_epoch = {
+                let entry = st.lane_epochs.entry(lane.clone()).or_insert(0);
+                *entry += 1;
+                *entry
+            };
+            ledger_append(&format!(
+                "{{\"event\":\"hedge.committed\",\"id\":{},\"winner\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
+                id,
+                winner.as_str(),
+                lane.replace('\\', "\\\\").replace('"', "\\\""),
+                winner_lease
+                    .lane_epoch
+                    .as_ref()
+                    .map(|(_, e)| *e)
+                    .unwrap_or(0),
+                new_epoch
+            ));
+            ledger_append(&format!(
+                "{{\"event\":\"hedge.fenced\",\"id\":{},\"loser_seq\":{},\"lane\":\"{}\",\"current\":{}}}",
+                id,
+                loser_seq.unwrap_or(0),
+                lane.replace('\\', "\\\\").replace('"', "\\\""),
+                new_epoch
+            ));
+            Ok(new_epoch)
+        }
+        Err(_) => Err(HedgeCommitError::Internal),
+    });
+    match result {
+        Ok(r) => r,
+        Err(_) => Err(HedgeCommitError::Internal),
+    }
+}
+
 fn admit_inner_verdict(
     st: &mut Governor,
     kind: SpawnKind,
     image: &str,
     parent: &Lineage,
     lane_epoch: Option<(String, u64)>,
+) -> AdmitVerdict {
+    admit_inner_verdict_charged(st, kind, image, parent, lane_epoch, true)
+}
+
+/// `charge=false` is the GMAX hedge fallback path: depth/cycle
+/// checks and lease minting run, but the pacemaker is NOT charged
+/// (the fallback is speculative — fluxling backups in flight cost
+/// nothing unless they win). Commit charges via `pacemaker_try`.
+fn admit_inner_verdict_charged(
+    st: &mut Governor,
+    kind: SpawnKind,
+    image: &str,
+    parent: &Lineage,
+    lane_epoch: Option<(String, u64)>,
+    charge: bool,
 ) -> AdmitVerdict {
     st.requested += 1;
     if governor_disabled() {
@@ -874,15 +1200,32 @@ fn admit_inner_verdict(
             cap: kind.depth_cap(),
         });
     }
+    // B1 proof-carrying lineage: when an in-process stack exists,
+    // the presented parent lineage must agree with the stack top.
+    // Same depth with a different causal head = forged token or
+    // shared-evidence split (the 2611.28173 failure shape). Fresh
+    // processes (empty stack) verify against the token alone.
+    if let Some(top) = st.stack.last() {
+        if parent.depth == top.depth
+            && parent.head_hash != 0
+            && top.event_hash != 0
+            && parent.head_hash != top.event_hash
+        {
+            ledger_append(&format!(
+                "{{\"event\":\"deny\",\"reason\":\"lineage-divergence\",\"kind\":\"{}\",\"depth\":{}}}",
+                kind.as_str(),
+                depth
+            ));
+            return AdmitVerdict::Forbidden(DenyReason::LineageDivergence {
+                kind: kind.as_str(),
+            });
+        }
+    }
     if kind.cycle_checked() {
-        // M2 selective verification (ranked by expected error
-        // reduction, arXiv:2611.28173): the cheap ancestor-hash
-        // registry check always runs; the expensive formatted
-        // image-list scan runs only for shared-failure-prone
-        // producers (Script: ShellWrap/EnoexecReentry) whose inputs
-        // share the script evidence channel. ForklessChild producers
-        // (HookLookup/InternalStage) skip the scan — same-verdict
-        // agreement on shared evidence is not corroboration.
+        // B2 adaptive verification: the cheap ancestor-hash registry
+        // check always runs; the expensive formatted image-list scan
+        // runs when the per-kind bandit says it pays (explore first
+        // 64, then yield >= 1/16; Script kinds seeded always-scan).
         let mut ancestor_hashes: Vec<u64> = parent.ancestors.clone();
         if parent.head_hash != 0 {
             ancestor_hashes.push(parent.head_hash);
@@ -891,13 +1234,15 @@ fn admit_inner_verdict(
         let cheap_hit = ancestor_hashes
             .iter()
             .any(|h| st.images_by_hash.get(h).is_some_and(|img| img == image));
-        let selective_scan =
-            ProducerClass::for_spawn(kind, image) == ProducerClass::Script;
-        let scan_hit = selective_scan
+        let scan_runs = scan_decision(st, kind);
+        let scan_hit = scan_runs
             && parent
                 .ancestor_images
                 .iter()
                 .any(|img| img == image || img == &format!("#{this_image_hash}"));
+        if scan_runs {
+            scan_record(st, kind, scan_hit);
+        }
         let is_cycle = cheap_hit || scan_hit;
         if is_cycle {
             st.denied_cycle += 1;
@@ -913,18 +1258,20 @@ fn admit_inner_verdict(
             });
         }
     }
-    if let Err(deficit) = pacemaker_try(st, kind.weight()) {
-        st.denied_budget += 1;
-        let wait = retry_after_ms(deficit);
-        ledger_append(&format!(
-            "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{}}}",
-            kind.as_str(), wait
-        ));
-        return AdmitVerdict::Waiting {
-            kind: kind.as_str(),
-            retry_after_ms: wait,
-            obligation: "pacemaker-bucket",
-        };
+    if charge {
+        if let Err(deficit) = pacemaker_try(st, kind.weight()) {
+            st.denied_budget += 1;
+            let wait = retry_after_ms(deficit);
+            ledger_append(&format!(
+                "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{}}}",
+                kind.as_str(), wait
+            ));
+            return AdmitVerdict::Waiting {
+                kind: kind.as_str(),
+                retry_after_ms: wait,
+                obligation: "pacemaker-bucket",
+            };
+        }
     }
     st.seq += 1;
     let seq = st.seq;
@@ -1018,8 +1365,7 @@ pub fn audit_ledger_at(path: &std::path::Path) -> Vec<(String, u64)> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
-    let mut counts: std::collections::BTreeMap<String, u64> =
-        std::collections::BTreeMap::new();
+    let mut counts: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
     for line in text.lines() {
         if let Some(key) = audit_key(line) {
             *counts.entry(key).or_insert(0) += 1;
@@ -1031,11 +1377,7 @@ pub fn audit_ledger_at(path: &std::path::Path) -> Vec<(String, u64)> {
 fn audit_key(line: &str) -> Option<String> {
     // Ledger lines are governor-written JSON; parse by key split.
     if line.contains("\"event\":\"waiting\"") {
-        let obligation = line
-            .split("\"obligation\":\"")
-            .nth(1)?
-            .split('"')
-            .next()?;
+        let obligation = line.split("\"obligation\":\"").nth(1)?.split('"').next()?;
         return Some(format!("waiting:{obligation}"));
     }
     if !line.contains("\"event\":\"deny\"") {
@@ -1055,10 +1397,33 @@ pub fn audit_ledger() -> Vec<(String, u64)> {
     }
 }
 
+/// B3 gossip digest: audit aggregates rendered as squawk-ready
+/// axiom-candidate lines. The fleet IS the daemon (no central
+/// process): any agent posts this digest; captains freeze reviewed
+/// candidates into the axiom table (B4). Counts upward only —
+/// raw ledger lines never flood the channel.
+pub fn gossip_digest_at(path: &std::path::Path) -> Vec<String> {
+    audit_ledger_at(path)
+        .into_iter()
+        .map(|(key, count)| format!("GOVERNOR-GOSSIP axiom-candidate {key} count={count}"))
+        .collect()
+}
+
 /// Test-only reset of the process governor state.
 #[cfg(test)]
 pub fn reset_for_test() {
     let _ = with_governor(|st| *st = Governor::default());
+}
+
+/// Test-only counterpart of `freeze_budget_exhausted_for_test`:
+/// refill to capacity and unfreeze (hedge fallback-commit path).
+#[cfg(test)]
+pub fn unfreeze_budget_for_test() {
+    let _ = with_governor(|st| {
+        st.bucket_tokens = BUCKET_CAPACITY;
+        st.bucket_last_ms = now_ms();
+        st.bucket_frozen = false;
+    });
 }
 
 /// Test-only: freeze the pacemaker bucket at zero (and stop refill)
@@ -1104,11 +1469,10 @@ mod tests {
     }
 
     #[test]
-    fn selective_verification_scans_only_script_producers() {
-        // M2: the expensive image scan runs only for Script
-        // producers. Same ancestor-image evidence: ForklessChild
-        // (InternalStage) admits on the cheap hash check alone,
-        // Script (ShellWrap) is cycle-denied by the scan.
+    fn bandit_verification_explores_then_exploits_by_yield() {
+        // B2: the expensive scan is bandit-gated. Script kinds carry
+        // seeded always-scan priors; other kinds explore (scans run,
+        // hits recorded), then exploit only at yield >= 1/16.
         reset_for_test();
         let parent = Lineage {
             depth: 1,
@@ -1116,14 +1480,103 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
         };
-        assert!(matches!(
-            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
-            AdmitVerdict::Ready(_)
-        ));
+        // ShellWrap prior: scan runs immediately -> cycle deny.
         assert!(matches!(
             admit_verdict(SpawnKind::ShellWrap, "victim-image", &parent),
             AdmitVerdict::Forbidden(DenyReason::Cycle { .. })
         ));
+        // InternalStage exploration: first scans run and pay here.
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
+            AdmitVerdict::Forbidden(DenyReason::Cycle { .. })
+        ));
+        reset_for_test();
+        // 64 clean explorations (zero yield) -> exploit turns the
+        // scan off: victim image now admits on the cheap check.
+        let clean = Lineage {
+            depth: 1,
+            head_hash: 0,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+        };
+        for i in 0..64 {
+            let img = format!("clean-{i}");
+            assert!(matches!(
+                admit_verdict(SpawnKind::InternalStage, &img, &clean),
+                AdmitVerdict::Ready(_)
+            ));
+        }
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
+            AdmitVerdict::Ready(_)
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn axiom_table_covers_all_deny_reasons() {
+        // B4 freshness gate: every DenyReason::as_str token must
+        // appear in the frozen axiom table, or the table is stale.
+        let table = include_str!("../docs/axioms-2026-12-13.md");
+        for token in [
+            "cycle",
+            "depth-cap",
+            "lineage-divergence",
+            "disabled",
+            "internal",
+            "budget-exhausted",
+        ] {
+            assert!(
+                table.contains(token),
+                "axiom table missing deny reason token: {token}"
+            );
+        }
+    }
+
+    #[test]
+    fn gossip_digest_renders_axiom_candidates() {
+        let path = std::env::temp_dir().join("forkless-gossip-test-20261213.jsonl");
+        std::fs::write(
+            &path,
+            "{\"event\":\"deny\",\"reason\":\"lineage-divergence\",\"kind\":\"external\"}\n",
+        )
+        .unwrap();
+        let lines = gossip_digest_at(&path);
+        assert_eq!(
+            lines,
+            vec![
+                "GOVERNOR-GOSSIP axiom-candidate deny:lineage-divergence:external count=1"
+                    .to_string()
+            ]
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn proof_carrying_lineage_divergence_is_forbidden() {
+        // B1: presented lineage disagreeing with the live stack top
+        // at equal depth (different causal head) is forbidden;
+        // the honest stack-derived lineage admits.
+        reset_for_test();
+        let root = Lineage::default();
+        let lease = admit(SpawnKind::External, "parent-image", &root).unwrap();
+        push_current(lease);
+        let forged = Lineage {
+            depth: 1,
+            head_hash: 0xDEAD_BEEF,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+        };
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "child", &forged),
+            AdmitVerdict::Forbidden(DenyReason::LineageDivergence { .. })
+        ));
+        let honest = current_lineage();
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "child", &honest),
+            AdmitVerdict::Ready(_)
+        ));
+        pop_current();
         reset_for_test();
     }
 
@@ -1413,10 +1866,7 @@ mod tests {
         // Unclaimed lane: any epoch is stale (current reported 0).
         let ghost = admit_with_lane(SpawnKind::External, "ls", &root, "lane-ghost", 1);
         assert!(
-            matches!(
-                ghost,
-                Err(DenyReason::StaleEpoch { current: 0, .. })
-            ),
+            matches!(ghost, Err(DenyReason::StaleEpoch { current: 0, .. })),
             "{ghost:?}"
         );
         // Plain admit path untouched: no lane stamp.
@@ -1440,5 +1890,123 @@ mod tests {
         let got = audit_ledger_at(&path);
         assert_eq!(got, vec![("deny:stale-epoch:external".to_string(), 1)]);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hedge_primary_wins_fallback_never_charged() {
+        // GMAX fluxling shape: healthy primary costs exactly one
+        // completion; the pre-propagated fallback is never charged
+        // nor executed, and commit fences the lane generation.
+        reset_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("hedge-lane"), 1);
+        let h = hedge_admit(
+            SpawnKind::External,
+            "primary-img",
+            Some("fallback-img"),
+            &root,
+            "hedge-lane",
+            1,
+        )
+        .unwrap();
+        assert!(h.primary.is_some() && h.fallback.is_some());
+        let (_r, prop, exec, _, _, _) = stats();
+        assert_eq!((prop, exec), (2, 0), "both pre-propagated, none executed");
+        let new_epoch = hedge_commit(h.id, HedgeWinner::Primary).unwrap();
+        assert_eq!(new_epoch, 2, "commit bumps lane epoch (loser fenced)");
+        let (_r, _p, exec, _, _, denied_budget) = stats();
+        assert_eq!(exec, 1, "only the winner executed");
+        assert_eq!(denied_budget, 0);
+        // Double-commit refused (first-valid-wins is terminal).
+        assert!(matches!(
+            hedge_commit(h.id, HedgeWinner::Fallback),
+            Err(HedgeCommitError::AlreadyCommitted {
+                winner: HedgeWinner::Primary,
+                ..
+            })
+        ));
+        // Old epoch fenced everywhere now.
+        assert!(!renew_lane("hedge-lane", 1));
+        assert!(renew_lane("hedge-lane", 2));
+        reset_for_test();
+    }
+
+    #[test]
+    fn hedge_fallback_wins_primary_fenced_stale() {
+        // Fallback commit: bucket charged at commit, primary lease
+        // generation fenced — admitting under the primary's epoch
+        // afterwards is StaleEpoch, the zombie-lane killer.
+        reset_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("hedge-lane"), 1);
+        let h = hedge_admit(
+            SpawnKind::External,
+            "slow-primary",
+            Some("fast-fallback"),
+            &root,
+            "hedge-lane",
+            1,
+        )
+        .unwrap();
+        let new_epoch = hedge_commit(h.id, HedgeWinner::Fallback).unwrap();
+        assert_eq!(new_epoch, 2);
+        let (_r, _p, exec, _, _, _) = stats();
+        assert_eq!(exec, 1);
+        let stale = admit_with_lane(SpawnKind::External, "slow-primary", &root, "hedge-lane", 1);
+        assert!(
+            matches!(
+                stale,
+                Err(DenyReason::StaleEpoch {
+                    epoch: 1,
+                    current: 2,
+                    ..
+                })
+            ),
+            "{stale:?}"
+        );
+        // Winner generation continues under the new epoch.
+        assert!(admit_with_lane(SpawnKind::External, "next", &root, "hedge-lane", 2).is_ok());
+        reset_for_test();
+    }
+
+    #[test]
+    fn hedge_survives_budget_waiting_primary() {
+        // Fluxling failure-launch shape: primary admission Waiting
+        // (frozen empty bucket) still pre-propagates the fallback;
+        // commit(Fallback) waits for tokens, succeeds after refill,
+        // and commit(Primary) without a primary lease is refused.
+        reset_for_test();
+        freeze_budget_exhausted_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("hedge-lane"), 1);
+        let h = hedge_admit(
+            SpawnKind::External,
+            "primary-img",
+            Some("fallback-img"),
+            &root,
+            "hedge-lane",
+            1,
+        )
+        .unwrap();
+        assert!(h.primary.is_none(), "budget-Waiting primary must be None");
+        assert!(h.fallback.is_some(), "fallback pre-propagated regardless");
+        assert!(matches!(
+            hedge_commit(h.id, HedgeWinner::Primary),
+            Err(HedgeCommitError::NoLeaseOnSide {
+                winner: HedgeWinner::Fallback,
+                ..
+            }) | Err(HedgeCommitError::NoLeaseOnSide {
+                winner: HedgeWinner::Primary,
+                ..
+            })
+        ));
+        // Frozen bucket: fallback commit is a recoverable Waiting.
+        assert!(matches!(
+            hedge_commit(h.id, HedgeWinner::Fallback),
+            Err(HedgeCommitError::Waiting { .. })
+        ));
+        unfreeze_budget_for_test();
+        assert_eq!(hedge_commit(h.id, HedgeWinner::Fallback).unwrap(), 2);
+        reset_for_test();
     }
 }
