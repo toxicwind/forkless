@@ -144,8 +144,11 @@ pub fn execute(args: &[String]) -> i32 {
         rc == 0 && out.contains("C:"),
         &format!("capture rc={rc} out={out:.80}"),
     );
-    let (out, rc) =
-        probe("echo redirect-ok > forkless-doctor-redir.txt; wc -c < forkless-doctor-redir.txt");
+    let tmp = std::env::temp_dir().join(format!("forkless-doctor-redir-{}.txt", std::process::id()));
+    let tmp_fwd = tmp.to_string_lossy().replace('\\', "/");
+    let (out, rc) = probe(&format!(
+        "echo redirect-ok > {tmp_fwd}; wc -c < {tmp_fwd}; rm -f {tmp_fwd}"
+    ));
     check(
         "shape.redirect",
         rc == 0 && out.trim().chars().all(|c| c.is_ascii_digit()) && out.trim() != "0",
