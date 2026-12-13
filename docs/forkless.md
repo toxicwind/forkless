@@ -77,6 +77,29 @@ the current engine-candidate shortlist; the rest are shared-environment
 parity at this rung. Counted whole from `results.json` (76 pass /
 32 fail), never sliced.
 
+### Slice2 addendum — forkless-only 6 recount (Lane AV, 2026-12-13)
+
+Bounded rerun of only the 6 forkless-only candidates above (`run.py --only ×6
+--timeout 20`, clean env, build-before-measure: `target/debug/forkless.exe`
+sha256 57d96f9d…, HEAD 37299bf5 + untouched fd-lane dirty tree; artifacts
+`target/issue-suites/results/ledgerav-20261213/`). **Warning:
+`tests/conformance/sill/results.json` is now stale** — it predates AF 689f8c36
+and AO 37299bf5 (it still shows crlf-binary-pipe/crlf-heredoc-lf/alike-subst-lone-cr
+as FAIL); full-suite regeneration was deliberately not run (unbounded rule).
+Projected total 79/108 is labelled projection, not a re-ledger.
+
+| case | verdict | attribution |
+|---|---|---|
+| crlf-heredoc-lf | PASS-NOW | AF heredoc fix 689f8c36 |
+| crlf-binary-pipe | PASS-NOW | already PASS; AO tests-only 37299bf5 |
+| alike-subst-lone-cr | PASS-NOW | AO d1; d2 CR-pop = documented #120 MSYS contract, pinned |
+| argv-drive-path-existing | STILL-FAILS | `/cygdrive/c/...` verbatim to plain native exe (path.rs child_argv verbatim set); `/c/...` sibling translates. Next candidate. |
+| tools-uname-like-git-bash | STILL-FAILS | Face+persona exist (builtins/uname.rs, identity.rs); registry Unresolvable=FailClosed (command_registry.rs:642) ⇒ 127 when no uname.exe on PATH. Policy adjudication needed. |
+| crlf-grep-sees-cr | ENV-ONLY | External grep drops CR-only pattern; forkless argv byte-verified (AO). Not an engine strip. |
+
+Root rulings kept: lexer #106 physical-line CR strip and subst #120 CR pop are
+documented platform contracts (tests pin them) — no engine change proposed.
+
 Classification of forkless failures at the original baseline (43):
 - **Userland/PATH (11)**: `argv-drive-path-existing`, `tool-awk`, `tool-diff`,
   `tool-jq`, `tool-cygpath`, `fs-rm-readonly`, `alike-sed-c-script`,
