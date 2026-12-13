@@ -1,0 +1,122 @@
+#!/bin/sh
+# rsh — quote-safe remote runner for pens (the only sanctioned ssh transport).
+#
+# Modes:
+#   rsh                    run stdin script (or ~/.local/bin/rcmd) on $HOST (default pens)
+#   rsh -c 'cmd...'        run inline command (base64-shipped; quotes/$ safe)
+#   rsh -o [out.log]       also tee output to a local log file (combines with -c)
+#   rsh -d                 detach: run in background on pens, log at /tmp/rsh.out
+#   rsh -l                 show last 100 lines of the detached log
+#   rsh --put LOCAL REMOTE copy a file (scp)
+#   rsh -H h1,h2,...       fan a stdin script out to every host
+#   rsh -h host  -p port   target overrides (combinable with any mode)
+#
+# Contract: stdin+stdout live; exit code propagated verbatim (64 = usage error,
+# 65 = put source missing). Every ssh attempt is bounded (ConnectTimeout=5,
+# ServerAlive 1s x2). Remote scripts run under bash with the login prologue
+# (env.sh sourced, ~/.local/bin on PATH, KAIROS_DEBUG defaulting to 0).
+# Local resolution: this extensionless script is the only entry — no .cmd
+# dupe (cmd.exe %* forwarding re-splits quoted argv; removed 2026-12-13).
+
+set -u
+
+HOST=pens; PORT=""; MODE=run; INLINE=""; TEE=0; OUT=""; PUTL=""; PUTR=""; HOSTS=""
+TMPD=$(mktemp -d "${TMPDIR:-/tmp}/rsh.XXXXXX") || { echo "rsh: mktemp failed" >&2; exit 70; }
+trap 'rm -rf "$TMPD"' EXIT INT TERM
+
+usage() {
+  cat >&2 <<'EOF'
+usage: rsh [-c cmd] [-o [out.log]] [-d] [-l] [--put LOCAL REMOTE] [-H h1,h2] [-h host] [-p port]
+  (no args)      run stdin script (or ~/.local/bin/rcmd) on pens
+  -c 'cmd'       inline command, quote-safe
+  -o [file]      tee output to local log (default ./rsh.out.log)
+  -d             detach on pens; output to /tmp/rsh.out there
+  -l             last 100 lines of /tmp/rsh.out on pens
+  --put L R      copy file L to R on the host
+  -H h1,h2       fan stdin script out to multiple hosts
+  -h host        target host (default pens)   -p port  ssh port
+env: KAIROS_DEBUG (remote, default 0)  RSH_HOST_OVERRIDE (wins over -h)
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -c) MODE=inline; INLINE=${2:-}; shift 2 ;;
+    -d) MODE=detach; shift ;;
+    -l) MODE=log; shift ;;
+    -o) TEE=1; OUT="$TMPD/rout"
+      case "${2:-}" in ""|-*) shift ;; *) OUT=$2; shift 2 ;; esac ;;
+    -h) HOST=${2:-pens}; shift 2 ;;
+    -p) PORT=${2:-}; shift 2 ;;
+    -H) MODE=fan; HOSTS=${2:-}; shift 2 ;;
+    --put) MODE=put; PUTL=${2:-}; PUTR=${3:-}; shift 3 ;;
+    -help|--help|help) usage; exit 0 ;;
+    -*) echo "rsh: unknown flag $1" >&2; exit 64 ;;
+    *) HOST=$1; shift ;;
+  esac
+done
+[ -n "${RSH_HOST_OVERRIDE:-}" ] && HOST=$RSH_HOST_OVERRIDE
+{ [ "$TEE" = 1 ] && { [ "$MODE" = run ] || [ "$MODE" = inline ]; }; } && MODE=tee
+
+SSHP=""; SCPP=""
+[ -n "$PORT" ] && { SSHP="-p $PORT"; SCPP="-P $PORT"; }
+SSHOPTS="-T -o BatchMode=yes -o ConnectTimeout=5 -o ConnectionAttempts=1 -o ServerAliveInterval=1 -o ServerAliveCountMax=2"
+
+PROLOGUE='export PATH="$HOME/.local/bin:$PATH"; export KAIROS_DEBUG="${KAIROS_DEBUG:-0}"; [ -f "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh" 2>/dev/null; shopt -s expand_aliases 2>/dev/null; export PATH="$HOME/.local/bin:$PATH"'
+export PROLOGUE
+
+b64pipe() { base64 | tr -d '\n'; }
+shipw() { { printf '%s\n' "$PROLOGUE"; cat "$1"; } | b64pipe; }
+
+# stdin script (when piped with data) else the rcmd file; stdin stays live for the remote script.
+script_b64() {
+  _tmp="$TMPD/script"
+  if [ ! -t 0 ]; then
+    cat > "$_tmp" 2>/dev/null
+    if [ -s "$_tmp" ]; then shipw "$_tmp"; return $?; fi
+  fi
+  shipw "${RCMD:-$TMPD/rcmd}"
+}
+
+inline_b64() { { printf '%s\n' "$PROLOGUE"; printf '%s\n' "$INLINE"; } | b64pipe; }
+
+run_one() {
+  ssh $SSHP $SSHOPTS "$1" \
+    "echo $2 | base64 -d > /tmp/rsh.\$\$.sh; bash /tmp/rsh.\$\$.sh; rc=\$?; rm -f /tmp/rsh.\$\$.sh; exit \$rc"
+}
+
+done_rc() { echo "rsh: exit $1" >&2; exit "$1"; }
+
+case "$MODE" in
+  run)
+    run_one "$HOST" "$(script_b64)"; done_rc $? ;;
+  inline)
+    run_one "$HOST" "$(inline_b64)"; done_rc $? ;;
+  tee)
+    [ -n "$INLINE" ] && B64=$(inline_b64) || B64=$(script_b64)
+    _out="$TMPD/tee-out"
+    run_one "$HOST" "$B64" > "$_out" 2>&1; _rc=$?
+    cat "$_out"; cp "$_out" "$OUT" 2>/dev/null
+    echo "rsh: full output saved -> $OUT" >&2
+    done_rc $_rc ;;
+  detach)
+    [ -n "$INLINE" ] && B64=$(inline_b64) || B64=$(script_b64)
+    ssh $SSHP $SSHOPTS "$HOST" \
+      "echo $B64 | base64 -d > /tmp/rsh.detached.\$\$.sh; nohup bash /tmp/rsh.detached.\$\$.sh >/tmp/rsh.out 2>&1 & echo pid=\$!; rm -f /tmp/rsh.detached.\$\$.sh" 2>&1
+    done_rc $? ;;
+  log)
+    ssh $SSHP $SSHOPTS "$HOST" "tail -n 100 /tmp/rsh.out" 2>&1
+    done_rc $? ;;
+  put)
+    [ -f "$PUTL" ] || { echo "rsh: put source not found: $PUTL" >&2; exit 65; }
+    scp $SCPP -q -o BatchMode=yes -o ConnectTimeout=5 -o ConnectionAttempts=1 "$PUTL" "$HOST:$PUTR"
+    _rc=$?; [ $_rc -eq 0 ] && echo "rsh: put $PUTL -> $HOST:$PUTR" >&2
+    done_rc $_rc ;;
+  fan)
+    B64=$(script_b64); _fail=0
+    for _h in $(printf '%s' "$HOSTS" | tr ',' ' '); do
+      echo "=== $_h ===" >&2
+      run_one "$_h" "$B64" || _fail=1
+    done
+    done_rc $_fail ;;
+esac
