@@ -2290,3 +2290,200 @@ impl<W: Write + 'static> DapStopLoop<W> {
             .error_response(seq, command, message);
     }
 }
+
+// ---------------------------------------------------------------------
+// Framing byte-exactness (protofox lane, 2026-12-13)
+//
+// The DAP header terminator is protocol framing, not text: it
+// MUST stay `Content-Length: N\r\n\r\n` with N the exact body
+// byte length, forever. LF-normalizing it ("fixing" line
+// endings) breaks every DAP client. These tests pin the wire
+// bytes in both directions, including bodies whose string
+// content carries `\n`-only, `\r\n`, and lone-`\r` characters,
+// and hand-built wire bodies whose raw bytes contain CRLF and
+// LF whitespace (the reader is length-driven and passes body
+// bytes through unnormalized).
+// ---------------------------------------------------------------------
+
+#[cfg(test)]
+mod framing_tests {
+    use std::io::Cursor;
+
+    use super::super::json::Json;
+    use super::{parse_request, read_framed, Transport};
+
+    /// Encode one message through the real writer; returns the
+    /// raw wire bytes.
+    fn encode(message: Json) -> Vec<u8> {
+        let mut transport = Transport::new(Vec::new());
+        transport.send(message);
+        transport.out
+    }
+
+    /// Assert the wire bytes are exactly
+    /// `Content-Length: <body byte len>\r\n\r\n<body>` and return
+    /// the body text. The compact JSON body must carry no raw
+    /// CR or LF byte: string content is escaped by the JSON
+    /// layer, so the only raw CRs on the wire are the framing
+    /// pair itself.
+    fn assert_frame_byte_exact(frame: &[u8]) -> String {
+        let sep = frame
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .expect("frame carries the CRLF header terminator");
+        let header = std::str::from_utf8(&frame[..sep]).expect("header is UTF-8");
+        let body = &frame[sep + 4..];
+        assert_eq!(
+            header,
+            format!("Content-Length: {}", body.len()),
+            "header names the exact body byte length"
+        );
+        assert!(
+            !body.contains(&b'\r') && !body.contains(&b'\n'),
+            "compact body carries no raw CR/LF: {:?}",
+            String::from_utf8_lossy(body)
+        );
+        String::from_utf8(body.to_vec()).expect("body is UTF-8")
+    }
+
+    /// The `sent` object without the writer-inserted leading
+    /// `seq` pair (so it can be re-encoded by a fresh transport,
+    /// which inserts `seq` 1 again at the front).
+    fn without_seq(value: &Json) -> Json {
+        match value {
+            Json::Object(pairs) => Json::Object(
+                pairs
+                    .iter()
+                    .filter(|(key, _)| key != "seq")
+                    .cloned()
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+
+    /// Full encode → parse round-trip for one message with no
+    /// `seq` of its own: the reader returns the body
+    /// byte-exact, the parsed value equals the sent value plus
+    /// the writer's `seq: 1`, and re-encoding the stripped
+    /// parsed value reproduces the identical frame bytes.
+    fn assert_round_trip(message: Json) {
+        let frame = encode(message.clone());
+        let body = assert_frame_byte_exact(&frame);
+        let mut cursor = Cursor::new(frame.clone());
+        let parsed_body = read_framed(&mut cursor)
+            .expect("read_framed succeeds")
+            .expect("one framed body");
+        assert_eq!(parsed_body, body, "reader returns the body byte-exact");
+        assert_eq!(
+            cursor.position() as usize,
+            frame.len(),
+            "framing consumes exactly the framed bytes (length-driven)"
+        );
+        let parsed = Json::parse(&parsed_body).expect("body parses");
+        assert_eq!(
+            parsed.get("seq").and_then(Json::as_i64),
+            Some(1),
+            "writer inserts seq 1 at the front"
+        );
+        assert_eq!(
+            without_seq(&parsed),
+            message,
+            "parsed value equals the sent value apart from seq"
+        );
+        let reframed = encode(without_seq(&parsed));
+        assert_eq!(
+            reframed, frame,
+            "decode then re-encode reproduces the identical wire bytes"
+        );
+    }
+
+    #[test]
+    fn framing_round_trips_lf_only_body_content_byte_exact() {
+        let message = Json::obj(vec![
+            ("type", Json::from("response")),
+            ("command", Json::from("evaluate")),
+            (
+                "body",
+                Json::obj(vec![("result", Json::from("one\ntwo\nthree\n"))]),
+            ),
+        ]);
+        // The LF characters ride in the body as JSON `\n`
+        // escapes (backslash, n) — never as raw wire bytes.
+        let body = assert_frame_byte_exact(&encode(message.clone()));
+        assert!(body.contains("\\n"), "body escapes LF content: {body}");
+        assert_round_trip(message);
+    }
+
+    #[test]
+    fn framing_round_trips_crlf_lone_cr_and_unicode_body_content() {
+        let message = Json::obj(vec![
+            ("type", Json::from("response")),
+            ("command", Json::from("evaluate")),
+            (
+                "body",
+                Json::obj(vec![
+                    ("result", Json::from("a\r\nb\rc\n\r\nd café 😀\r\n")),
+                    ("note", Json::from("\r\n")),
+                ]),
+            ),
+        ]);
+        let body = assert_frame_byte_exact(&encode(message.clone()));
+        assert!(body.contains("\\r\\n"), "body escapes CRLF content: {body}");
+        assert!(body.contains("\\r"), "body escapes lone-CR content: {body}");
+        assert_round_trip(message);
+    }
+
+    #[test]
+    fn reader_passes_raw_crlf_and_lf_bodies_through_byte_exact() {
+        // Hand-built wire bodies: raw CRLF / LF whitespace
+        // between JSON tokens (pretty-printed by a CRLF or LF
+        // client), plus a body containing a blank CRLF line.
+        // The reader must return every body byte unnormalized
+        // and parse the request fields from either shape.
+        let cases: &[(&str, &str, i64, &str)] = &[
+            (
+                "{\r\n  \"seq\": 7,\r\n  \"type\": \"request\",\r\n  \"command\": \"pause\",\r\n  \"arguments\": {}\r\n}",
+                "crlf pretty body",
+                7,
+                "pause",
+            ),
+            (
+                "{\n  \"seq\": 7,\n  \"type\": \"request\",\n  \"command\": \"pause\",\n  \"arguments\": {}\n}",
+                "lf pretty body",
+                7,
+                "pause",
+            ),
+            (
+                "{\"seq\":9,\"type\":\"request\",\"command\":\"threads\",\"arguments\":[\r\n\r\n1\r\n]}",
+                "body with blank CRLF line inside (length-driven framing)",
+                9,
+                "threads",
+            ),
+        ];
+        for (body, label, want_seq, want_command) in cases {
+            let frame = format!("Content-Length: {}\r\n\r\n{}", body.len(), body);
+            let mut cursor = Cursor::new(frame.into_bytes());
+            let read_back = read_framed(&mut cursor)
+                .unwrap_or_else(|e| panic!("{label}: read_framed: {e}"))
+                .unwrap_or_else(|| panic!("{label}: no frame read"));
+            assert_eq!(read_back, *body, "{label}: body bytes unnormalized");
+            let (seq, command, _arguments) =
+                parse_request(&read_back).unwrap_or_else(|e| panic!("{label}: {e}"));
+            assert_eq!(seq, *want_seq, "{label}: seq");
+            assert_eq!(command, *want_command, "{label}: command");
+        }
+
+        // Reader leniency, pinned as current behavior: an
+        // LF-only header terminator still frames (the writer
+        // above always emits CRLF; only the reader tolerates
+        // both). Body bytes still pass through exact.
+        let body = "{\"seq\":3,\"type\":\"request\",\"command\":\"pause\"}";
+        let frame = format!("Content-Length: {}\n\n{}", body.len(), body);
+        let mut cursor = Cursor::new(frame.into_bytes());
+        let read_back = read_framed(&mut cursor)
+            .expect("LF-only header frames on the tolerant reader")
+            .expect("one framed body");
+        assert_eq!(read_back, body);
+    }
+}
