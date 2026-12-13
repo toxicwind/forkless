@@ -2404,9 +2404,7 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
                 #[cfg(windows)]
                 {
                     let n = arg.replace('\\', "/");
-                    if n.len() == 3
-                        && n.starts_with("//")
-                        && n.as_bytes()[2].is_ascii_alphabetic()
+                    if n.len() == 3 && n.starts_with("//") && n.as_bytes()[2].is_ascii_alphabetic()
                     {
                         return format!("/{}", (n.as_bytes()[2] as char).to_ascii_lowercase());
                     }
@@ -2637,7 +2635,9 @@ pub(crate) fn windowless_spawn() -> bool {
 }
 
 #[cfg(not(windows))]
-pub(crate) fn windowless_spawn() -> bool { false }
+pub(crate) fn windowless_spawn() -> bool {
+    false
+}
 
 pub(crate) fn suppress_orphan_console(command: &mut Command) {
     #[cfg(windows)]
@@ -2782,9 +2782,8 @@ pub fn script_zero_word(program: &Path, command_name: Option<&str>) -> String {
 /// processor is available and the caller must fall through to a direct
 /// spawn.
 /// Advisory depth signal for shell-wrap nesting (2026-12-13 fork-bomb
-/// incident; demoted 2026-12-13 mutation — see `executor::lineage`):
-/// spawn AUTHORITY is the lineage admission (Job Object ceiling +
-/// effect-metered active/window counts), not this env counter, which a
+/// incident; demoted 2026-12-13 mutation — see `crate::governor`):
+/// spawn AUTHORITY is the lineage admission (governor causal leases), not this env counter, which a
 /// script can strip and which cannot see breadth fan-out. This counter
 /// remains only as a cheap nesting signal shared with the in-process
 /// direct-script guard.
@@ -2827,21 +2826,15 @@ pub fn shell_wrapped_command<S: BuildHasher>(
     if depth >= SCRIPT_WRAP_DEPTH_MAX {
         return None;
     }
-    if !crate::executor::lineage::admit_spawn("wrap") {
-        return None;
-    }
     // Admission: cycle check catches wrap loops the counter misses
     // (a->b->a alternation under the cap). Deny = fall through to
     // direct spawn, exactly the incumbent cap behavior.
     let image = program.to_string_lossy().into_owned();
-    let lease = match crate::governor::admit(
-        crate::governor::SpawnKind::ShellWrap,
-        &image,
-        &lineage,
-    ) {
-        Ok(lease) => lease,
-        Err(_) => return None,
-    };
+    let lease =
+        match crate::governor::admit(crate::governor::SpawnKind::ShellWrap, &image, &lineage) {
+            Ok(lease) => lease,
+            Err(_) => return None,
+        };
     let next_depth = lease.depth().to_string();
     if let Some(shell) = find_shell(env_vars) {
         let mut command = Command::new(shell);
@@ -3832,8 +3825,14 @@ fn external_argument_path<S: BuildHasher>(
         // cmd.exe receives its /c flag instead of a UNC-shaped token it
         // cannot parse (sill cmd-double-slash). `//server/share` UNC
         // paths (two+ components) are untouched.
-        if normalized.starts_with("//") && normalized.len() == 3 && normalized.as_bytes()[2].is_ascii_alphabetic() {
-            return format!("/{}", (normalized.as_bytes()[2] as char).to_ascii_lowercase());
+        if normalized.starts_with("//")
+            && normalized.len() == 3
+            && normalized.as_bytes()[2].is_ascii_alphabetic()
+        {
+            return format!(
+                "/{}",
+                (normalized.as_bytes()[2] as char).to_ascii_lowercase()
+            );
         }
 
         let drive_path = normalized.len() >= 3
@@ -5663,8 +5662,8 @@ mod tests {
         let program = dir.join("probe-script");
         fs::write(&program, "echo hi\n").expect("probe script");
         let mut env: HashMap<String, String> = HashMap::new();
-        let (cmd, _) = shell_wrapped_command(&program, "probe-script", &[], &env)
-            .expect("depth 0 wraps");
+        let (cmd, _) =
+            shell_wrapped_command(&program, "probe-script", &[], &env).expect("depth 0 wraps");
         let child_depth = cmd
             .get_envs()
             .find(|(key, _)| *key == SCRIPT_WRAP_DEPTH_ENV)
@@ -5966,7 +5965,11 @@ mod tests {
     #[test]
     fn native_binary_classifiers_admit_elf_images() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("forkless-elf-classifiers-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-elf-classifiers-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(&base).unwrap();
         let write_exec = |name: &str, bytes: &[u8]| {
             let path = base.join(name);
@@ -6054,7 +6057,11 @@ mod tests {
     #[test]
     fn native_binary_classifiers_admit_macho_images() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("forkless-macho-classifiers-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-macho-classifiers-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(&base).unwrap();
         let write_exec = |name: &str, bytes: &[u8]| {
             let path = base.join(name);
@@ -6155,7 +6162,11 @@ mod tests {
     #[test]
     fn native_binary_classifiers_gate_mz_by_platform() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("forkless-mz-classifiers-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-mz-classifiers-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(&base).unwrap();
         let write_exec = |name: &str, bytes: &[u8]| {
             let path = base.join(name);
@@ -6180,7 +6191,11 @@ mod tests {
     #[test]
     fn path_walk_prefers_executable_and_falls_back_to_existing() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("forkless-execbit-walk-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-execbit-walk-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let dir_a = base.join("a");
         let dir_b = base.join("b");
         std::fs::create_dir_all(&dir_a).unwrap();
@@ -6249,7 +6264,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_shell_lookup_does_not_probe_path() {
-        let bin_dir = std::env::temp_dir().join(format!("forkless-path-only-shell-bin-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-path-only-shell-bin-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let shell = bin_dir.join("sh.exe");
@@ -6285,7 +6304,11 @@ mod tests {
         // fail to find the command when only "Path" is set. This test documents
         // the upstream behavior and motivates the init.rs fix that mirrors
         // the value into the all-caps key.
-        let target_dir = std::env::temp_dir().join(format!("forkless-mixed-case-path-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let target_dir = std::env::temp_dir().join(format!(
+            "forkless-mixed-case-path-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&target_dir);
         fs::create_dir_all(&target_dir).unwrap();
         let marker = target_dir.join("cmd.exe");
@@ -6309,7 +6332,11 @@ mod tests {
         // The resolution cache keys results on a fingerprint of the env vars
         // that affect lookup. Assigning PATH must reset it so a command that
         // missed under the old PATH resolves under the new one.
-        let bin_dir = std::env::temp_dir().join(format!("forkless-lookup-cache-path-change-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-lookup-cache-path-change-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let marker = bin_dir.join("newtool.exe");
@@ -6332,7 +6359,11 @@ mod tests {
         // "Path" (capital P) without the all-caps "PATH" key causes
         // find_user_command to miss the command. Bug surfaces in shells
         // embedding rubash on Windows until Executor::new() normalizes.
-        let target_dir = std::env::temp_dir().join(format!("forkless-only-path-lower-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let target_dir = std::env::temp_dir().join(format!(
+            "forkless-only-path-lower-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&target_dir);
         std::fs::create_dir_all(&target_dir).unwrap();
         let marker = target_dir.join("cmd.exe");
@@ -6356,8 +6387,16 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_find_user_command_splits_bash_style_prefix_before_native_path() {
-        let empty_dir = std::env::temp_dir().join(format!("forkless-bash-style-path-prefix-empty-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let bin_dir = std::env::temp_dir().join(format!("forkless-bash-style-path-prefix-bin-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let empty_dir = std::env::temp_dir().join(format!(
+            "forkless-bash-style-path-prefix-empty-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-bash-style-path-prefix-bin-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&empty_dir);
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&empty_dir).unwrap();
@@ -6385,7 +6424,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_find_user_command_maps_logical_usr_bin_from_shell_root() {
-        let root = std::env::temp_dir().join(format!("forkless-logical-root-absolute-command-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-logical-root-absolute-command-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("usr").join("bin")).unwrap();
         let command = root.join("usr").join("bin").join("tool.exe");
@@ -6408,7 +6451,11 @@ mod tests {
         // has no Windows location without a shell root; resolve the
         // basename through PATH so suites spawn real subprocesses instead
         // of hitting "command not found".
-        let dir = std::env::temp_dir().join(format!("forkless-bin-path-fallback-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!(
+            "forkless-bin-path-fallback-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let sh = dir.join("sh.exe");
@@ -6436,7 +6483,11 @@ mod tests {
     fn windows_neutral_shell_root_env_drives_root_resolution() {
         // The neutral __RUBASH_SHELL_ROOT name must be sufficient on its own;
         // RUBASH_ROOT is a compatibility fallback only.
-        let root = std::env::temp_dir().join(format!("forkless-neutral-shell-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-neutral-shell-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("etc")).unwrap();
         let mut env_vars = HashMap::new();
@@ -6604,11 +6655,19 @@ mod tests {
         // path. A configured root whose only shell-looking payload is
         // the legacy exe name must not be adopted; resolution falls
         // through to the PATH search (empty here, so no result).
-        let root = std::env::temp_dir().join(format!("forkless-winux-purge-s5-winuxsh-only-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-winux-purge-s5-winuxsh-only-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         fs::write(root.join("winuxsh.exe"), b"").unwrap();
-        let empty_path_dir = std::env::temp_dir().join(format!("forkless-winux-purge-s5-empty-path-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let empty_path_dir = std::env::temp_dir().join(format!(
+            "forkless-winux-purge-s5-empty-path-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&empty_path_dir);
         fs::create_dir_all(&empty_path_dir).unwrap();
         let mut env_vars = HashMap::new();
@@ -6628,7 +6687,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_shell_root_maps_root_and_clamps_parent_components() {
-        let root = std::env::temp_dir().join(format!("forkless-logical-root-paths-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-logical-root-paths-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let mut env_vars = HashMap::new();
         env_vars.insert(
             "RUBASH_ROOT".to_string(),
@@ -6752,8 +6815,16 @@ mod tests {
     fn windows_tmp_prefers_tmpdir_even_with_shell_root() {
         // unixwin/niubash#94: a shell root under a non-user-writable install
         // dir must not leave /tmp read-only; TMPDIR wins over <root>/tmp.
-        let root = std::env::temp_dir().join(format!("forkless-tmp-shell-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let tmp = std::env::temp_dir().join(format!("forkless-tmpdir-base-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-tmp-shell-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let tmp = std::env::temp_dir().join(format!(
+            "forkless-tmpdir-base-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let mut env_vars = HashMap::new();
         env_vars.insert(
             "__RUBASH_SHELL_ROOT".to_string(),
@@ -6793,7 +6864,11 @@ mod tests {
     fn windows_var_tmp_stays_in_user_temp_even_with_shell_root() {
         // unixwin/niubash#94: /var/tmp follows /tmp into the per-user temp
         // namespace so a read-only install root cannot break it either.
-        let root = std::env::temp_dir().join(format!("forkless-var-tmp-shell-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-var-tmp-shell-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let mut env_vars = HashMap::new();
         env_vars.insert(
             "__RUBASH_SHELL_ROOT".to_string(),
@@ -6835,7 +6910,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_home_path_uses_real_profile_before_shell_root() {
-        let shell_root = std::env::temp_dir().join(format!("forkless-home-shell-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let shell_root = std::env::temp_dir().join(format!(
+            "forkless-home-shell-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let user_profile = std::env::temp_dir()
             .join("rubash-real-userprofile")
             .join("bob");
@@ -6878,7 +6957,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_dispatcher_requires_explicit_session_path() {
-        let dir = std::env::temp_dir().join(format!("forkless-explicit-winuxcmd-dispatcher-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!(
+            "forkless-explicit-winuxcmd-dispatcher-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let dispatcher = dir.join("winuxcmd.exe");
@@ -6899,7 +6982,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_real_installation_tree_resolves_commands_without_provider_overlay() {
-        let root = std::env::temp_dir().join(format!("forkless-real-winuxcmd-tree-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-real-winuxcmd-tree-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let shell_root = root.join("winuxcmd");
         fs::create_dir_all(shell_root.join("bin")).unwrap();
@@ -6946,7 +7033,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_real_bin_directory_view_excludes_wpm_state() {
-        let root = std::env::temp_dir().join(format!("forkless-real-bin-directory-view-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-real-bin-directory-view-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let shell_root = root.join("winuxcmd");
         fs::create_dir_all(shell_root.join("usr").join("bin")).unwrap();
@@ -6983,7 +7074,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_real_path_process_entries_use_only_backing_directory() {
-        let root = std::env::temp_dir().join(format!("forkless-real-path-process-entries-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-real-path-process-entries-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let shell_root = root.join("winuxcmd");
         fs::create_dir_all(shell_root.join("usr").join("bin")).unwrap();
@@ -7001,7 +7096,11 @@ mod tests {
 
     #[test]
     fn winuxcmd_installation_root_is_derived_from_canonical_and_legacy_paths() {
-        let root = std::env::temp_dir().join(format!("forkless-winuxcmd-installation-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-winuxcmd-installation-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         assert_eq!(
             winuxcmd_installation_root_from_path(&root.join("usr/bin/winuxcmd.exe")),
             root
@@ -7046,7 +7145,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_find_user_command_prefers_native_wrapper_before_extensionless_script() {
-        let bin_dir = std::env::temp_dir().join(format!("forkless-native-wrapper-before-script-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-native-wrapper-before-script-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let script = bin_dir.join("code");
@@ -7066,7 +7169,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_find_user_command_prefers_ps1_before_extensionless_script() {
-        let bin_dir = std::env::temp_dir().join(format!("forkless-ps1-before-script-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-ps1-before-script-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let script = bin_dir.join("tool");
@@ -7086,7 +7193,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_extensionless_script_without_sh_falls_back_to_current_shell() {
-        let bin_dir = std::env::temp_dir().join(format!("forkless-extensionless-self-shell-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-extensionless-self-shell-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let script = bin_dir.join("code");
@@ -7120,7 +7231,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_ps1_commands_run_through_powershell_file() {
-        let bin_dir = std::env::temp_dir().join(format!("forkless-powershell-bin-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-powershell-bin-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&bin_dir);
         fs::create_dir_all(&bin_dir).unwrap();
         let pwsh = bin_dir.join("pwsh");
@@ -7180,7 +7295,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_external_arguments_preserve_native_literals_and_options() {
-        let root = std::env::temp_dir().join(format!("forkless-native-argv-literals-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-native-argv-literals-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let mut env_vars = HashMap::new();
         env_vars.insert(
             "__RUBASH_SHELL_ROOT".to_string(),
@@ -7336,7 +7455,11 @@ mod tests {
         // reproducer class from the reopened report (mktemp -p / mv / cp
         // operands), pinned at the funnel boundary.
         let env_vars = HashMap::new();
-        let base = std::env::temp_dir().join(format!("forkless-optb-mixed-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-optb-mixed-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(base.join("m")).unwrap();
         let drive = base.to_string_lossy().to_string();
         let drive = drive.trim_end_matches('\\').to_string();
@@ -7414,7 +7537,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_external_arguments_preserve_leading_backslash_data() {
-        let root = std::env::temp_dir().join(format!("forkless-preserve-backslash-argument-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-preserve-backslash-argument-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let mut env_vars = HashMap::new();
         env_vars.insert(
             "__RUBASH_SHELL_ROOT".to_string(),
@@ -7655,7 +7782,11 @@ mod tests {
         ));
         // Root-mapped logical dirs keep their (existence-checked)
         // translation so the gnu-compat fixture root still works.
-        let root = std::env::temp_dir().join(format!("forkless-logical-root-paths-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-logical-root-paths-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(root.join("bin")).unwrap();
         let mut rooted = HashMap::new();
         rooted.insert(
@@ -7690,7 +7821,11 @@ mod tests {
             );
             env_vars
         };
-        let base = std::env::temp_dir().join(format!("forkless-p124-path-params-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let base = std::env::temp_dir().join(format!(
+            "forkless-p124-path-params-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(base.join("m")).unwrap();
         let drive = base.to_string_lossy().to_string();
         let drive = drive.trim_end_matches('\\').to_string();
@@ -7891,7 +8026,11 @@ mod tests {
         // set by Executor::set_winuxcmd_path). Only hardlinks of winuxcmd.exe
         // count as applets; a separate third-party file in the same tree is
         // native (D6: rg/bat/fd have no shell-tree layer).
-        let home_root = std::env::temp_dir().join(format!("forkless-optb-wcmd-home-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let home_root = std::env::temp_dir().join(format!(
+            "forkless-optb-wcmd-home-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&home_root);
         let home_bin = home_root.join("usr").join("bin");
         fs::create_dir_all(&home_bin).unwrap();
@@ -7920,7 +8059,11 @@ mod tests {
 
         // Route 3: the per-tree winuxcmd.exe marker probe — a WinuxCmd
         // installation reached through PATH without any env configuration.
-        let root = std::env::temp_dir().join(format!("forkless-optb-wcmd-tree-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-optb-wcmd-tree-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let usr_bin = root.join("usr").join("bin");
         fs::create_dir_all(&usr_bin).unwrap();
@@ -7934,7 +8077,11 @@ mod tests {
         assert!(!posix_aware_child(&usr_bin.join("fd.exe"), &HashMap::new()));
 
         // Flat (legacy) installation layout: marker directly in the root.
-        let flat = std::env::temp_dir().join(format!("forkless-optb-wcmd-flat-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let flat = std::env::temp_dir().join(format!(
+            "forkless-optb-wcmd-flat-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&flat);
         fs::create_dir_all(&flat).unwrap();
         fs::write(flat.join("winuxcmd.exe"), b"MZ").unwrap();
@@ -7942,7 +8089,11 @@ mod tests {
         assert!(posix_aware_child(&flat.join("printf.exe"), &HashMap::new()));
 
         // A plain directory without the marker stays native.
-        let plain = std::env::temp_dir().join(format!("forkless-optb-plain-tree-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let plain = std::env::temp_dir().join(format!(
+            "forkless-optb-plain-tree-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&plain);
         let plain_bin = plain.join("usr").join("bin");
         fs::create_dir_all(&plain_bin).unwrap();
@@ -7973,7 +8124,11 @@ mod tests {
         // the same tree (third-party package, or a plain COPY of the
         // dispatcher) contains no bridging runtime and must classify as
         // not aware — tree membership alone is not awareness (D6).
-        let home_root = std::env::temp_dir().join(format!("forkless-2225-wcmd-home-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let home_root = std::env::temp_dir().join(format!(
+            "forkless-2225-wcmd-home-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&home_root);
         let home_bin = home_root.join("usr").join("bin");
         fs::create_dir_all(&home_bin).unwrap();
@@ -8008,7 +8163,11 @@ mod tests {
         // No env configuration: a hardlink applet in a tree carrying the
         // winuxcmd.exe marker still classifies aware via the per-tree
         // probe (a PATH-reached install).
-        let root = std::env::temp_dir().join(format!("forkless-2225-wcmd-tree-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-2225-wcmd-tree-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let usr_bin = root.join("usr").join("bin");
         fs::create_dir_all(&usr_bin).unwrap();
@@ -8029,7 +8188,11 @@ mod tests {
         // D6: rg/bat/fd live under the WinuxCmd tree as standalone binaries.
         // They must take the native funnel: `/tmp/f` and `/mnt/c/...` become
         // Windows spellings before CreateProcess, not verbatim POSIX words.
-        let root = std::env::temp_dir().join(format!("forkless-d6-third-party-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-d6-third-party-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let usr_bin = root.join("usr").join("bin");
         fs::create_dir_all(&usr_bin).unwrap();
@@ -8090,13 +8253,21 @@ mod tests {
         // this test cannot read another test's cache entry (and vice
         // versa). The program file must exist: the root derivation treats
         // an existing file's parent as the bin directory.
-        let root = std::env::temp_dir().join(format!("forkless-optb-marker-probe-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-optb-marker-probe-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let usr_bin = root.join("usr").join("bin");
         std::fs::create_dir_all(&usr_bin).unwrap();
         std::fs::write(usr_bin.join("cat.exe"), b"MZ").unwrap();
         // No marker yet: native.
         assert!(!under_winuxcmd_tree(&usr_bin.join("cat.exe")));
-        let marked = std::env::temp_dir().join(format!("forkless-optb-marker-probe-marked-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let marked = std::env::temp_dir().join(format!(
+            "forkless-optb-marker-probe-marked-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let marked_bin = marked.join("usr").join("bin");
         std::fs::create_dir_all(&marked_bin).unwrap();
         std::fs::write(marked_bin.join("winuxcmd.exe"), b"MZ").unwrap();
@@ -8142,7 +8313,11 @@ mod tests {
 
     #[cfg(windows)]
     fn i164_fixture_root() -> PathBuf {
-        let root = std::env::temp_dir().join(format!("forkless-i164-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-i164-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let usr_bin = root.join("usr").join("bin");
         fs::create_dir_all(&usr_bin).unwrap();
@@ -8982,7 +9157,11 @@ mod tests {
     /// <root>/etc/i177.conf (existing as-spelled text operand).
     #[cfg(windows)]
     fn i177_fixture_root() -> PathBuf {
-        let root = std::env::temp_dir().join(format!("forkless-i177-root-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let root = std::env::temp_dir().join(format!(
+            "forkless-i177-root-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&root);
         let usr_bin = root.join("usr").join("bin");
         fs::create_dir_all(usr_bin.join("dirboth")).unwrap();
@@ -9272,8 +9451,16 @@ mod tests {
         // file). Case policy since rubash#799: the command stem matches
         // byte-for-byte (GNU's findcmd walk is a literal join+stat — WSL
         // 5.3 oracle), only the appended extension folds ASCII case.
-        let dir_a = std::env::temp_dir().join(format!("forkless-merged-scan-a-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let dir_b = std::env::temp_dir().join(format!("forkless-merged-scan-b-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir_a = std::env::temp_dir().join(format!(
+            "forkless-merged-scan-a-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let dir_b = std::env::temp_dir().join(format!(
+            "forkless-merged-scan-b-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir_a);
         let _ = fs::remove_dir_all(&dir_b);
         fs::create_dir_all(&dir_a).unwrap();
@@ -9336,7 +9523,11 @@ mod tests {
         // staying "command not found" for the life of the process. A name
         // with no file behind it stays a miss, and `hash -r`
         // (phash_flush, builtins/hash.def:150) still drops everything.
-        let dir = std::env::temp_dir().join(format!("forkless-listing-negative-boundary-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!(
+            "forkless-listing-negative-boundary-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -9421,8 +9612,16 @@ mod tests {
         // again but gates every memoized-miss serve on the candidate probe
         // grid, so GNU's re-scan semantics hold for a command that appears
         // mid-session -- in a later directory or in the same one.
-        let dir0 = std::env::temp_dir().join(format!("forkless-nohash-memo-0-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let dir1 = std::env::temp_dir().join(format!("forkless-nohash-memo-1-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir0 = std::env::temp_dir().join(format!(
+            "forkless-nohash-memo-0-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let dir1 = std::env::temp_dir().join(format!(
+            "forkless-nohash-memo-1-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir0);
         let _ = fs::remove_dir_all(&dir1);
         fs::create_dir_all(&dir0).unwrap();
@@ -9501,7 +9700,11 @@ mod tests {
         // found on the next lookup WITHOUT `hash -r` or a PATH change —
         // findcmd.c:348-380 re-stats hashed entries and findcmd.c:623-697
         // re-walks $PATH for every unhashed lookup.
-        let dir = std::env::temp_dir().join(format!("forkless-memoized-miss-gate-{}-{}", std::process::id(), I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!(
+            "forkless-memoized-miss-gate-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

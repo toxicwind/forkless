@@ -123,6 +123,9 @@ impl SpawnKind {
 /// render it, the swarm ledger records it verbatim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DenyReason {
+    /// Internal admission failure (thread-local re-entry). Fail-closed:
+    /// the spawn is denied, never permitted-on-error.
+    Internal,
     /// Causal cycle: (kind, image) already an ancestor event.
     Cycle { kind: &'static str, image: String },
     /// Lineage depth would exceed the class cap.
@@ -148,6 +151,7 @@ impl DenyReason {
             DenyReason::DepthCap { .. } => "depth-cap",
             DenyReason::BudgetExhausted { .. } => "budget-exhausted",
             DenyReason::Disabled => "disabled",
+            DenyReason::Internal => "internal",
         }
     }
 }
@@ -369,20 +373,7 @@ thread_local! {
     /// Per-thread storage also isolates parallel unit tests without
     /// any serialization lock.
     static GOVERNOR: std::cell::RefCell<Governor> =
-        const { std::cell::RefCell::new(Governor {
-            seq: 0,
-            present: std::collections::HashSet::new(),
-            requested: 0,
-            propagated: 0,
-            executed: 0,
-            denied_cycle: 0,
-            denied_depth: 0,
-            denied_budget: 0,
-            images_by_hash: HashMap::new(),
-            bucket_tokens: BUCKET_CAPACITY,
-            bucket_last_ms: 0,
-            stack: Vec::new(),
-        }) };
+        std::cell::RefCell::new(Governor::default());
 }
 
 fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> R {
@@ -453,13 +444,62 @@ fn governor_disabled() -> bool {
 /// [`mark_executed`] once the child actually exists (spawn succeeded
 /// or in-process re-entry begins) — execution without propagation is
 /// unrepresentable because there is no other admission path.
+///
+/// Fail-closed (2026-12-13 mutation): `RefCell` re-entry — the one
+/// internal error this thread-local state can produce — returns
+/// `DenyReason::Internal` instead of panicking or permitting. A spawn
+/// whose admission cannot be *recorded* must not happen: denial is the
+/// observable contract, never a silent permit. The disabled governor
+/// (`FORKLESS_NO_GOVERNOR`) is the embedder's explicit opt-out: presence
+/// is still counted, but re-entry classes deny `Disabled` while plain
+/// External spawns fall through to the pacemaker-only path in
+/// `admit_inner` (rate shaping survives; lineage accounting does not).
 pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
-    with_governor(|st| admit_inner(st, kind, image, parent))
+    match GOVERNOR.try_with(|g| {
+        let mut guard = g.borrow_mut();
+        admit_inner(&mut guard, kind, image, parent)
+    }) {
+        Ok(result) => result,
+        Err(_) => Err(DenyReason::Internal),
+    }
 }
 
-fn admit_inner(st: &mut Governor, kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
+fn admit_inner(
+    st: &mut Governor,
+    kind: SpawnKind,
+    image: &str,
+    parent: &Lineage,
+) -> Result<Lease, DenyReason> {
     st.requested += 1;
     if governor_disabled() {
+        if kind == SpawnKind::External {
+            // Pacemaker-only path (embedder opt-out): plain external
+            // spawns keep rate shaping; lineage accounting is off.
+            if !pacemaker_admit(st, kind.weight()) {
+                st.denied_budget += 1;
+                ledger_append(&format!(
+                    "{{\"event\":\"deny\",\"reason\":\"budget-exhausted\",\"kind\":\"{}\",\"disabled\":true}}",
+                    kind.as_str()
+                ));
+                return Err(DenyReason::BudgetExhausted {
+                    kind: kind.as_str(),
+                });
+            }
+            st.seq += 1;
+            let seq = st.seq;
+            let hash = event_hash(parent.head_hash, kind, image, seq);
+            st.images_by_hash.insert(hash, image.to_string());
+            st.propagated += 1;
+            return Ok(Lease {
+                seq,
+                kind,
+                image: image.to_string(),
+                depth: parent.depth + 1,
+                event_hash: hash,
+                ancestors: parent.ancestors.clone(),
+                ancestor_images: parent.ancestor_images.clone(),
+            });
+        }
         st.denied_budget += 1;
         ledger_append(&format!(
             "{{\"event\":\"deny\",\"reason\":\"disabled\",\"kind\":\"{}\" }}",
@@ -510,7 +550,7 @@ fn admit_inner(st: &mut Governor, kind: SpawnKind, image: &str, parent: &Lineage
             });
         }
     }
-    if !pacemaker_admit(&mut st, kind.weight()) {
+    if !pacemaker_admit(st, kind.weight()) {
         st.denied_budget += 1;
         ledger_append(&format!(
             "{{\"event\":\"deny\",\"reason\":\"budget-exhausted\",\"kind\":\"{}\"}}",
@@ -599,7 +639,6 @@ pub fn reset_for_test() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn lease_token_roundtrips_and_extends_chain() {

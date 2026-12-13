@@ -4,7 +4,6 @@
 
 pub(crate) mod arithmetic;
 pub(crate) mod glob;
-pub(crate) mod lineage;
 pub(crate) mod path;
 pub(crate) mod runtime_parse_cache;
 pub(crate) mod strmatch;
@@ -51,7 +50,6 @@ mod command_words;
 mod compound_exec;
 pub(crate) use compound_exec::test_rubash_binary_from_current_exe;
 pub(crate) use compound_exec::test_rubash_binary_from_env;
-pub use lineage::ensure_lineage_job;
 mod copy_source;
 mod history_exec;
 mod inherited_stdin;
@@ -101,11 +99,11 @@ mod external_inner;
 mod external_redirects;
 mod external_setup;
 pub(crate) mod fd_table;
+pub mod fluxling_hook;
 mod function_calls;
 mod function_locals;
 mod getopts_enable;
 pub mod identity;
-pub mod fluxling_hook;
 mod init;
 
 pub(crate) use init::spawner_stamp_value;

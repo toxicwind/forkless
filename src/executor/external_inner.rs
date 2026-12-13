@@ -5649,6 +5649,33 @@ impl Executor {
             &mut std::collections::HashMap<usize, std::rc::Rc<crate::executor::fd_table::FileFd>>,
         >,
     ) -> Result<(), ExecuteError> {
+        // Governor admission (2026-12-13 mutated plan): every external
+        // spawn — simple command, env-command leg, pipeline stage —
+        // funnels through here, so this is the External lease point.
+        // Fail-closed: no lease, no spawn (126 with the typed reason).
+        // GNU's per-stage fork+exec (execute_cmd.c:2620 execute_pipeline,
+        // :6126 shell_execve) is the spec shape; the lease is the
+        // forkless-native bound on that fork rate and lineage depth.
+        let gov_image = program.to_string_lossy().into_owned();
+        let gov_lineage = crate::governor::current_lineage();
+        let gov_lease = match crate::governor::admit(
+            crate::governor::SpawnKind::External,
+            &gov_image,
+            &gov_lineage,
+        ) {
+            Ok(lease) => lease,
+            Err(reason) => {
+                let msg = format!(
+                    "{}: governor denied spawn ({})\n",
+                    program.display(),
+                    reason.as_str()
+                );
+                let _ = self.write_default_stderr(msg.as_bytes());
+                return Err(ExecuteError::ExitCode(126));
+            }
+        };
+        process.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
+        crate::governor::mark_executed(&gov_lease);
         // rubash#2255: the fd delivery (ambient table stamps, the
         // command's own numbered redirects, the unix pin
         // registration) is shared with the sequential pipeline stage

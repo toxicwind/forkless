@@ -13,7 +13,7 @@ thread_local! {
     /// itself) recursed forever in ONE process (observed: single
     /// forkless.exe spinning, threads=2, no children). This counter is
     /// liveness signal only (spawn authority is
-    /// `executor::lineage::admit_spawn`): effective depth = env base
+    /// `crate::governor::admit`): effective depth = env base
     /// written by ancestor wraps + this thread's in-process nesting.
     static DIRECT_SCRIPT_DEPTH: Cell<usize> = const { Cell::new(0) };
 }
@@ -693,15 +693,6 @@ impl Executor {
             self.finish_external_error(cmd, &stderr, 126)?;
             return Ok(());
         }
-        if !crate::executor::lineage::admit_spawn("direct") {
-            let mut stderr = Vec::new();
-            let _ = writeln!(
-                &mut stderr,
-                "{script}: lineage spawn budget exhausted (forkless circuit breaker)"
-            );
-            self.finish_external_error(cmd, &stderr, 126)?;
-            return Ok(());
-        }
         // Governor admission (mutated plan 2026-12-13): the choke
         // point for every direct/ENOEXEC script execution. The
         // causal chain is the bound for in-process re-entry — a
@@ -731,9 +722,10 @@ impl Executor {
         crate::governor::mark_executed(&gov_lease);
         crate::governor::push_current(gov_lease.clone());
         let _gov_pop_guard = crate::governor::pop_guard();
-        self.shell_state
-            .env_vars
-            .insert(crate::governor::GOV_TOKEN_ENV.to_string(), gov_lease.token());
+        self.shell_state.env_vars.insert(
+            crate::governor::GOV_TOKEN_ENV.to_string(),
+            gov_lease.token(),
+        );
         let _depth_guard = DirectScriptDepthGuard::enter();
         // rubash#2236: capture the parent's job-notice text for this
         // command before the child env replaces the parent's — if the
