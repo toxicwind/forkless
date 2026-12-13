@@ -256,10 +256,12 @@ pub(crate) enum UnresolvablePolicy {
     /// a real spawn (which reports 127) — the standard predicate.
     FailClosed,
     /// Never consults the predicate: the face answers even when the
-    /// name is unresolvable. No row uses this; since S4 exactly
-    /// three faces carry it as per-face records (comsub basename —
-    /// audit B1, the timed-consumer sleep model — KD-4, and the
-    /// mktemp word arm), pinned by the consistency tests.
+    /// name is unresolvable. At row level exactly the identity pair
+    /// (`uname`/`arch` — Lane BH/Lane BA adjudication, persona #154)
+    /// uses this; since S4 exactly three faces carry it as per-face
+    /// records (comsub basename — audit B1, the timed-consumer sleep
+    /// model — KD-4, and the mktemp word arm), pinned by the
+    /// consistency tests.
     Unchecked,
     /// The face never consults resolution.
     NotApplicable,
@@ -631,7 +633,18 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
     // ScriptYield — a PATH resolution landing on a script runs that
     // script (GNU has no uname/arch builtin; nvm's mock `uname` is
     // the field case), a native-image resolution keeps the persona
-    // answer, and the unresolvable axis stays FailClosed (#1545).
+    // answer.
+    // Lane BH amendment (Lane BA probe unameba-20261213, root
+    // adjudication shape (a)): the unresolvable axis flips
+    // FailClosed -> Unchecked for exactly this pair. GNU has no
+    // uname/arch builtin (findcmd.c search_for_command, no builtin
+    // hit; execute_cmd.c disk-command path reports EX_NOTFOUND=127,
+    // shell.h) — that faithful 127 is the deliberate departure here,
+    // justified NOT by GNU but by the persona contract #154:
+    // $OSTYPE=msys is injected unconditionally while `uname -s`
+    // 127ing on an empty PATH is incoherent with the persona sill
+    // (tools-uname-like-git-bash) gates on. Resolvable ScriptYield,
+    // native-image replacement, and function shadow are untouched.
     // The dispatch arms consult this row through
     // Executor::registered_stand_down, never a per-name check.
     CommandRow {
@@ -639,7 +652,7 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         class: ClaimClass::HiddenFastpath,
         impls: &[ImplRef::new(Entry::SimpLate, "command_dispatch_late -> printf_path_builtins::execute_identity_tool (builtins/uname.rs)"), ImplRef::new(Entry::CmdLate, "command_no_alias_late -> printf_path_builtins::execute_identity_tool")],
         admission: Admission::Full,
-        stand_down: StandDown::new(ResolvablePolicy::ScriptYield, UnresolvablePolicy::FailClosed),
+        stand_down: StandDown::new(ResolvablePolicy::ScriptYield, UnresolvablePolicy::Unchecked),
         function_shadow: FunctionShadow::Allow,
         enable_n: EnableN::NotApplicable,
         introspection: Introspection::Emulated,
@@ -654,7 +667,7 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         class: ClaimClass::HiddenFastpath,
         impls: &[ImplRef::new(Entry::SimpLate, "command_dispatch_late -> printf_path_builtins::execute_identity_tool (builtins/uname.rs)"), ImplRef::new(Entry::CmdLate, "command_no_alias_late -> printf_path_builtins::execute_identity_tool")],
         admission: Admission::Full,
-        stand_down: StandDown::new(ResolvablePolicy::ScriptYield, UnresolvablePolicy::FailClosed),
+        stand_down: StandDown::new(ResolvablePolicy::ScriptYield, UnresolvablePolicy::Unchecked),
         function_shadow: FunctionShadow::Allow,
         enable_n: EnableN::NotApplicable,
         introspection: Introspection::Emulated,
@@ -2208,15 +2221,26 @@ mod registry_consistency {
             vec!["uname", "arch"],
             "ScriptYield rows are exactly the #2104 identity pair"
         );
-        // Same discipline for Unchecked: the row-level set stays
-        // empty; the unchecked cells (comsub basename B1,
-        // timed-consumer sleep KD-4, mktemp word arm) are per-face
-        // records, pinned exactly in the same test below.
-        assert!(
-            COMMAND_REGISTRY
-                .iter()
-                .all(|r| r.stand_down.unresolvable != UnresolvablePolicy::Unchecked),
-            "row-level Unchecked is reserved; per-face cells are ImplRef stand_down records (S4)"
+        // Lane BH amendment (Lane BA probe unameba-20261213, root
+        // adjudication shape (a), persona #154): the row-level
+        // Unchecked set is now exactly the identity pair — their
+        // unresolvable axis answers the persona face instead of
+        // standing down to spawn/127, a deliberate departure from
+        // GNU's EX_NOTFOUND on that one axis (see the row comment at
+        // the uname/arch rows). Resolvable ScriptYield above is
+        // unchanged. Any further row taking Unchecked needs its own
+        // adjudication. The other unchecked cells (comsub basename
+        // B1, timed-consumer sleep KD-4, mktemp word arm) remain
+        // per-face records, pinned exactly in the same test below.
+        let unchecked_rows: Vec<&str> = COMMAND_REGISTRY
+            .iter()
+            .filter(|r| r.stand_down.unresolvable == UnresolvablePolicy::Unchecked)
+            .map(|r| r.name)
+            .collect();
+        assert_eq!(
+            unchecked_rows,
+            vec!["uname", "arch"],
+            "row-level Unchecked rows are exactly the Lane BH identity pair (#154 persona)"
         );
     }
 
