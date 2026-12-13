@@ -2886,7 +2886,20 @@ fn read_shebang_line(program: &Path) -> Option<String> {
     if !line.starts_with(b"#!") {
         return None;
     }
-    Some(String::from_utf8_lossy(&line[2..]).into_owned())
+    // O6 (a) / rubash#140: on Windows a CRLF `#!` line folds the trailing
+    // CR, exactly the MSDOS STRINGCHAR branch (execute_cmd.c:5961-5965:
+    // interpreter/argument words end at '\r' as at '\n'; getinterp at
+    // :5969). Folded here at the owner so no caller re-implements it —
+    // foreign_shebang_interpreter's split_whitespace masked the CR for
+    // its own words, but the line itself carried it verbatim.
+    let text = String::from_utf8_lossy(&line[2..]).into_owned();
+    Some(if cfg!(windows) {
+        text.strip_suffix('\r')
+            .map(|stripped| stripped.to_string())
+            .unwrap_or(text)
+    } else {
+        text
+    })
 }
 
 /// Mirror of the funnel's dispatcher insertion
@@ -3792,6 +3805,55 @@ fn native_null_device_argument(arg: &str) -> Option<String> {
     None
 }
 
+/// O18 (pathfox lane): the Win32-boundary long-path escape for a
+/// translated native-child operand. A spelling at or past MAX_PATH
+/// (260 WCHARs, NUL included) cannot be opened by a child without
+/// long-path awareness, so the funnel hands over the extended-length
+/// form — `\\?\C:\...` for drive paths, `\\?\UNC\host\share\...` for
+/// UNC — and nothing else changes: the escape fires only on the
+/// funnel's own translated output (already-verbatim words return
+/// earlier in `external_argument_path`), only at/over the limit
+/// (short paths keep the plain form a child may string-compare), and
+/// only for absolute drive/UNC spellings (a relative or data word is
+/// never a candidate). MSYS2's runtime makes the same conversion at
+/// its Win32 boundary; GNU hands argv verbatim to execve
+/// (execute_cmd.c:6126 `shell_execve`) and this is the Windows-local
+/// equivalent for a child with no POSIX layer. Internal paths stay
+/// POSIX-canonical and drive-free; translation happens exactly once,
+/// here at the native-child boundary.
+fn escape_windows_long_path_argument(value: String) -> String {
+    if !cfg!(windows) || value.chars().count() < 260 {
+        return value;
+    }
+    let bytes = value.as_bytes();
+    if bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+    {
+        return format!(r"\\?\{value}");
+    }
+    if let Some(rest) = value.strip_prefix(r"\\") {
+        if !rest.starts_with('?') && !rest.starts_with('.') {
+            return format!(r"\\?\UNC\{rest}");
+        }
+    }
+    value
+}
+
+/// The spawn-cwd spelling for a native child: the spawn stamp hands
+/// the session cwd to CreateProcess as `lpCurrentDirectory`, where a
+/// plain over-MAX_PATH spelling fails ERROR_DIRECTORY (O18, probed
+/// rc 126 for every external child spawned from a deep cwd). Same
+/// escape as the argv funnel, in PathBuf form; the session cwd itself
+/// stays plain — in-shell opens are std-handled at these lengths and
+/// the POSIX display layer strips verbatim prefixes (niubash#659).
+pub(crate) fn native_child_cwd_form(path: &Path) -> PathBuf {
+    PathBuf::from(escape_windows_long_path_argument(
+        path.to_string_lossy().into_owned(),
+    ))
+}
+
 fn external_argument_path<S: BuildHasher>(
     arg: &str,
     env_vars: &HashMap<String, String, S>,
@@ -3879,12 +3941,14 @@ fn external_argument_path<S: BuildHasher>(
             if drive != b'c' && argv_dialect_legacy(env_vars) && !translated.exists() {
                 return arg.to_string();
             }
-            return translated.to_string_lossy().into_owned();
+            return escape_windows_long_path_argument(translated.to_string_lossy().into_owned());
         }
         if windows_external_absolute_argument_needs_translation(&normalized, env_vars) {
-            return shell_path_to_windows(arg, env_vars)
-                .to_string_lossy()
-                .into_owned();
+            return escape_windows_long_path_argument(
+                shell_path_to_windows(arg, env_vars)
+                    .to_string_lossy()
+                    .into_owned(),
+            );
         }
 
         arg.to_string()
@@ -4259,9 +4323,11 @@ fn translated_virtual_system_root_argument<S: BuildHasher>(
         // `seq.exe` on disk) reaches the child in the spelling it can
         // open. Existence-checked: existing files, directories and
         // neither-spelling misses keep the plain translated form.
-        windows_operand_file_path(shell_path_to_windows(arg, env_vars), env_vars)
-            .to_string_lossy()
-            .into_owned()
+        escape_windows_long_path_argument(
+            windows_operand_file_path(shell_path_to_windows(arg, env_vars), env_vars)
+                .to_string_lossy()
+                .into_owned(),
+        )
     })
 }
 
@@ -7144,6 +7210,37 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn windows_shebang_crlf_line_resolves_interpreter_without_cr() {
+        // O6 (a): a CRLF script's `#!` line — Windows/MSDOS tolerance
+        // (execute_cmd.c:5961-5965 STRINGCHAR excludes '\r' in the MSDOS
+        // branch; general.h:65 whitespace is space/tab only, so the CR
+        // fold is the MSDOS-branch behavior, rubash#140): the line
+        // read_shebang_line hands its callers must not carry the CR.
+        // Pre-fix it returned "/bin/sh\r" verbatim and only the
+        // split_whitespace callers masked that.
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-shebang-crlf-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let _ = fs::remove_dir_all(&bin_dir);
+        fs::create_dir_all(&bin_dir).unwrap();
+        let script = bin_dir.join("probe.sh");
+        fs::write(&script, "#!/bin/sh\r\necho hi\r\n").unwrap();
+        let line = read_shebang_line(&script).expect("shebang line");
+        assert_eq!(line, "/bin/sh");
+        let interp = line.split_whitespace().next().expect("interpreter word");
+        assert!(is_shell_interpreter_name(interp), "{interp:?}");
+
+        fs::write(&script, "#!/usr/bin/env python3\r\necho hi\r\n").unwrap();
+        let line = read_shebang_line(&script).expect("env shebang line");
+        assert_eq!(line, "/usr/bin/env python3");
+
+        let _ = fs::remove_dir_all(bin_dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn windows_find_user_command_prefers_native_wrapper_before_extensionless_script() {
         let bin_dir = std::env::temp_dir().join(format!(
             "forkless-native-wrapper-before-script-{}-{}",
@@ -9098,6 +9195,106 @@ mod tests {
             &env_vars
         ));
 
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pathfox_native_argv_preserves_unc_drive_relative_and_verbatim_forms() {
+        // O2 characterization (docs/windows-path-contract.md L4): forms that
+        // are already valid Win32 argv spellings — UNC in both slash
+        // flavors, drive-relative `C:rel` words, and extended-length
+        // `\\?\...` paths — cross the native argv boundary byte-identical.
+        // The funnel must never "translate" a spelling the child can
+        // already open, and a drive-relative word stays DATA: `C:rel`
+        // names the child's own per-drive-cwd semantics, so rewriting it
+        // (or encoding its colon at this boundary) would change the
+        // operand the child receives. The \\?\ forms are likewise
+        // verbatim AT this boundary — they leak only if they reach the
+        // POSIX display layer, which shell_pwd_display_path strips
+        // (#659, pinned in the contract suite).
+        let root = i164_fixture_root();
+        let env_vars = i164_rooted_env(&root);
+        let native = PathBuf::from("git.exe");
+        for word in [
+            r"\\nosuchhost\share\file",
+            "//nosuchhost/share/file",
+            r"C:rel\file.txt",
+            "C:rel/file.txt",
+            "C:relprobe.txt",
+            r"\\?\C:\Windows\explorer.exe",
+            r"\\?\UNC\nosuchhost\share\file",
+        ] {
+            // push_external_args quotes tokens containing '?' for CRT
+            // wildcard safety (path.rs push_external_args), which the
+            // \\?\ prefix trips; get_args surfaces that stored quoting.
+            // The child receives the exact unquoted token
+            // (CommandLineToArgvW receipt probed via py.exe,
+            // 2026-12-13), so compare the decoded form.
+            let got: Vec<String> = child_argv(&native, &[word], &env_vars)
+                .iter()
+                .map(|a| {
+                    a.strip_prefix('"')
+                        .and_then(|s| s.strip_suffix('"'))
+                        .unwrap_or(a.as_str())
+                        .to_string()
+                })
+                .collect();
+            assert_eq!(
+                got,
+                vec![word.to_string()],
+                "{word:?} must reach a native child verbatim"
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pathfox_long_drive_path_argv_escapes_verbatim_for_native_child() {
+        // O18: a translated operand longer than MAX_PATH (260) cannot be
+        // opened by a native child that lacks long-path awareness, so the
+        // funnel escapes it to extended-length form at the Win32 argv
+        // boundary — the one place translation is allowed to happen.
+        // Short translations keep the plain form: children that
+        // string-compare or display paths must not see \\?\ noise for
+        // paths that never needed it.
+        let root = i164_fixture_root();
+        let env_vars = i164_rooted_env(&root);
+        let native = PathBuf::from("git.exe");
+        let mut deep_posix = String::from("/c");
+        for i in 0..9 {
+            deep_posix.push_str(&format!("/d{i:02}-{}", "x".repeat(28)));
+        }
+        deep_posix.push_str("/marker.txt");
+        assert!(
+            deep_posix.len() > 260,
+            "fixture must exceed MAX_PATH, len={}",
+            deep_posix.len()
+        );
+        let expected = format!(r"\\?\C:{}", deep_posix[2..].replace('/', "\\"));
+        // Same get_args quoting normalization as the preservation test
+        // above: the escaped form contains '?', so push_external_args
+        // stores it quoted; the child receives the decoded token.
+        let got: Vec<String> = child_argv(&native, &[deep_posix.as_str()], &env_vars)
+            .iter()
+            .map(|a| {
+                a.strip_prefix('"')
+                    .and_then(|s| s.strip_suffix('"'))
+                    .unwrap_or(a.as_str())
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![expected],
+            "over-MAX_PATH translated operand must carry the verbatim prefix"
+        );
+        assert_eq!(
+            child_argv(&native, &["/c/Windows"], &env_vars),
+            vec![r"C:\Windows".to_string()],
+            "short translated operand keeps the plain form"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

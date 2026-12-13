@@ -341,6 +341,11 @@ pub struct Governor {
     images_by_hash: HashMap<u64, String>,
     bucket_tokens: i64,
     bucket_last_ms: u64,
+    /// Test-only freeze (see `freeze_budget_exhausted_for_test`):
+    /// when set, the pacemaker never refills, so a budget deny in a
+    /// test is deterministic instead of racing the refill rate.
+    /// Always false outside tests.
+    bucket_frozen: bool,
     /// Live in-process lineage stack (ENOEXEC re-entry chain).
     stack: Vec<Lease>,
 }
@@ -359,6 +364,7 @@ impl Default for Governor {
             images_by_hash: HashMap::new(),
             bucket_tokens: BUCKET_CAPACITY,
             bucket_last_ms: 0,
+            bucket_frozen: false,
             stack: Vec::new(),
         }
     }
@@ -403,7 +409,7 @@ fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
         st.bucket_last_ms = now;
     }
     let elapsed_ms = now.saturating_sub(st.bucket_last_ms);
-    if elapsed_ms > 0 {
+    if !st.bucket_frozen && elapsed_ms > 0 {
         let refill = (elapsed_ms as i64 * BUCKET_REFILL_PER_SEC) / 1000;
         if refill > 0 {
             st.bucket_tokens = (st.bucket_tokens + refill).min(BUCKET_CAPACITY);
@@ -565,12 +571,16 @@ fn admit_inner(
     let hash = event_hash(parent.head_hash, kind, image, seq);
     st.images_by_hash.insert(hash, image.to_string());
     st.propagated += 1;
+    // Lease invariant: ancestors/ancestor_images are the PARENT chain
+    // excluding self, aligned (event_hash,image) pairs; token()
+    // appends the self pair. Both Lineage producers already include
+    // the head (parse_token: head is the last csv entry;
+    // stack_lineage: ancestors+top.hash with images+top.image), so
+    // pushing head/self-image here duplicated the head and misaligned
+    // token()'s zip — ancestor "#ih" placeholders got re-hashed and
+    // cross-process a->b->a cycles escaped detection (O5).
     let mut ancestors = parent.ancestors.clone();
-    if parent.head_hash != 0 {
-        ancestors.push(parent.head_hash);
-    }
     let mut ancestor_images = parent.ancestor_images.clone();
-    ancestor_images.push(image.to_string());
     if ancestors.len() > CHAIN_CAP {
         ancestors.drain(..ancestors.len() - CHAIN_CAP);
     }
@@ -636,6 +646,18 @@ pub fn reset_for_test() {
     with_governor(|st| *st = Governor::default());
 }
 
+/// Test-only: freeze the pacemaker bucket at zero (and stop refill)
+/// so a budget-exhausted deny is deterministic in tests instead of
+/// racing the 64/s refill. Pair with `reset_for_test` to unfreeze.
+#[cfg(test)]
+pub fn freeze_budget_exhausted_for_test() {
+    with_governor(|st| {
+        st.bucket_tokens = 0;
+        st.bucket_last_ms = now_ms();
+        st.bucket_frozen = true;
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -696,5 +718,98 @@ mod tests {
         mark_executed(&a); // idempotent
         let (req, prop, exec, _, _, _) = stats();
         assert_eq!((req, prop, exec), (1, 1, 1));
+    }
+
+    /// Phase-2 (O13) contract stub — IGNORED until the governor daemon
+    /// lands. See docs/governor-daemon-contract-2026-12-13.md §7.
+    ///
+    /// Contract: two forkless client processes on one host share ONE
+    /// daemon-owned pacemaker bucket. Client-side depth/cycle checks
+    /// still fire locally first; the daemon is the independent oracle
+    /// for cross-process budget truth (arXiv:2612.11301) and issues
+    /// claim leases (arXiv:2612.16914) recorded in its single-writer
+    /// JSONL ledger (arXiv:2612.07772). Admitting past the host-wide
+    /// bucket MUST deny `BudgetExhausted` from the daemon, however
+    /// fresh each client's local bucket looks. Daemon down/timeout
+    /// degrades to the slice-1 local bucket (`degraded:true` in the
+    /// client ledger line) — see the contract doc §6 failure table.
+    /// The governor/daemon never kills anything (contract §5.1).
+    ///
+    /// Phase-2 fixture steps (un-ignore by replacing these comments
+    /// with the real two-process harness):
+    /// 1. Spawn the governor daemon bound to a test pipe + ledger.
+    /// 2. Spawn two client processes, each with its own full local
+    ///    bucket, admitting `External` spawns under both.
+    /// 3. Exhaust the one host-wide bucket across both clients.
+    /// 4. Assert the over-budget admission returns
+    ///    `Err(DenyReason::BudgetExhausted { .. })` sourced from the
+    ///    daemon, and the daemon ledger tail (not either client's
+    ///    self-report) carries the matching deny line.
+    #[test]
+    #[ignore = "phase-2 O13: cross-process bucket deny — see docs/governor-daemon-contract-2026-12-13.md §7"]
+    fn cross_process_bucket_deny_phase2_daemon_contract() {
+        // Slice-1 sanity only (compiles today; asserts nothing about
+        // the daemon): a local admission still propagates exactly one
+        // lease and mints only the frozen v1 token shape. Phase 2
+        // replaces this body with the two-process fixture above and
+        // drops this ignore.
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::External, "ls", &root).unwrap();
+        let (_req, prop, _exec, _, _, _denied_budget) = stats();
+        assert_eq!(prop, 1);
+        assert!(
+            a.token().starts_with("v1:"),
+            "phase-2 daemon grants v2 tokens; today only v1 exists: {}",
+            a.token()
+        );
+    }
+
+    #[test]
+    fn shell_wrap_alternation_cycle_denied() {
+        // O5: wrap alternation a->b->a under the depth cap. Depth alone
+        // would NOT catch it: hop 3 would be depth 3 < cap 8
+        // (HARD_DEPTH_CAP for ShellWrap), so only the causal-cycle
+        // check on ancestor image hashes can deny. Each hop is a fresh
+        // process in production: reset_for_test() between hops drops
+        // the in-process images_by_hash registry so ONLY the token
+        // (v1:<depth>:<head>:<eventhash.imagehash,...>) carries the
+        // lineage across — the cross-process claim at Lease::token.
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::ShellWrap, "wrap-a", &root).unwrap();
+        assert_eq!(a.depth, 1);
+        let pa = parse_token(&a.token()).unwrap();
+        reset_for_test();
+        let b = admit(SpawnKind::ShellWrap, "wrap-b", &pa).unwrap();
+        assert_eq!(b.depth, 2);
+        let pb = parse_token(&b.token()).unwrap();
+        reset_for_test();
+        let denied = admit(SpawnKind::ShellWrap, "wrap-a", &pb);
+        assert!(
+            matches!(
+                denied,
+                Err(DenyReason::Cycle {
+                    kind: "shell-wrap",
+                    ref image,
+                }) if image == "wrap-a"
+            ),
+            "{denied:?}"
+        );
+    }
+
+    #[test]
+    fn shell_wrap_alternation_control_abc_admits() {
+        // Adjacent-image control: a->b->c is not a cycle and admits.
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::ShellWrap, "wrap-a", &root).unwrap();
+        let pa = parse_token(&a.token()).unwrap();
+        reset_for_test();
+        let b = admit(SpawnKind::ShellWrap, "wrap-b", &pa).unwrap();
+        let pb = parse_token(&b.token()).unwrap();
+        reset_for_test();
+        let c = admit(SpawnKind::ShellWrap, "wrap-c", &pb).unwrap();
+        assert_eq!(c.depth, 3);
     }
 }

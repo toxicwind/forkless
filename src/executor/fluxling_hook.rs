@@ -85,11 +85,16 @@ PY\n"
     // silently failed every time before this (2026-12-13 live proof:
     // `hed` produced no suggestions). Resolution order: RSH env override,
     // ~/.local/bin/rsh, then bare name as last resort.
-    let rsh_prog = std::env::var("RSH").ok().filter(|s| !s.is_empty()).map(std::path::PathBuf::from)
+    let rsh_prog = std::env::var("RSH")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from)
         .filter(|p| p.exists())
         .or_else(|| {
             let p = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".local").join("bin").join("rsh");
+                .join(".local")
+                .join("bin")
+                .join("rsh");
             p.exists().then_some(p)
         });
     // Extensionless scripts cannot be CreateProcess'd on Windows; run
@@ -125,29 +130,18 @@ PY\n"
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .and_then(|mut child| {
+        .and_then(|child| {
             crate::governor::mark_executed(&lease);
-            use std::io::Write;
-            if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(script.as_bytes());
-            }
-            let mut buf = Vec::new();
-            let mut stdout = child.stdout.take().unwrap();
-            use std::io::Read;
-            let _ = stdout.read_to_end(&mut buf);
-            let status = child.wait()?;
-            if status.success() {
-                Ok(buf)
-            } else {
-                Err(std::io::Error::new(std::io::ErrorKind::Other, "rsh failed"))
-            }
+            run_with_timeout(child, script.as_bytes(), hook_timeout())
         });
     let Ok(bytes) = out else { return Vec::new() };
     let text = String::from_utf8_lossy(&bytes);
     let mut sugg = Vec::new();
     for line in text.lines().take(3) {
         let mut parts = line.splitn(3, '\t');
-        let (Some(score_s), Some(cmd), reason) = (parts.next(), parts.next(), parts.next().unwrap_or("")) else {
+        let (Some(score_s), Some(cmd), reason) =
+            (parts.next(), parts.next(), parts.next().unwrap_or(""))
+        else {
             continue;
         };
         let score: f32 = score_s.parse().unwrap_or(0.0);
@@ -162,11 +156,72 @@ PY\n"
     sugg
 }
 
+/// Feed `input` to a spawned broker child and collect its stdout,
+/// enforcing `timeout` as a hard deadline (O11): poll `try_wait` on a
+/// 5ms tick while a reader thread drains stdout (a full pipe must
+/// never deadlock the poll). On expiry the child recorded at spawn
+/// (`child.id()`) is killed and reaped, and an error returns — the
+/// caller fails open to the plain 127 path with no suggestions. A
+/// child that exits but leaves stdout held open by a grandchild gets
+/// a bounded 500ms drain grace, then likewise fails open.
+fn run_with_timeout(
+    mut child: std::process::Child,
+    input: &[u8],
+    timeout: Duration,
+) -> std::io::Result<Vec<u8>> {
+    use std::io::{Read, Write};
+    let pid = child.id();
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input);
+    }
+    let mut stdout = child.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.read_to_end(&mut buf);
+        let _ = tx.send(buf);
+    });
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if !status.success() {
+                    return Err(std::io::Error::new(std::io::ErrorKind::Other, "rsh failed"));
+                }
+                return rx.recv_timeout(Duration::from_millis(500)).map_err(|_| {
+                    std::io::Error::new(std::io::ErrorKind::TimedOut, "rsh stdout drain")
+                });
+            }
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    if pid > 0 {
+                        let _ = child.kill();
+                    }
+                    let _ = child.wait();
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "fluxling hook timeout",
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e);
+            }
+        }
+    }
+}
+
 /// Render suggestions for the agent on stderr (data channel stays pure).
 pub fn render(failed: &str, sugg: &[Suggestion]) -> String {
     let mut s = format!("[fluxling: '{failed}' not found — close matches:]\n");
     for g in sugg {
-        s.push_str(&format!("  {} (score {:.2}) {}\n", g.command, g.score, g.reason));
+        s.push_str(&format!(
+            "  {} (score {:.2}) {}\n",
+            g.command, g.score, g.reason
+        ));
     }
     s.push_str("[fluxling: retry with the exact command above; nothing was auto-run]\n");
     s
@@ -186,15 +241,33 @@ pub fn notify_failed(failed: &str) {
 }
 
 pub fn hook_timeout() -> Duration {
-    Duration::from_secs(8)
+    // FORKLESS_FLUXLING_TIMEOUT_MS overrides the 8s default (tests and
+    // operators who cannot afford an 8s lookup stall); invalid or zero
+    // values fall back to the default rather than disabling the hook's
+    // upper bound or making every lookup instantly time out.
+    std::env::var("FORKLESS_FLUXLING_TIMEOUT_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|ms| *ms > 0)
+        .map(Duration::from_millis)
+        .unwrap_or_else(|| Duration::from_secs(8))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Env-mutating tests serialize on this lock: env vars are
+    /// process-global, so parallel tests setting depth/RSH/timeout
+    /// would otherwise race each other's `enabled()`/`suggest()`.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn env_lock() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn hook_depth_guard_disables_reentry() {
+        let _guard = env_lock();
         // Inner hook-spawned shell (depth>=1) must never re-trigger the
         // hook — that re-entry was the 228-deep self-spawn chain.
         std::env::set_var("FORKLESS_FLUXLING_HOOK_DEPTH", "1");
@@ -208,6 +281,7 @@ mod tests {
 
     #[test]
     fn disabled_by_env() {
+        let _guard = env_lock();
         std::env::set_var("FORKLESS_NO_FLUXLING", "1");
         assert!(!enabled());
         std::env::remove_var("FORKLESS_NO_FLUXLING");
@@ -215,8 +289,87 @@ mod tests {
 
     #[test]
     fn render_shapes() {
-        let s = render("hed", &[Suggestion { command: "head".into(), score: 0.91, reason: "edit distance".into() }]);
+        let s = render(
+            "hed",
+            &[Suggestion {
+                command: "head".into(),
+                score: 0.91,
+                reason: "edit distance".into(),
+            }],
+        );
         assert!(s.contains("head"));
         assert!(s.contains("nothing was auto-run"));
+    }
+
+    /// Sleeper for `suggest_times_out_on_slow_broker`: when this test
+    /// binary is re-invoked as the stub broker (see below), only this
+    /// test runs and — with the guard env set — sleeps, simulating a
+    /// hung rsh/fluxling. In a normal run it returns instantly.
+    #[test]
+    fn suggest_times_out_slow_child_helper() {
+        if std::env::var_os("FORKLESS_O11_SLOW_CHILD").is_some() {
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    }
+
+    #[test]
+    fn suggest_times_out_on_slow_broker() {
+        // O11 RED: hook_timeout() was declared but never enforced —
+        // suggest() blocked in read_to_end+wait for as long as the
+        // broker took. The stub broker is a temp sleep-script reached
+        // via the RSH env override; suggest() wraps it through
+        // current_exe(), which under `cargo test` is this test binary,
+        // and libtest treats the script path as a test-name filter —
+        // so naming the stub file exactly after the sleeper helper
+        // above makes the child run only that 5s-sleeping test.
+        if std::env::var_os("FORKLESS_O11_SLOW_CHILD").is_some() {
+            std::thread::sleep(Duration::from_secs(5));
+            return;
+        }
+        let _guard = env_lock();
+        let stub_name = "suggest_times_out_slow_child_helper";
+        std::fs::write(stub_name, "#!/bin/bash\nsleep 5\n").expect("write stub broker");
+        let keys = [
+            "RSH",
+            "FORKLESS_FLUXLING_TIMEOUT_MS",
+            "FORKLESS_O11_SLOW_CHILD",
+            "FORKLESS_FLUXLING_HOOK_DEPTH",
+            "FORKLESS_NO_FLUXLING",
+            "FORKLESS_GOV_TOKEN",
+            "FORKLESS_SCRIPT_WRAP_DEPTH",
+        ];
+        let prev: Vec<Option<std::ffi::OsString>> =
+            keys.iter().map(|k| std::env::var_os(k)).collect();
+        std::env::set_var("RSH", stub_name);
+        std::env::set_var("FORKLESS_FLUXLING_TIMEOUT_MS", "300");
+        std::env::set_var("FORKLESS_O11_SLOW_CHILD", "1");
+        std::env::set_var("FORKLESS_FLUXLING_HOOK_DEPTH", "0");
+        std::env::remove_var("FORKLESS_NO_FLUXLING");
+        // Cargo launched under a forkless shell inherits a depth>=1
+        // governor token, which disables the hook before it spawns
+        // (vacuous pass, proven by DIAG probe 2026-12-13). Clear the
+        // lineage envs so this test is the root lineage; restored below.
+        std::env::remove_var("FORKLESS_GOV_TOKEN");
+        std::env::remove_var("FORKLESS_SCRIPT_WRAP_DEPTH");
+        assert!(enabled(), "test must start from an enabled root lineage");
+        assert_eq!(hook_timeout(), Duration::from_millis(300));
+        let t0 = std::time::Instant::now();
+        let sugg = suggest("hed");
+        let elapsed = t0.elapsed();
+        let _ = std::fs::remove_file(stub_name);
+        for (k, v) in keys.iter().zip(prev.iter()) {
+            match v {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
+        assert!(
+            sugg.is_empty(),
+            "timeout must fail open empty, got {sugg:?}"
+        );
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "suggest must enforce hook_timeout (300ms) against a 5s broker, took {elapsed:?}"
+        );
     }
 }

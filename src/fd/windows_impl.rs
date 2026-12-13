@@ -2216,8 +2216,10 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             // suspended-create + AssignProcessToJobObject fallback below
             // can still assign it. Clearing here (previous behavior)
             // silently degraded every spawn to jobless.
-            let e = std::io::Error::last_os_error();
-            eprintln!("[seedjob] PROC_THREAD_ATTRIBUTE_JOB_LIST update failed: {e} (raw={:?}); falling back to suspended AssignProcessToJobObject", e.raw_os_error());
+            // Silent by design (O8): error 50 is the expected
+            // nested-job host outcome and this branch runs on every
+            // spawn — the fallback below is the handling, not a
+            // per-spawn stderr diagnostic.
         }
     }
 
@@ -2243,7 +2245,11 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
     let create_flags = EXTENDED_STARTUPINFO_PRESENT
         | CREATE_UNICODE_ENVIRONMENT
         | orphan_flags
-        | if create_suspended { 0x0000_0004 /* CREATE_SUSPENDED */ } else { 0 };
+        | if create_suspended {
+            0x0000_0004 /* CREATE_SUSPENDED */
+        } else {
+            0
+        };
     let ok = unsafe {
         sys_create_process_w(
             program_w.as_ptr(),
@@ -2283,8 +2289,9 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             None => false,
         };
         if !assigned {
-            let e = std::io::Error::last_os_error();
-            eprintln!("[seedjob] AssignProcessToJobObject failed: {e} (raw={:?}); degrading to jobless spawn", e.raw_os_error());
+            // Silent degrade (O8, same rationale as the JOB_LIST
+            // branch above): drop the job and spawn jobless without
+            // writing to the spawner's stderr.
             job = None;
         }
         unsafe {
@@ -2416,9 +2423,7 @@ impl SpawnedChild {
             SpawnedChildInner::Whitelisted { process, job, .. } => {
                 use std::os::windows::io::AsRawHandle;
                 if let Some(job) = job.as_ref() {
-                    if unsafe { sys_terminate_job_object(job.as_raw_handle() as HANDLE, 1) }
-                        != 0
-                    {
+                    if unsafe { sys_terminate_job_object(job.as_raw_handle() as HANDLE, 1) } != 0 {
                         return Ok(());
                     }
                     // TerminateJobObject failed: fall through to the
@@ -2875,7 +2880,12 @@ mod tests {
         let _ = std::fs::remove_file(&pidfile);
         let exe = std::env::current_exe().unwrap();
         let mut env: Vec<(String, String)> = std::env::vars_os()
-            .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.to_string_lossy().into_owned(),
+                )
+            })
             .filter(|(k, _)| k != "SEEDJOB_ROLE" && k != "SEEDJOB_PIDFILE")
             .collect();
         env.push(("SEEDJOB_ROLE".to_string(), "parent".to_string()));
@@ -2890,8 +2900,7 @@ mod tests {
             program: exe,
             args: vec![
                 "--exact".to_string(),
-                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild"
-                    .to_string(),
+                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild".to_string(),
                 "--nocapture".to_string(),
             ],
             env,
@@ -2928,7 +2937,9 @@ mod tests {
         {
             use windows_sys::Win32::System::JobObjects::IsProcessInJob;
             use windows_sys::Win32::System::Threading::OpenProcess;
-            let h = unsafe { OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid) };
+            let h = unsafe {
+                OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid)
+            };
             assert!(!h.is_null(), "OpenProcess grandchild failed");
             let mut in_job: BOOL = 0;
             let ok = unsafe { IsProcessInJob(h, std::ptr::null_mut(), &mut in_job) };
@@ -2951,7 +2962,10 @@ mod tests {
             assert!(job.is_some(), "SEEDJOB: child carries NO job handle (acquire degraded or JOB_LIST update failed and cleared it)");
             use std::os::windows::io::AsRawHandle;
             let jh = job.as_ref().unwrap().as_raw_handle() as usize;
-            assert!(jh != 0 && jh != usize::MAX, "SEEDJOB: job handle invalid: {jh:x}");
+            assert!(
+                jh != 0 && jh != usize::MAX,
+                "SEEDJOB: job handle invalid: {jh:x}"
+            );
             eprintln!("SEEDJOB-DIAG job handle valid: {jh:x}");
         } else {
             panic!("SEEDJOB: child is not Whitelisted inner");
@@ -2971,6 +2985,104 @@ mod tests {
         assert!(
             !alive_after,
             "grandchild {grandchild_pid} survived parent kill() (SEEDJOB step3 missing)"
+        );
+    }
+
+    /// O8: spawning several whitelisted children must not spam the
+    /// spawner's stderr with `[seedjob] os error 50` lines. On hosts
+    /// where PROC_THREAD_ATTRIBUTE_JOB_LIST is unsupported (nested-job
+    /// restriction, ERROR_NOT_SUPPORTED 50) the seed-job assignment
+    /// silently degrades to the suspended AssignProcessToJobObject
+    /// fallback (and from there to a jobless spawn) — the degradation
+    /// is expected host behavior, not a per-spawn diagnostic. The
+    /// spawner (a recursive invocation of this test binary whose
+    /// stderr is redirected to a file) spawns N children without
+    /// waiting, then waits each to success; the outer test asserts
+    /// the spawner succeeded (jobs complete) and its captured stderr
+    /// contains zero `seedjob` bytes.
+    #[test]
+    fn seedjob_spawns_emit_no_seedjob_stderr() {
+        use std::time::Duration;
+
+        const TEST_NAME: &str = "fd::windows_impl::tests::seedjob_spawns_emit_no_seedjob_stderr";
+        const ROLE_VAR: &str = "SEEDJOB_NOISE_ROLE";
+
+        let role = std::env::var(ROLE_VAR).unwrap_or_default();
+        if role == "sleeper" {
+            std::thread::sleep(Duration::from_millis(50));
+            return;
+        }
+        if role == "spawner" {
+            let exe = std::env::current_exe().unwrap();
+            let mut env: Vec<(String, String)> = std::env::vars_os()
+                .map(|(k, v)| {
+                    (
+                        k.to_string_lossy().into_owned(),
+                        v.to_string_lossy().into_owned(),
+                    )
+                })
+                .filter(|(k, _)| k != ROLE_VAR)
+                .collect();
+            env.push((ROLE_VAR.to_string(), "sleeper".to_string()));
+            let mut children = Vec::new();
+            for _ in 0..3 {
+                let null_in = open_null_device_inheritable().unwrap();
+                let null_out = open_null_device_inheritable().unwrap();
+                let null_err = open_null_device_inheritable().unwrap();
+                let child = spawn_whitelisted(&WhitelistedSpawn {
+                    program: exe.clone(),
+                    args: vec![
+                        "--exact".to_string(),
+                        TEST_NAME.to_string(),
+                        "--nocapture".to_string(),
+                    ],
+                    env: env.clone(),
+                    std_handles: [null_in, null_out, null_err],
+                    extra_handles: Vec::new(),
+                    cwd: None,
+                    cwd_anchor_fd: None,
+                    new_process_group: false,
+                })
+                .unwrap();
+                for h in [null_in, null_out, null_err] {
+                    close_handle(h);
+                }
+                children.push(child);
+            }
+            for mut child in children {
+                let status = child.wait().unwrap();
+                assert!(
+                    status.success(),
+                    "seedjob sleeper did not complete: {status}"
+                );
+            }
+            return;
+        }
+
+        let dir = std::env::temp_dir().join("fdtable-engine-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        let stderr_path = dir.join(format!("seedjob-noise-{}.stderr", std::process::id()));
+        let _ = std::fs::remove_file(&stderr_path);
+        let stderr_file = std::fs::File::create(&stderr_path).unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let status = std::process::Command::new(&exe)
+            .args(["--exact", TEST_NAME, "--nocapture"])
+            .env(ROLE_VAR, "spawner")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::from(stderr_file))
+            .status()
+            .unwrap();
+        let captured = std::fs::read(&stderr_path).unwrap();
+        let _ = std::fs::remove_file(&stderr_path);
+        assert!(
+            status.success(),
+            "spawner invocation failed (jobs did not complete): {status}"
+        );
+        let captured = String::from_utf8_lossy(&captured);
+        assert!(
+            !captured.contains("seedjob"),
+            "O8: seedjob diagnostics leaked to spawner stderr: {captured:?}"
         );
     }
 }

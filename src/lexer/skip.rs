@@ -414,6 +414,16 @@ impl<'a> Lexer<'a> {
             } else {
                 line
             };
+            // O6 (b) / rubash#140: same delimiter-comparison CR fold as
+            // heredoc_scan.rs — on Windows a CRLF terminator line reads
+            // `EOF\r` against delimiter `EOF` (header lost its CR at the
+            // line split); strip one trailing CR for comparison only.
+            // Body bytes stay verbatim (make_cmd.c:622 FASTCOPY).
+            let comparable = if cfg!(windows) {
+                comparable.strip_suffix('\r').unwrap_or(comparable)
+            } else {
+                comparable
+            };
             if comparable
                 .strip_suffix(')')
                 .is_some_and(|value| value == delimiter)

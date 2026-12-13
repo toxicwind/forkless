@@ -430,6 +430,10 @@ impl Executor {
         // launching the wrapper on Windows loses the next stdin line
         // before `read` can consume it); those keep the in-process
         // execution.
+        // execfox O5: reset any stale pending re-entry arm from an
+        // earlier command whose spawn never consumed it; the arm
+        // below is re-set fresh on the decline path only.
+        super::external_inner::clear_pending_same_shell_reentry();
         let Some(command_name) = cmd.words.first() else {
             return Ok(false);
         };
@@ -564,7 +568,46 @@ impl Executor {
             && !self.shell_state.env_vars.contains_key(FUNCTION_STDIN)
             && self.fd_table.input_offset(0).is_none()
         {
-            return Ok(false);
+            // execfox O5: this decline routes to a REAL respawn of
+            // this binary on `script` — the execute_cmd.c:6237-6260
+            // re-entry event, not a plain external spawn. Arm the
+            // pending re-entry image (same string form
+            // `execute_direct_shell_script` admits under) so
+            // `spawn_external_process` leases it as EnoexecReentry
+            // (cycle-checked) instead of External (depth-cap only:
+            // a `"${THIS_SH}" "$0"` self-chain measured 7 respawned
+            // processes before denial). The in-process arms at the
+            // two `execute_direct_shell_script` calls above/below
+            // admit at their own choke point and never arm this.
+            //
+            // Prediction admission first: when this same-shell call
+            // is already inside an in-process re-entry of the same
+            // script (its L3 lease is on the governor stack), the
+            // respawn admission would cycle-deny — and a deny raised
+            // inside `spawn_external_process` aborts the enclosing
+            // in-process script body instead of the polite
+            // finish_external_error 126 the choke point produces.
+            // So: pre-admit here; only decline (respawn) when the
+            // lease will be granted. When it would be denied, fall
+            // through to the in-process entry below, whose own
+            // admission denies with the same reason and the polite
+            // face (script continues, `$?`=126). The pre-admission
+            // mints a second lease for the accepted shape (the
+            // spawn admits again under the unchanged lineage);
+            // pacemaker cost is negligible and the ledger keeps
+            // both propagated events visible.
+            let reentry_image = script_path.to_string_lossy().into_owned();
+            let reentry_lineage = crate::governor::current_lineage();
+            if crate::governor::admit(
+                crate::governor::SpawnKind::EnoexecReentry,
+                &reentry_image,
+                &reentry_lineage,
+            )
+            .is_ok()
+            {
+                super::external_inner::arm_pending_same_shell_reentry(reentry_image);
+                return Ok(false);
+            }
         }
         self.execute_direct_shell_script(cmd, &script, &script_path, false, true)?;
         Ok(true)
@@ -776,7 +819,13 @@ impl Executor {
             self.finish_external_error(cmd, &stderr, 126)?;
             return Ok(());
         }
-        let source = crate::script_driver::bytes_to_script_text(&script_bytes);
+        // O10: same script-file boundary as main.rs — strip exactly one
+        // leading UTF-8 BOM (cfg windows only; GNU parse.y:2197
+        // read_a_line has no BOM branch). The binary gate above ran on
+        // the raw bytes (a BOM is neither NUL nor ELF magic).
+        let source = crate::script_driver::bytes_to_script_text(
+            crate::script_driver::strip_one_leading_utf8_bom_windows(&script_bytes),
+        );
         // bashhist.c pre_process_line: a fresh `bash script` child expands
         // history per input line, so an in-process THIS_SH child whose
         // script enables history must run the grouped history driver rather

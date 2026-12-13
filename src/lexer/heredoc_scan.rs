@@ -255,6 +255,19 @@ fn skip_heredoc_in_chars_core(
         } else {
             line.as_str()
         };
+        // O6 (b) / rubash#140: on Windows the header delimiter lost its
+        // CR at the command-line split (push_main_line), so the
+        // delimiter COMPARISON strips a single trailing CR — the same
+        // fold feed_awaiting_body applies in mod.rs. Body bytes are
+        // opaque to this skip (the gather path keeps CRs verbatim,
+        // make_cmd.c:622 FASTCOPY); only the compare form changes.
+        // Pre-fix a CRLF terminator line read `EOF\r` here and never
+        // matched, so comsub heredoc gates stayed open forever.
+        let comparable = if cfg!(windows) {
+            comparable.strip_suffix('\r').unwrap_or(comparable)
+        } else {
+            comparable
+        };
         // perf19: the two eof-token (PST_EOFTOKEN) matches below are
         // comsub-context only (make_cmd.c:600-611 requires `parser_state &
         // PST_EOFTOKEN && shell_eof_token`); at top level only the exact

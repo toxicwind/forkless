@@ -219,27 +219,68 @@ pub fn execute(args: &[String]) -> i32 {
         return 0;
     }
     if args.iter().any(|a| a == "--help") {
-        { let s = format!("Usage: head [OPTION]... [FILE]..."); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("Print the first 10 lines of each FILE to standard output."); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("With no FILE, or when FILE is -, read standard input."); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("Mandatory arguments to long options are mandatory for short options too."); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("  -n, --lines=[-]NUM   print the first NUM lines instead of the first 10;"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("                       with the leading '-', print all but the last"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("                       NUM lines of each FILE"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("      --help     display this help and exit"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("      --version  output version information and exit"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("Forkless note: this face implements the Reflex labelled-cut contract"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("(first N lines + [reflex: D of T lines omitted] iff dropped)."); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("Usage: head [OPTION]... [FILE]...");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("Print the first 10 lines of each FILE to standard output.");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("With no FILE, or when FILE is -, read standard input.");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s =
+                format!("Mandatory arguments to long options are mandatory for short options too.");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!(
+                "  -n, --lines=[-]NUM   print the first NUM lines instead of the first 10;"
+            );
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("                       with the leading '-', print all but the last");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("                       NUM lines of each FILE");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("      --help     display this help and exit");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("      --version  output version information and exit");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("Forkless note: this face implements the Reflex labelled-cut contract");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("(first N lines + [reflex: D of T lines omitted] iff dropped).");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        { let s = format!("forkless head (Reflex labelled-cut face)"); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("forkless head (Reflex labelled-cut face)");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     match parse(args) {
         Some(opts) => run(&opts),
         None => {
-            crate::builtins::face_out::err_line(&format!("head: unsupported form (byte count, multiple files, or bad option)"));
+            crate::builtins::face_out::err_line(&format!(
+                "head: unsupported form (byte count, multiple files, or bad option)"
+            ));
             1
         }
     }

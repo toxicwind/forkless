@@ -618,6 +618,86 @@ fn crlf_line_terminator_kept_as_data_on_unix() {
     assert!(body.contains("body\r\n"), "CR stays in the body: {body:?}");
 }
 
+/// O6 (a): a CRLF script whose first line is a `#!` interpreter spec
+/// tokenizes clean on Windows — the shebang line is a comment, no token
+/// carries the CR or the interpreter path as data (rubash#140 line split).
+#[cfg(windows)]
+#[test]
+fn shebang_crlf_script_tokenizes_clean_on_windows() {
+    let tokens = tokenize("#!/bin/sh\r\necho hi\r\n");
+    assert!(tokens.iter().any(|t| t.value == "echo"), "{tokens:?}");
+    assert!(tokens.iter().any(|t| t.value == "hi"), "{tokens:?}");
+    assert!(
+        tokens
+            .iter()
+            .all(|t| !t.value.contains('\r') && !t.raw.contains('\r')),
+        "{tokens:?}"
+    );
+    assert!(
+        tokens.iter().all(|t| !t.value.contains("/bin/sh")),
+        "{tokens:?}"
+    );
+}
+
+/// O6 (b): CRLF heredoc — the scan/gate paths must terminate on the
+/// delimiter line exactly like the gather path (feed_awaiting_body in
+/// mod.rs): the delimiter COMPARISON strips the single trailing CR on
+/// Windows while the body keeps every CR byte (make_cmd.c:592 STREQN
+/// whole-line compare; :622 FASTCOPY body). Pre-fix the char-scan skips
+/// compared the raw `EOF\r` line against `EOF` and reported the heredoc
+/// unterminated forever (the stdin gate never released the line).
+#[cfg(windows)]
+#[test]
+fn crlf_heredoc_scan_and_gate_terminate_on_windows() {
+    let src = "cat <<EOF\r\nbody\r\nEOF\r\necho after\r\n";
+    assert!(
+        !has_unclosed_input_syntax(src),
+        "CRLF heredoc gate stays open: {src:?}"
+    );
+    assert!(
+        !crate::script_driver::stdin_source_needs_more(src),
+        "stdin driver waits forever on CRLF heredoc"
+    );
+    assert!(
+        !has_unclosed_command_substitution("echo $(cat <<EOF\r\nbody\r\nEOF\r\n)\r\n"),
+        "CRLF heredoc in comsub gate stays open"
+    );
+    let tokens = tokenize("cat <<EOF\r\nbody\r\n\r\nmore\r\nEOF\r\necho after\r\n");
+    let body = tokens
+        .iter()
+        .find(|t| t.kind == TokenKind::HereDocBody)
+        .map(|t| t.value.as_str());
+    assert_eq!(body, Some("body\r\n\r\nmore\r\n"));
+    assert!(tokens.iter().any(|t| t.value == "after"), "{tokens:?}");
+    let tokens = tokenize("echo $(cat <<EOF\r\nbody\r\nEOF\r\n)\r\necho after\r\n");
+    assert!(tokens.iter().any(|t| t.value == "after"), "{tokens:?}");
+}
+
+/// lexerlf cell06 (wingnu-06): a CRLF inside a quoted string is DATA, not
+/// a line terminator — GNU parse.y:5305 read_token_word carries quoted
+/// bytes verbatim (parse_matched_pair copies the span). Only a CRLF in
+/// code/comment context is the windows terminator tolerance (rubash#140).
+#[cfg(windows)]
+#[test]
+fn lexerlf_cell06_quoted_crlf_preserved_on_windows() {
+    let tokens = tokenize("printf '%sEND' \"a\r\nb\"\n");
+    assert!(
+        tokens.iter().any(|t| t.raw.contains("a\r\nb")),
+        "double-quoted CRLF must survive verbatim: {tokens:?}"
+    );
+    let tokens = tokenize("printf '%sEND' 'x\r\ny'\n");
+    assert!(
+        tokens.iter().any(|t| t.raw.contains("x\r\ny")),
+        "single-quoted CRLF must survive verbatim: {tokens:?}"
+    );
+    // Code context still strips: a CRLF-terminated code line carries no CR.
+    let tokens = tokenize("echo hi\r\n");
+    assert!(
+        tokens.iter().all(|t| !t.raw.contains('\r')),
+        "code-context CRLF terminator still stripped: {tokens:?}"
+    );
+}
+
 /// rubash#215: an escaped quote plus a backtick inside one ANSI-C string
 /// (`$'a\'b`c'`) must lex as ONE assignment word whose value carries the
 /// decoded data via the walker's carriers. GNU parse.y:5546-5558
