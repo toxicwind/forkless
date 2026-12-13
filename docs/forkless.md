@@ -91,12 +91,12 @@ MCP leg deferred to Slice 3 (no `--mcp` face yet).
   `target/debug/forkless.exe`: **37 PASS / 1 TIMEOUT** across 38 cases
   (corpus grew by `fd-table` + `fuzz-divergences` since the 2026-09-13
   36/36 rubash run recorded in `tests/gnu-compat/RESULTS.md`).
-  - `fd-table` TIMEOUT: hangs at probe P9 (numbered heredoc fd `3<<EOF`
-    with reads); P1–P8 print with divergences (P1 `v=[ab]` instead of
-    heredoc text, P4 `y=[]`, P6 `r=[]`). The runner has no per-test
-    timeout, so one hang stalls the whole suite — run cases
-    individually (`run-test.sh <name>`) or under an outer `timeout`.
-    Recorded as a Slice 4 hardening candidate, not silently absent.
+  - `fd-table` — RESOLVED 2026-12-13: P1–P12 output matches `.right`
+    byte-for-byte (verified against WSL GNU Bash 5.3, incl. P9
+    `a=[] b=[first]` and P12's `3: Bad file descriptor` diagnostic —
+    both are GNU-correct). The historical P9 hang no longer reproduces
+    (heredoc fd binds shared offset; numbered heredoc reads sequence
+    correctly); bounded full-file run completes rc=0.
 - Harness B (83-suite true baseline): `scripts/true-baseline.sh` — GNU
   bash 5.3 at the vendored patchlevel under WSL, stdout-only ledger
   diff, helper-parity gate. Legacy 5.2.21 ledger:
