@@ -767,6 +767,189 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         sync_ref: "WinuxCmd basename OPTION table; GNU coreutils 9.4 basename",
         doc_id: "builtins.md#fastpath-list",
     },
+    // -- FaceSpec fast paths (Lane BS projection debt, successor to
+    // Lane BH): forkless-owned faces claimed in the primary dispatch
+    // tables (PRIMARY_DISPATCH / CMD_PRIMARY_DISPATCH) and as pipeline
+    // stages, but with no registry row until now — the pre-existing
+    // dispatch_tables_match_registry / pipeline_stage_arms_match_registry
+    // reds named this debt. Measured class policy, read from the arms
+    // (command_dispatch_primary.rs / command_no_alias.rs): every arm
+    // runs its FaceSpec body unconditionally ("runs unconditionally
+    // (no PATH stand-down)"), so neither axis consults resolution —
+    // stand_down is NotApplicable on both axes, the same value the
+    // builtin() rows and the diff shortcut carry for faces that
+    // never consult resolution. The pipeline stage slots for these
+    // faces decline in string mode (pipeline_exec.rs stage match:
+    // Ok(None) to the builtin/external funnel), so they are not
+    // inline stage answers and stay out of PIPELINE_PRECHECK (see
+    // the pipeline_stage_arms_match_registry pin amendment below).
+    // killall is deliberately absent: its face and row are the BB
+    // lane's in-flight work.
+    CommandRow {
+        name: "doctor",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/doctor::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/doctor::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "forkless doctor face (native diagnostics)",
+        doc_id: "n/a (FaceSpec-adjacent face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "lsblk",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/lsblk::execute (unconditional, no PATH stand-down)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/lsblk::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "util-linux lsblk (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "nohup",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/nohup::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/nohup::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "GNU coreutils 9.4 nohup (forkless FaceSpec wrapper face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "pgrep",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/pgrep::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/pgrep::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "procps-ng pgrep (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "pkill",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/pkill::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/pkill::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "procps-ng pkill (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "ps",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/ps::execute (unconditional, no PATH stand-down)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/ps::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "procps-ng ps (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "pstree",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/pstree::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/pstree::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "procps-ng pstree (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "setsid",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/setsid::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/setsid::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "util-linux setsid (forkless FaceSpec wrapper face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "timeout",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/timeout::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/timeout::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "GNU coreutils 9.4 timeout (forkless FaceSpec wrapper face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "userland",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/userland::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/userland::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "forkless owned userland provisioner (no GNU analogue)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "w",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/w::execute (unconditional; Who slot)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/w::execute (unconditional; Who slot)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel; Who slot)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "procps-ng w (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
     // -- whole-command emulation: external_file_builtins layer --
     CommandRow {
         name: "cat",
@@ -994,7 +1177,13 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
     CommandRow {
         name: "head",
         class: ClaimClass::PipelineOnly,
-        impls: &[ImplRef::new(Entry::PipelineStage, "pipeline_exec stage arm (parse_head_line_count shapes)"), ImplRef::new(Entry::PipelineStandIn, "pipeline_exec spawn stand-in (sentinel program name)")],
+        // Lane BS amendment: the SimpPrimary/CmdPrimary claims are
+        // measured dispatch facts (the primary arms gate on
+        // head::can_builtin and decline to external otherwise) that
+        // this row lacked — the {head} drift named by the pre-existing
+        // dispatch_tables_match_registry red. Row policy stays the
+        // pipeline stage's (Replace/FailClosed), as before.
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/head (can_builtin shapes; declines to external)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/head (can_builtin shapes; declines to external)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage arm (parse_head_line_count shapes)"), ImplRef::new(Entry::PipelineStandIn, "pipeline_exec spawn stand-in (sentinel program name)")],
         admission: Admission::HeadLineCount,
         stand_down: StandDown::new(ResolvablePolicy::Replace, UnresolvablePolicy::FailClosed),
         function_shadow: FunctionShadow::Allow,
@@ -1005,6 +1194,28 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         slash_forms: &[],
         sync_ref: "GNU coreutils 9.4 head (pipeline faces; the WinuxCmd applet is escape-face only)",
         doc_id: "builtins.md#pipeline-fastpath-list",
+    },
+    // Lane BS row: tail mirrors head's registered shape — primary
+    // arms gate on tail::can_execute and decline to external
+    // otherwise, the pipeline stage arm answers can_execute shapes
+    // inline from the stage input. Row policy is the stage arm's
+    // (Replace/FailClosed), the head row's pair. Tail is not in
+    // PIPELINE_STANDIN (the table has exactly head/wc/yes) and not
+    // yet in PIPELINE_PRECHECK (see the precheck pin amendment).
+    CommandRow {
+        name: "tail",
+        class: ClaimClass::PipelineOnly,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage arm (can_execute shapes from stage input; -f/-c and file-operand shapes decline to the external stage)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::Replace, UnresolvablePolicy::FailClosed),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::External,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "GNU coreutils 9.4 tail (forkless FaceSpec Reflex face; pipeline faces + gated primary arms)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
     },
     CommandRow {
         name: "tr",
@@ -2477,11 +2688,18 @@ mod registry_consistency {
             .filter(|r| r.introspection == Introspection::Emulated)
             .map(|r| r.name.to_string())
             .collect();
+        // Lane BS amendment: the eleven FaceSpec fast-path rows
+        // (doctor/lsblk/nohup/pgrep/pkill/ps/pstree/setsid/timeout/
+        // userland/w, BH verdict successor) take Introspection::
+        // Emulated with their Fastpath class, per this test's loop
+        // below. Deliberate pin extension, not drift.
         assert_eq!(
             emulated,
             set(&[
                 "uname", "arch", "stty", "sleep", "dirname", "basename", "cat", "chmod", "cp",
-                "env", "mkdir", "mkfifo", "rm", "rmdir", "sed", "touch", "tty", "tput",
+                "env", "mkdir", "mkfifo", "rm", "rmdir", "sed", "touch", "tty", "tput", "doctor",
+                "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid", "timeout",
+                "userland", "w",
             ])
         );
         for row in COMMAND_REGISTRY {
@@ -2576,9 +2794,18 @@ mod registry_consistency {
             .collect();
         assert_eq!(positives, set(&["uname", "arch", "stty"]));
         assert_eq!(positives, class_rows(ClaimClass::HiddenFastpath));
+        // Lane BS amendment: the Fastpath class gains the eleven
+        // FaceSpec faces (doctor/lsblk/nohup/pgrep/pkill/ps/pstree/
+        // setsid/timeout/userland/w) whose primary arms run
+        // unconditionally — the BH-named projection debt. Their
+        // HashRecord stays No (no fastpath hash route calls), so
+        // fastpath_hash_record_route_is_pinned is unchanged.
         assert_eq!(
             class_rows(ClaimClass::Fastpath),
-            set(&["sleep", "dirname", "basename"])
+            set(&[
+                "sleep", "dirname", "basename", "doctor", "lsblk", "nohup", "pgrep", "pkill", "ps",
+                "pstree", "setsid", "timeout", "userland", "w",
+            ])
         );
     }
 
@@ -2818,7 +3045,23 @@ mod registry_consistency {
         // The stage pre-check set (the seven emulated names) equals
         // the non-builtin PipelineStage rows; the spawn stand-in
         // set equals the PipelineStandIn claims.
-        let expected_precheck: BTreeSet<String> = COMMAND_REGISTRY
+        //
+        // Lane BS amendment (BH verdict successor): the eleven
+        // FaceSpec rows claim PipelineStage, but their stage arms
+        // DECLINE in string mode (Ok(None) to the builtin funnel,
+        // pipeline_exec.rs stage match) — they never inline-answer,
+        // so the fail-closed pre-check (which exists to make inline
+        // arms stand down when unresolvable) does not apply to them
+        // and PIPELINE_PRECHECK rightly excludes them. Tail is the
+        // remaining subtraction: its stage arm inlines can_execute
+        // shapes like head's, but it is not in PIPELINE_PRECHECK
+        // today; adding it there is a behavior change (an
+        // unresolvable pipeline tail would go external/127 instead
+        // of answering inline), so it stays a pinned exception here
+        // until that change is adjudicated separately. Both
+        // subtractions are pinned exactly — a name joining or
+        // leaving either set fails this test.
+        let mut expected_precheck: BTreeSet<String> = COMMAND_REGISTRY
             .iter()
             .filter(|r| {
                 r.class != ClaimClass::Builtin
@@ -2826,6 +3069,15 @@ mod registry_consistency {
             })
             .map(|r| r.name.to_string())
             .collect();
+        for name in [
+            "doctor", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid", "timeout",
+            "userland", "w", "tail",
+        ] {
+            assert!(
+                expected_precheck.remove(name),
+                "{name} must claim PipelineStage"
+            );
+        }
         assert_eq!(str_table_names(PIPELINE_PRECHECK), expected_precheck);
         assert_eq!(
             str_table_names(PIPELINE_STANDIN),
