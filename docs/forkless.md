@@ -57,7 +57,27 @@ there). Baseline run (bash.exe leg, detached launch):
 **forkless 65/108, Git Bash 72/108** (sill itself: 108/108).
 Full report: `tests/conformance/sill/report.md`, raw: `results.json`.
 
-Classification of forkless failures (43):
+Re-run 2026-12-13 (slice2, `results.json` meta date 2026-12-13 02:16,
+rerun note: 93/96 run + int-* editor cases passed in run2):
+**forkless 76/108, Git Bash (gash 0.2.1 label in meta) 72/108**.
+Forkless failures (32): argv-drive-path-existing, enc-cmd-echo,
+enc-powershell, enc-dir-names, enc-git-paths, enc-subst-ansi,
+enc-gnu-tools-short-names, crlf-sed-keeps, crlf-grep-sees-cr,
+crlf-binary-pipe, crlf-heredoc-lf, size-many-args-ls,
+size-many-args-grep, tool-make, tool-rg, tool-ps-pgrep, tool-file,
+int-git-commit-no-message, int-pager, alike-subst-lone-cr,
+alike-cmd-quoted-dev-null, alike-native-missing-path,
+alike-npm-bash-script, scripts-cmd-local-bat, proc-pkill-pattern-case,
+proc-bg-holds-output-note, tools-make-recipe, scripts-crlf-named,
+scripts-bom-named, tools-uname-like-git-bash, paths-tmpdir-long,
+errors-install-hint. Of these, forkless-only failures (gitbash label
+passes): argv-drive-path-existing, crlf-grep-sees-cr, crlf-binary-pipe,
+crlf-heredoc-lf, alike-subst-lone-cr, tools-uname-like-git-bash (6) —
+the current engine-candidate shortlist; the rest are shared-environment
+parity at this rung. Counted whole from `results.json` (76 pass /
+32 fail), never sliced.
+
+Classification of forkless failures at the original baseline (43):
 - **Userland/PATH (11)**: `argv-drive-path-existing`, `tool-awk`, `tool-diff`,
   `tool-jq`, `tool-cygpath`, `fs-rm-readonly`, `alike-sed-c-script`,
   `alike-awk-c-pattern`, `paths-cygpath-drive`, `tools-uname-like-git-bash`
