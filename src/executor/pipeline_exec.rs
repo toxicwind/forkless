@@ -334,57 +334,7 @@ fn lingerer_sigpipe_status() -> std::process::ExitStatus {
 /// killing a pipeline member ends its whole job tree.
 #[cfg(windows)]
 fn terminate_lingerer_process_tree(pid: u32) {
-    use std::collections::HashMap;
-    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
-        TH32CS_SNAPPROCESS,
-    };
-    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
-
-    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
-    if snapshot == INVALID_HANDLE_VALUE {
-        return;
-    }
-
-    let mut children_of: HashMap<u32, Vec<u32>> = HashMap::new();
-    let mut entry = PROCESSENTRY32W {
-        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-        ..unsafe { std::mem::zeroed() }
-    };
-    unsafe {
-        if Process32FirstW(snapshot, &mut entry) != 0 {
-            loop {
-                children_of
-                    .entry(entry.th32ParentProcessID)
-                    .or_default()
-                    .push(entry.th32ProcessID);
-                if Process32NextW(snapshot, &mut entry) == 0 {
-                    break;
-                }
-            }
-        }
-        CloseHandle(snapshot);
-    }
-
-    // Deepest-first so a dispatcher cannot respawn mid-walk.
-    let mut stack = vec![pid];
-    let mut ordered = Vec::new();
-    while let Some(current) = stack.pop() {
-        ordered.push(current);
-        if let Some(kids) = children_of.get(&current) {
-            stack.extend(kids.iter().copied());
-        }
-    }
-
-    for victim in ordered.into_iter().rev() {
-        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, victim) };
-        if handle.is_null() {
-            continue;
-        }
-        let _ = unsafe { TerminateProcess(handle, 128 + 13) };
-        unsafe { CloseHandle(handle) };
-    }
+    crate::signals::delivery::terminate_process_tree(pid, 128 + 13);
 }
 
 /// Kill a lingerer: whole process tree first, then the `Child` itself so
@@ -8846,36 +8796,23 @@ impl Executor {
             }
         }
         match pipeline_stage_slot(name) {
-            Some(PipelineSlot::Doctor) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::doctor::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
-            Some(PipelineSlot::Lsblk) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::lsblk::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
-            Some(PipelineSlot::Userland) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::userland::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
-            Some(PipelineSlot::Timeout) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::timeout::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
-            Some(PipelineSlot::Nohup) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::nohup::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
-            Some(PipelineSlot::Setsid) => {
-                let args = self.expand_pipeline_stage_arg_words(command, 1);
-                let code = crate::builtins::setsid::execute(&args);
-                Ok(Some((String::new(), String::new(), code)))
-            }
+            // FaceSpec producer/wrapper slots DECLINE in string-mode:
+            // their execute() writes to process stdio and consumes
+            // process stdin, which the sequential pipeline string
+            // carrier cannot capture (output was silently swallowed,
+            // 2026-12-13 pipeline-timeout probe). Declining routes the
+            // stage through the builtin/external funnel with stage
+            // fds wired (concurrent capture or builtin dispatch) —
+            // a reroute, never a swallow. Tail (input-aware) and Head
+            // (spec.apply) above stay inline.
+            Some(
+                PipelineSlot::Doctor
+                | PipelineSlot::Lsblk
+                | PipelineSlot::Userland
+                | PipelineSlot::Timeout
+                | PipelineSlot::Nohup
+                | PipelineSlot::Setsid,
+            ) => Ok(None),
             Some(PipelineSlot::Tail) => {
                 // Pipeline tail consumes the stage INPUT (not process
                 // stdin): last N lines + Reflex marker first, mirroring

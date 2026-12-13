@@ -399,6 +399,138 @@ pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> 
     Ok(())
 }
 
+/// One ToolHelp snapshot of `root`'s tree: `(creation parent of root,
+/// deepest-first pid order with root last)`. Deepest-first so a dispatcher
+/// cannot respawn mid-walk. `None` only when the snapshot itself fails.
+#[cfg(windows)]
+fn windows_process_tree(root: u32) -> Option<(Option<u32>, Vec<u32>)> {
+    use std::collections::HashMap;
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snapshot == INVALID_HANDLE_VALUE {
+        return None;
+    }
+
+    let mut children_of: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut root_parent = None;
+    let mut entry = PROCESSENTRY32W {
+        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+        ..unsafe { std::mem::zeroed() }
+    };
+    unsafe {
+        if Process32FirstW(snapshot, &mut entry) != 0 {
+            loop {
+                if entry.th32ProcessID == root {
+                    root_parent = Some(entry.th32ParentProcessID);
+                }
+                children_of
+                    .entry(entry.th32ParentProcessID)
+                    .or_default()
+                    .push(entry.th32ProcessID);
+                if Process32NextW(snapshot, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snapshot);
+    }
+
+    let mut stack = vec![root];
+    let mut ordered = Vec::new();
+    while let Some(current) = stack.pop() {
+        ordered.push(current);
+        if let Some(kids) = children_of.get(&current) {
+            stack.extend(kids.iter().copied());
+        }
+    }
+    ordered.reverse();
+    Some((root_parent, ordered))
+}
+
+#[cfg(windows)]
+fn terminate_ordered_process_tree(ordered: &[u32], root: u32, exit_code: u32) -> bool {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, TerminateProcess, PROCESS_TERMINATE,
+    };
+
+    let mut root_terminated = false;
+    for &victim in ordered {
+        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, victim) };
+        if handle.is_null() {
+            continue;
+        }
+        let terminated = unsafe { TerminateProcess(handle, exit_code) } != 0;
+        unsafe { CloseHandle(handle) };
+        if victim == root && terminated {
+            root_terminated = true;
+        }
+    }
+    root_terminated
+}
+
+/// Terminate `pid` and every descendant it has in one ToolHelp snapshot,
+/// deepest-first. Extracted from `executor::pipeline_exec`'s lingerer tree
+/// kill (D10: a dispatcher grandchild holding the stdout pipe); that path
+/// delegates here with the SIGPIPE-shaped exit code. Returns whether the
+/// root itself was terminated.
+#[cfg(windows)]
+pub(crate) fn terminate_process_tree(pid: u32, exit_code: u32) -> bool {
+    let Some((_, ordered)) = windows_process_tree(pid) else {
+        return false;
+    };
+    terminate_ordered_process_tree(&ordered, pid, exit_code)
+}
+
+/// Windows recorded-job-leader delivery for [`kill_pid`]: the analogue of
+/// GNU's group/pipeline delivery (jobs.c:3961 `kill_pid` killpg arm
+/// jobs.c:4008 and pipeline walk jobs.c:3994-4004; jobs.c:1740
+/// `terminate_current_pipeline`). Windows has no process groups, so a
+/// fatal signal to a pid this shell spawned and recorded — a background
+/// job leader (`$!`), a pipeline member, a foreground child: its creation
+/// parent in the snapshot is this process — terminates its whole tree
+/// deepest-first with the leader's exit code kept at `128 + signal` (the
+/// `signal_process` convention the job table's delivered-signal record
+/// reaps by).
+///
+/// Gate (deliberately narrow): only terminating signals reach here (0 is
+/// a probe, 17 is CHLD, 18/19/20 are CONT/stop — all keep the single-pid
+/// path); never the shell's own pid; never a pid whose recorded parent is
+/// not this process (an unrelated pid found by pgrep keeps plain
+/// single-pid delivery); dead pids return `None` so the ESRCH verdict is
+/// unchanged. This path runs only from `kill_pid`, never from shell exit,
+/// so deliberately detached/disowned survivors (`proc-detached-survives`)
+/// are untouched. A leader that already exited (already-orphaned
+/// grandchildren) is not reached — that needs spawn-time descendant
+/// tracking, not a kill-time walk.
+#[cfg(windows)]
+fn signal_recorded_job_leader(pid: u32, signal: i32) -> Option<Result<(), &'static str>> {
+    if signal <= 0 || matches!(signal, 17 | 18 | 19 | 20) || pid == std::process::id() {
+        return None;
+    }
+    let (parent, ordered) = windows_process_tree(pid)?;
+    if parent != Some(std::process::id()) {
+        return None;
+    }
+    Some(
+        if terminate_ordered_process_tree(&ordered, pid, (128 + signal) as u32) {
+            Ok(())
+        } else {
+            Err("Failed to terminate process")
+        },
+    )
+}
+
+#[cfg(not(windows))]
+fn signal_recorded_job_leader(_pid: u32, _signal: i32) -> Option<Result<(), &'static str>> {
+    None
+}
+
 #[cfg(unix)]
 pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> {
     // A signal this shell sends to ITSELF must be delivered before the
@@ -568,6 +700,18 @@ pub(crate) fn kill_pid(pid: i32, signal: i32) -> KillPidVerdict {
         Ok(true) => return KillPidVerdict::Delivered,
         Ok(false) => {}
         Err(error) => return KillPidVerdict::Failed(error.to_string()),
+    }
+
+    // Windows recorded-job-leader tree delivery: a fatal signal to a pid
+    // this shell spawned terminates its wrapper's whole tree (GNU
+    // kill_pid's killpg/pipeline-walk delivery, jobs.c:3961/4008). The
+    // mailbox path above already claimed rubash-shell pids; everything
+    // else here falls back to single-pid delivery when the gate declines.
+    if let Some(result) = signal_recorded_job_leader(pid, signal) {
+        return match result {
+            Ok(()) => KillPidVerdict::Delivered,
+            Err(message) => KillPidVerdict::Failed(message.to_string()),
+        };
     }
 
     match signal_process(pid, signal) {
