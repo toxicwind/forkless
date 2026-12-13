@@ -2409,11 +2409,18 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
         let mut command = Command::new(windows_powershell_processor(env_vars));
         command
             .arg("-NoProfile")
+            .arg("-WindowStyle")
+            .arg("Hidden")
             .arg("-ExecutionPolicy")
             .arg("Bypass")
             .arg("-File")
             .arg(program);
         command.args(&native_args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         return (command, false);
     }
 
@@ -2422,6 +2429,14 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
         let mut command = Command::new(windows_command_processor());
         command.arg("/D").arg("/C").arg(program);
         command.args(&native_args);
+        // forkless tool-shell spawns never allocate a console window:
+        // CREATE_NO_WINDOW keeps cmd.exe (and its bun child) windowless
+        // even when a hidden console was allocated for stdio fidelity.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         return (command, false);
     }
 

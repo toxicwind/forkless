@@ -103,6 +103,7 @@ mod function_calls;
 mod function_locals;
 mod getopts_enable;
 pub mod identity;
+pub mod fluxling_hook;
 mod init;
 
 pub(crate) use init::spawner_stamp_value;

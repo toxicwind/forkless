@@ -1,0 +1,131 @@
+//! fluxling failure hook — architectural auto-step on command failure.
+//!
+//! When a simple command fails to resolve or spawn (127/126 class),
+//! instead of the shell silently reporting not-found, this hook asks
+//! Pens fluxling (canonical: ~/pens/flux/product/fluxling over rsh) for
+//! the closest viable command via its index — the same smartapply
+//! lineage used for patch rebasing, here used as a *suggestion* channel.
+//! The agent receives candidates on stderr (never stdout data), plus
+//! the exact command to retry. Nothing auto-executes.
+//!
+//! Opt-outs: FORKLESS_NO_FLUXLING=1, non-interactive batch with
+//! FORKLESS_FLUXLING=0. Fail-open: any hook error returns None and the
+//! normal 127 path proceeds unchanged.
+
+use std::process::Command;
+use std::time::Duration;
+
+#[derive(Debug, Clone)]
+pub struct Suggestion {
+    pub command: String,
+    pub score: f32,
+    pub reason: String,
+}
+
+pub fn enabled() -> bool {
+    if std::env::var_os("FORKLESS_NO_FLUXLING").is_some() {
+        return false;
+    }
+    match std::env::var("FORKLESS_FLUXLING").ok().as_deref() {
+        Some("0") | Some("off") => false,
+        _ => true,
+    }
+}
+
+/// Ask Pens fluxling for candidates for a failed command name.
+/// Returns at most 3 suggestions; empty on any failure (fail-open).
+pub fn suggest(failed: &str) -> Vec<Suggestion> {
+    if !enabled() || failed.is_empty() {
+        return Vec::new();
+    }
+    // Fluxling lives on pens; candidate scoring runs there via the
+    // sanctioned rsh transport (base64 stdin script — quote-safe).
+    // Scoring is edit-distance over the known face/userland registry
+    // (fluxling's strength is fuzzy matching, not a search_index API —
+    // verified absent on pens 2026-12-13, core.py has no such function).
+    let script = format!(
+        "#!/bin/bash\n/home/toxic/fluxling-venv/bin/python3 - <<'PY'\n\
+import difflib\nfailed={failed:?}\n\
+cands=set()\n\
+import os, glob\n\
+for d in [os.path.expanduser('~/.local/bin'), '/home/toxic/pens/flux/product/fluxling']:\n    for p in glob.glob(d+'/*'):\n        cands.add(os.path.basename(p))\n\
+for c in 'head tail timeout nohup setsid lsblk userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
+scored=[]\n\
+for c in cands:\n    r=difflib.SequenceMatcher(None, failed, c).ratio()\n    if r>0.6: scored.append((r,c))\n\
+scored.sort(reverse=True)\n\
+for r,c in scored[:3]:\n    print(f\"{{r:.3f}}\\t{{c}}\\tsimilar-name\")\n\
+PY\n"
+    );
+    let out = Command::new("rsh")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .and_then(|mut child| {
+            use std::io::Write;
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(script.as_bytes());
+            }
+            let mut buf = Vec::new();
+            let mut stdout = child.stdout.take().unwrap();
+            use std::io::Read;
+            let _ = stdout.read_to_end(&mut buf);
+            let status = child.wait()?;
+            if status.success() {
+                Ok(buf)
+            } else {
+                Err(std::io::Error::new(std::io::ErrorKind::Other, "rsh failed"))
+            }
+        });
+    let Ok(bytes) = out else { return Vec::new() };
+    let text = String::from_utf8_lossy(&bytes);
+    let mut sugg = Vec::new();
+    for line in text.lines().take(3) {
+        let mut parts = line.splitn(3, '\t');
+        let (Some(score_s), Some(cmd), reason) = (parts.next(), parts.next(), parts.next().unwrap_or("")) else {
+            continue;
+        };
+        let score: f32 = score_s.parse().unwrap_or(0.0);
+        if !cmd.is_empty() {
+            sugg.push(Suggestion {
+                command: cmd.to_string(),
+                score,
+                reason: reason.to_string(),
+            });
+        }
+    }
+    sugg
+}
+
+/// Render suggestions for the agent on stderr (data channel stays pure).
+pub fn render(failed: &str, sugg: &[Suggestion]) -> String {
+    let mut s = format!("[fluxling: '{failed}' not found — close matches:]\n");
+    for g in sugg {
+        s.push_str(&format!("  {} (score {:.2}) {}\n", g.command, g.score, g.reason));
+    }
+    s.push_str("[fluxling: retry with the exact command above; nothing was auto-run]\n");
+    s
+}
+
+pub fn hook_timeout() -> Duration {
+    Duration::from_secs(8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_by_env() {
+        std::env::set_var("FORKLESS_NO_FLUXLING", "1");
+        assert!(!enabled());
+        std::env::remove_var("FORKLESS_NO_FLUXLING");
+    }
+
+    #[test]
+    fn render_shapes() {
+        let s = render("hed", &[Suggestion { command: "head".into(), score: 0.91, reason: "edit distance".into() }]);
+        assert!(s.contains("head"));
+        assert!(s.contains("nothing was auto-run"));
+    }
+}
