@@ -1548,6 +1548,31 @@ fn parse_long_options(
                 forkless::usage::show_shell_version(executor.get_env("BASH_VERSION"));
                 return (index, Some(0));
             }
+            "governor" => {
+                // N10: governor stats surface (forkless extension, no GNU
+                // conflict — GNU has no --governor). Prints phase counters,
+                // stale-epoch denials, lane registry size, and the M3
+                // audit aggregation over FORKLESS_GOV_LEDGER when set.
+                let (req, prop, exec, dc, dd, db) = forkless::governor::stats();
+                println!("governor requested={req} propagated={prop} executed={exec}");
+                println!(
+                    "governor denied cycle={dc} depth={dd} budget={db} stale_epoch={}",
+                    forkless::governor::stale_epoch_denials()
+                );
+                println!(
+                    "governor lanes={}",
+                    forkless::governor::lane_count()
+                );
+                let audit = forkless::governor::audit_ledger();
+                if audit.is_empty() {
+                    println!("governor audit=(no ledger or empty)");
+                } else {
+                    for (key, n) in &audit {
+                        println!("governor audit {key} x{n}");
+                    }
+                }
+                return (index, Some(0));
+            }
             "login" => {
                 OWN_LOGIN_SHELL.store(true, std::sync::atomic::Ordering::Relaxed);
                 executor.mark_login_shell();

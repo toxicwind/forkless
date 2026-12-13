@@ -610,11 +610,6 @@ impl CaptureTerminator for str {
 
 /// Byte-level form of the same rule, for capture paths that carry `Vec<u8>`
 /// until the final text conversion (GNU subst.c read_comsub).
-pub(in crate::executor) fn trim_capture_terminator_bytes(bytes: &mut Vec<u8>) {
-    // Producer-unknown: verbatim twin of trim_capture_terminator above.
-    trim_capture_terminator_bytes_for(bytes, crate::governor::ProducerClass::ForklessChild);
-}
-
 pub(in crate::executor) fn trim_capture_terminator_bytes_for(
     bytes: &mut Vec<u8>,
     producer: crate::governor::ProducerClass,
@@ -709,13 +704,13 @@ mod tests {
         assert_eq!("e\n\n".trim_capture_terminator(), "e");
         // Byte-level twin (same rule, GNU subst.c read_comsub bytes).
         let mut bytes = b"a\tb \r\nc\r\n".to_vec();
-        trim_capture_terminator_bytes(&mut bytes);
+        trim_capture_terminator_bytes_for(&mut bytes, crate::governor::ProducerClass::ForklessChild);
         assert_eq!(bytes, b"a\tb \r\nc\r");
         let mut lone = b"d\r".to_vec();
-        trim_capture_terminator_bytes(&mut lone);
+        trim_capture_terminator_bytes_for(&mut lone, crate::governor::ProducerClass::ForklessChild);
         assert_eq!(lone, b"d\r");
         let mut newlines = b"e\n\n".to_vec();
-        trim_capture_terminator_bytes(&mut newlines);
+        trim_capture_terminator_bytes_for(&mut newlines, crate::governor::ProducerClass::ForklessChild);
         assert_eq!(newlines, b"e");
     }
 

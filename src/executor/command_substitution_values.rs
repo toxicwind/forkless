@@ -1171,7 +1171,32 @@ impl Executor {
         };
         self.stamp_spawn_cwd(&mut process);
         suppress_orphan_console(&mut process);
-        let spawn_result = crate::fault_injection::spawn_command(&mut process);
+        // Governor admission (funnel completion): comsub
+        // materialization spawns lease like any external; deny/wait
+        // declines (None) into the full-execution path below.
+        let gov_image = process.get_program().to_string_lossy().into_owned();
+        let spawn_result = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::External,
+            &gov_image,
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => {
+                process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                let result = crate::fault_injection::spawn_command(&mut process);
+                if result.is_ok() {
+                    crate::governor::mark_executed(&lease);
+                }
+                result
+            }
+            crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "governor waiting: pacemaker-bucket",
+            )),
+            crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("governor denied spawn ({})", reason.as_str()),
+            )),
+        };
         #[cfg(unix)]
         for dup in ambient_backing_dups {
             crate::fd::close_handle(dup);

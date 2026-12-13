@@ -248,6 +248,7 @@ impl SubstitutionOutput {
             quoted,
             splittable: !quoted,
             ctlesc_markers: false,
+            producer: self.producer,
         }
     }
 }
@@ -278,6 +279,11 @@ pub(in crate::executor) struct ExpandedFragment {
     /// source-text fragments raise this flag (rubash#187: the mixed word
     /// `pre"a*"$(echo hi)post` froze its quoted-span marker into argv).
     pub(in crate::executor) ctlesc_markers: bool,
+    /// Producer class carried through fragment conversion (N5):
+    /// `into_fragment` preserves `SubstitutionOutput.producer` so
+    /// downstream materialization can key compensation on the true
+    /// producer instead of the thread-local last-admit guess.
+    pub(in crate::executor) producer: crate::governor::ProducerClass,
 }
 
 impl ExpandedFragment {
@@ -288,6 +294,7 @@ impl ExpandedFragment {
             quoted,
             splittable: false,
             ctlesc_markers: true,
+            producer: crate::governor::ProducerClass::ForklessChild,
         }
     }
 
@@ -298,6 +305,7 @@ impl ExpandedFragment {
             quoted,
             splittable: true,
             ctlesc_markers: false,
+            producer: crate::governor::ProducerClass::ForklessChild,
         }
     }
 }
@@ -340,6 +348,7 @@ impl ExpandedWord {
             quoted,
             splittable: false,
             ctlesc_markers: false,
+            producer: crate::governor::ProducerClass::ForklessChild,
         });
     }
 
@@ -2145,6 +2154,7 @@ mod tests {
                 quoted: false,
                 splittable: true,
                 ctlesc_markers: false,
+                producer: crate::governor::ProducerClass::ForklessChild,
             },
             ExpandedFragment::literal("post", false),
         ];
@@ -2167,6 +2177,7 @@ mod tests {
                 quoted: true,
                 splittable: false,
                 ctlesc_markers: false,
+                producer: crate::governor::ProducerClass::ForklessChild,
             },
             ExpandedFragment::literal("y", false),
         ];
@@ -2218,6 +2229,7 @@ mod tests {
             quoted: true,
             splittable: false,
             ctlesc_markers: false,
+            producer: crate::governor::ProducerClass::ForklessChild,
         }];
         let fields = split_expanded_fragments(&fragments, None, SubstitutionSplitPolicy::NoSplit);
         assert_eq!(

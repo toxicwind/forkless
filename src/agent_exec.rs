@@ -182,7 +182,9 @@ fn parse_json_string(b: &[u8], mut i: usize) -> Option<(String, usize)> {
 
 fn find_key(b: &[u8], key: &str) -> Option<usize> {
     let needle = format!("\"{key}\"");
-    let pos = b.windows(needle.len()).position(|w| w == needle.as_bytes())?;
+    let pos = b
+        .windows(needle.len())
+        .position(|w| w == needle.as_bytes())?;
     Some(skip_ws(b, pos + needle.len()))
 }
 
@@ -313,9 +315,8 @@ pub fn attest_spawn(program: &Path, args: &[String]) {
         return;
     }
     let prog = program.to_string_lossy();
-    let hash = argv_sha256(
-        std::iter::once(prog.as_bytes()).chain(args.iter().map(|a| a.as_bytes())),
-    );
+    let hash =
+        argv_sha256(std::iter::once(prog.as_bytes()).chain(args.iter().map(|a| a.as_bytes())));
     let chain = chain_step(SHELL_SEED, &hash);
     attest_event("shell", args.len() + 1, &hash, &chain);
 }
@@ -375,11 +376,42 @@ pub fn execute_inner(rest: &[String]) -> i32 {
     if let Some(cwd) = &req.cwd {
         cmd.current_dir(cwd);
     }
+    // Governor admission (funnel completion, CUT-1 census): AEC exec
+    // leases like any external spawn; deny/wait fails closed into
+    // this entry's JSON envelope (126), attestation chain intact.
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        req.argv[0].as_str(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { .. } => {
+            println!(
+                "{{\"ok\":false,\"error\":\"governor waiting: pacemaker-bucket\",\"argc\":{},\"argv_sha256\":\"{hash}\",\"chain\":\"{chain}\"}}",
+                req.argv.len()
+            );
+            return 126;
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            println!(
+                "{{\"ok\":false,\"error\":\"governor denied spawn ({})\",\"argc\":{},\"argv_sha256\":\"{hash}\",\"chain\":\"{chain}\"}}",
+                reason.as_str(),
+                req.argv.len()
+            );
+            return 126;
+        }
+    };
+    if let Some(lease) = &gov_lease {
+        cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    }
     if req.capture {
         cmd.stdout(std::process::Stdio::piped());
         cmd.stderr(std::process::Stdio::piped());
         match cmd.output() {
             Ok(out) => {
+                if let Some(lease) = &gov_lease {
+                    crate::governor::mark_executed(lease);
+                }
                 let code = exit_code_of(&out.status);
                 let so = String::from_utf8_lossy(&out.stdout);
                 let se = String::from_utf8_lossy(&out.stderr);
@@ -403,6 +435,9 @@ pub fn execute_inner(rest: &[String]) -> i32 {
     } else {
         match cmd.status() {
             Ok(status) => {
+                if let Some(lease) = &gov_lease {
+                    crate::governor::mark_executed(lease);
+                }
                 let code = exit_code_of(&status);
                 println!(
                     "{{\"ok\":true,\"exit\":{code},\"argc\":{},\"argv_sha256\":\"{hash}\",\"chain\":\"{chain}\"}}",
@@ -443,8 +478,16 @@ mod tests {
     fn argv_hash_is_position_sensitive() {
         // The SysAudit claim: delivered-attention must distinguish token
         // position, because curl's semantics do.
-        let a = argv_sha256(["curl", "http://x/h", "-o", "/dev/null"].iter().map(|s| s.as_bytes()));
-        let b = argv_sha256(["curl", "-o", "/dev/null", "http://x/h"].iter().map(|s| s.as_bytes()));
+        let a = argv_sha256(
+            ["curl", "http://x/h", "-o", "/dev/null"]
+                .iter()
+                .map(|s| s.as_bytes()),
+        );
+        let b = argv_sha256(
+            ["curl", "-o", "/dev/null", "http://x/h"]
+                .iter()
+                .map(|s| s.as_bytes()),
+        );
         assert_ne!(a, b);
         assert_eq!(a.len(), 64);
     }
@@ -459,7 +502,10 @@ mod tests {
     #[test]
     fn argv_hash_is_deterministic() {
         let parts: Vec<&[u8]> = vec![b"curl", b"-s", b"http://127.0.0.1:25820/health"];
-        assert_eq!(argv_sha256(parts.iter().copied()), argv_sha256(parts.iter().copied()));
+        assert_eq!(
+            argv_sha256(parts.iter().copied()),
+            argv_sha256(parts.iter().copied())
+        );
     }
 
     #[test]
@@ -470,7 +516,10 @@ mod tests {
         .expect("request parses");
         assert_eq!(req.argv.len(), 5);
         assert_eq!(req.argv[2], "http://127.0.0.1:25820/health");
-        assert_eq!(req.env, vec![("IMPERSONATE".to_string(), "chrome120".to_string())]);
+        assert_eq!(
+            req.env,
+            vec![("IMPERSONATE".to_string(), "chrome120".to_string())]
+        );
         assert_eq!(req.cwd.as_deref(), Some("/tmp"));
         assert!(req.capture);
     }

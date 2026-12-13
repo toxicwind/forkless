@@ -933,10 +933,35 @@ where
     // endpoint 0.
     process.stdin(child_stdin);
 
-    let mut child = match process
-        .spawn()
-        .inspect(|child| crate::executor::path::adopt_orphan_console(child.id()))
-    {
+    // Governor admission (funnel completion): exec-builtin spawns
+    // lease like any external; deny/wait takes the existing
+    // spawn-failure report below.
+    let gov_image = process.get_program().to_string_lossy().into_owned();
+    let gov_spawn = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        &gov_image,
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => {
+            process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+            let result = process
+                .spawn()
+                .inspect(|child| crate::executor::path::adopt_orphan_console(child.id()));
+            if result.is_ok() {
+                crate::governor::mark_executed(&lease);
+            }
+            result
+        }
+        crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+            std::io::ErrorKind::WouldBlock,
+            "governor waiting: pacemaker-bucket",
+        )),
+        crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("governor denied spawn ({})", reason.as_str()),
+        )),
+    };
+    let mut child = match gov_spawn {
         Ok(child) => child,
         Err(error) => {
             return report_exec_spawn_failure(program, command_name, env_vars, cwd, &error, stderr)
@@ -1049,10 +1074,35 @@ where
     // never the std default (rubash#575).
     process.stdin(child_stdin);
 
-    let mut child = match process
-        .spawn()
-        .inspect(|child| crate::executor::path::adopt_orphan_console(child.id()))
-    {
+    // Governor admission (funnel completion): exec-builtin spawns
+    // lease like any external; deny/wait takes the existing
+    // spawn-failure report below.
+    let gov_image = process.get_program().to_string_lossy().into_owned();
+    let gov_spawn = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        &gov_image,
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => {
+            process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+            let result = process
+                .spawn()
+                .inspect(|child| crate::executor::path::adopt_orphan_console(child.id()));
+            if result.is_ok() {
+                crate::governor::mark_executed(&lease);
+            }
+            result
+        }
+        crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+            std::io::ErrorKind::WouldBlock,
+            "governor waiting: pacemaker-bucket",
+        )),
+        crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("governor denied spawn ({})", reason.as_str()),
+        )),
+    };
+    let mut child = match gov_spawn {
         Ok(child) => child,
         Err(error) => {
             return report_exec_spawn_failure(program, command_name, env_vars, cwd, &error, stderr)

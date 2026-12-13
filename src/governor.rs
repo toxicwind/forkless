@@ -769,6 +769,39 @@ fn ledger_append(line: &str) {
     }
 }
 
+/// M2 dead-letter quarantine: on a terminal deny (Forbidden, never
+/// Waiting), capture the denied spawn as a replayable artifact JSON
+/// under FORKLESS_GOV_QUARANTINE (one file per deny: pid-requested-
+/// reason). The chaos battery (N8) replays these artifacts under
+/// fresh epochs to prove fencing still holds on real deny shapes
+/// instead of synthetic cases. No-op when the env is unset/empty.
+fn quarantine_deny(
+    st: &mut Governor,
+    kind: SpawnKind,
+    image: Option<&str>,
+    reason: &str,
+    depth: usize,
+) {
+    let Ok(dir) = std::env::var("FORKLESS_GOV_QUARANTINE") else {
+        return;
+    };
+    if dir.is_empty() {
+        return;
+    }
+    let name = format!("{}-{}-{}.json", std::process::id(), st.requested, reason);
+    let body = format!(
+        "{{\"kind\":\"{}\",\"image\":\"{}\",\"reason\":\"{}\",\"depth\":{},\"seq\":{},\"ts_ms\":{}}}",
+        kind.as_str(),
+        image.unwrap_or("").replace('\\', "\\\\").replace('"', "\\\""),
+        reason,
+        depth,
+        st.seq,
+        now_ms()
+    );
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(std::path::Path::new(&dir).join(name), body);
+}
+
 fn governor_disabled() -> bool {
     std::env::var_os("FORKLESS_NO_GOVERNOR").is_some()
 }
@@ -859,6 +892,12 @@ pub fn stale_epoch_denials() -> u64 {
     with_governor(|st| st.denied_stale_epoch).unwrap_or(0)
 }
 
+/// Number of lanes with a claimed epoch on this thread (N10
+/// `--governor` surface; swarm heartbeat readers poll alongside).
+pub fn lane_count() -> usize {
+    with_governor(|st| st.lane_epochs.len()).unwrap_or(0)
+}
+
 /// Shared epoch-fence check (G1/GMAX): `Err(StaleEpoch)` when
 /// `epoch` is not the lane's current epoch (counted + ledgered
 /// here so every lane admission path fences identically).
@@ -881,6 +920,7 @@ fn lane_fence(
         epoch,
         cur
     ));
+    quarantine_deny(st, kind, None, "stale-epoch", 0);
     Err(DenyReason::StaleEpoch {
         lane: lane.to_string(),
         epoch,
@@ -1194,6 +1234,7 @@ fn admit_inner_verdict_charged(
             depth,
             kind.depth_cap()
         ));
+        quarantine_deny(st, kind, Some(image), "depth-cap", depth);
         return AdmitVerdict::Forbidden(DenyReason::DepthCap {
             kind: kind.as_str(),
             depth,
@@ -1252,6 +1293,7 @@ fn admit_inner_verdict_charged(
                 image.replace('\\', "\\\\").replace('"', "\\\""),
                 depth
             ));
+            quarantine_deny(st, kind, Some(image), "cycle", depth);
             return AdmitVerdict::Forbidden(DenyReason::Cycle {
                 kind: kind.as_str(),
                 image: image.to_string(),
@@ -1511,6 +1553,93 @@ mod tests {
             AdmitVerdict::Ready(_)
         ));
         reset_for_test();
+    }
+
+    #[test]
+    fn funnel_census_no_ungoverned_spawn_files() {
+        // CUT-1 census gate: the funnel stays closed forever. Any
+        // production .rs file whose pre-test region spawns processes
+        // must also govern (admit marker present), or carry an
+        // explicit allowlist rationale below. New ungoverned spawners
+        // fail this test with the file list in the panic message.
+        const ALLOWLIST: &[(&str, &str)] = &[
+            // Governed-funnel primitives: admission lives in their
+            // callers (external funnel + census batches 1-4).
+            ("fd/unix.rs", "spawn_whitelisted primitive; callers lease"),
+            (
+                "fd/windows_impl.rs",
+                "CreateProcessW seam primitive; callers lease",
+            ),
+            // Separate shim binary: forwards to a real shell process,
+            // out of in-process governor reach by construction.
+            ("bin/bash.rs", "shim binary main; see census rationale"),
+            // The spawn choke itself: fault_injection::spawn_command
+            // is the single spawn seam every governed site funnels
+            // through; it cannot lease to itself.
+            ("fault_injection.rs", "spawn_command choke definition"),
+        ];
+        // ".status()" alone is NOT a spawn marker: BuiltinDiag::status()
+        // accessors share the substring across ~15 builtin files.
+        // Command-status spawns are caught via "cmd.status()".
+        const SPAWN_MARKERS: &[&str] = &["spawn_command(", ".spawn()", ".output()", "cmd.status()"];
+        const GOVERN_MARKERS: &[&str] = &["admit_verdict", "governor::admit(", "hedge_admit("];
+        fn collect_rs(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    collect_rs(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        collect_rs(&root, &mut files);
+        let mut violations: Vec<String> = Vec::new();
+        for path in &files {
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if rel.contains("_tests") || rel.starts_with("bin/") && rel != "bin/bash.rs" {
+                continue;
+            }
+            if ALLOWLIST.iter().any(|(p, _)| *p == rel) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(path) else {
+                continue;
+            };
+            // Pre-test region: everything before the first test-config
+            // module (house convention: tests live at file end;
+            // cfg(test) / cfg(all(test, ...)) / cfg(any(test, ...))
+            // forms all cut here).
+            let cut = [
+                "#[cfg(test",
+                "#[cfg(all(test",
+                "#[cfg(any(test",
+                "#[cfg(all(any(test",
+            ]
+            .iter()
+            .filter_map(|p| text.find(p))
+            .min()
+            .unwrap_or(text.len());
+            let prod = &text[..cut];
+            let spawns = SPAWN_MARKERS.iter().any(|m| prod.contains(m));
+            let governs = GOVERN_MARKERS.iter().any(|m| prod.contains(m));
+            if spawns && !governs {
+                violations.push(rel);
+            }
+        }
+        assert!(
+            violations.is_empty(),
+            "ungoverned spawn files (add governor admission or an ALLOWLIST rationale): {violations:?}"
+        );
     }
 
     #[test]
@@ -1872,6 +2001,44 @@ mod tests {
         // Plain admit path untouched: no lane stamp.
         let plain = admit(SpawnKind::External, "ls", &root).unwrap();
         assert_eq!(plain.lane_epoch, None);
+        reset_for_test();
+    }
+
+    #[test]
+    fn quarantine_writes_dead_letter_on_stale_deny() {
+        // M2: a terminal stale-epoch deny lands a replayable
+        // artifact under FORKLESS_GOV_QUARANTINE; Waiting/budget
+        // paths never quarantine (recoverable, not dead letters).
+        reset_for_test();
+        let dir = std::env::temp_dir().join("forkless-quarantine-test-20261213");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::env::set_var("FORKLESS_GOV_QUARANTINE", &dir);
+        let root = Lineage::default();
+        assert_eq!(claim_lane("q-lane"), 1);
+        assert_eq!(claim_lane("q-lane"), 2);
+        assert!(matches!(
+            admit_with_lane(SpawnKind::External, "anything", &root, "q-lane", 1),
+            Err(DenyReason::StaleEpoch { .. })
+        ));
+        std::env::remove_var("FORKLESS_GOV_QUARANTINE");
+        // Parallel test threads share this process env, so other
+        // tests' denies may also land here during the window: the
+        // contract is >=1 stale-epoch dead-letter with our reason.
+        let stale: Vec<_> = std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .filter(|e| {
+                        e.file_name().to_string_lossy().ends_with("stale-epoch.json")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert!(!stale.is_empty(), "stale-epoch dead-letter expected");
+        let entry = &stale[0];
+        let body = std::fs::read_to_string(entry.path()).unwrap();
+        assert!(body.contains("\"reason\":\"stale-epoch\""), "{body}");
+        assert!(body.contains("\"kind\":\"external\""), "{body}");
+        let _ = std::fs::remove_dir_all(&dir);
         reset_for_test();
     }
 
