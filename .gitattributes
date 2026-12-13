@@ -28,3 +28,7 @@ tests/regression/golden/** -text
 tests/regression/snapshots/** -text
 tests/regression/corpus/** -text
 LICENSE text eol=lf
+
+# cmd.exe launchers REQUIRE CRLF (labels/blocks mis-parse under LF-only).
+*.bat text eol=crlf
+*.cmd text eol=crlf

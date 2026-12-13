@@ -84,6 +84,11 @@ jobs:
       - name: Check CRLF hygiene
         run: python3 scripts/check-crlf.py src scripts
 
+      # Windows oddity family (2026-12-13): reserved names, trailing
+      # dot/space, colon names, case collisions, bat/cmd LF-only, long paths.
+      - name: Check Windows hygiene
+        run: python3 scripts/check-windows-hygiene.py --self-test && python3 scripts/check-windows-hygiene.py
+
       # bashdb ships one branch per Bash version, and its configure
       # hard-rejects any other Bash (configure.ac: define(OK_BASH_VERS)
       # feeds the version case). The branch must accept the runner's

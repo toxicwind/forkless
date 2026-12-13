@@ -37,4 +37,10 @@ if ! "$py" "$repo_root/scripts/check-crlf.py" "$repo_root/src" "$repo_root/scrip
     echo "pre-commit: CRLF check failed; run python3 scripts/check-crlf.py --write src scripts and re-stage." >&2
     exit 1
 fi
+# Windows oddity family gate (tracked files): bat/cmd CRLF direction,
+# reserved names, trailing dot/space, colon, case collisions, long paths.
+if ! "$py" "$repo_root/scripts/check-windows-hygiene.py" "$repo_root"; then
+    echo "pre-commit: windows hygiene check failed; see violations above." >&2
+    exit 1
+fi
 exit 0
