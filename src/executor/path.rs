@@ -2192,12 +2192,6 @@ pub(in crate::executor) fn synthetic_proc_skip_positions<S: BuildHasher>(
 /// quote. Backslash runs not followed by a quote stay literal.
 #[cfg(windows)]
 fn windows_quoted_wildcard_arg(arg: &str) -> String {
-    // Already-quoted detection: a fully double-quoted arg reaching this
-    // funnel (caller quoted it, e.g. 'C:\Program Files\...') must pass
-    // through verbatim — wrapping again produces ""..."" command lines
-    // that CreateProcess splits at the inner break. Single leading/trailing
-    // quote pair with even backslash run before the closing quote counts
-    // as already-quoted (CommandLineToArgvW-safe) form.
     if arg.len() >= 2 && arg.starts_with('"') && arg.ends_with('"') {
         let inner = &arg[1..arg.len() - 1];
         if !inner.contains('"') {
@@ -3854,6 +3848,41 @@ pub(crate) fn native_child_cwd_form(path: &Path) -> PathBuf {
     ))
 }
 
+/// O2 existence-gated drive-relative data (pathfox2): a `C:relprobe.txt`
+/// word is DATA in-shell — the shell-name funnel encodes its colon as
+/// U+F03A and backs it by an encoded sibling in the session cwd
+/// (#4150: `echo hi > 'C:relprobe.txt'` creates `C<F03A>relprobe.txt`,
+/// and `test -f`/`cat` in-shell read that same spelling back). A native
+/// child has no such layer: it reads `C:` as drive syntax (per-drive
+/// cwd) and misses the encoded file — probed 2026-12-13: pipeline
+/// `cat 'C:relprobe.txt'` reached cat.exe verbatim and failed ENOENT
+/// while the in-process cat read it fine. Translate to the encoded
+/// relative spelling ONLY when that encoded sibling exists under the
+/// session cwd (the cygdrive existence-gate precedent, 0f1cbc7d);
+/// otherwise the word stays literal verbatim data (a true Win32
+/// drive-relative operand, or a nonexistent name, crosses unchanged).
+/// Drive-absolute `C:/...` / `C:\...` never match (separator after the
+/// colon) and keep their verbatim native form.
+fn ntfs_encoded_drive_relative_existing<S: BuildHasher>(
+    arg: &str,
+    env_vars: &HashMap<String, String, S>,
+) -> Option<String> {
+    let bytes = arg.as_bytes();
+    if bytes.len() < 3
+        || !bytes[0].is_ascii_alphabetic()
+        || bytes[1] != b':'
+        || matches!(bytes[2], b'/' | b'\\')
+    {
+        return None;
+    }
+    let encoded = shell_path_to_windows(arg, env_vars);
+    if anchor_at_session_cwd(encoded.clone(), env_vars).exists() {
+        Some(encoded.to_string_lossy().into_owned())
+    } else {
+        None
+    }
+}
+
 fn external_argument_path<S: BuildHasher>(
     arg: &str,
     env_vars: &HashMap<String, String, S>,
@@ -3880,6 +3909,9 @@ fn external_argument_path<S: BuildHasher>(
         }
         let normalized = arg.replace('\\', "/");
         if !normalized.starts_with('/') {
+            if let Some(encoded) = ntfs_encoded_drive_relative_existing(arg, env_vars) {
+                return encoded;
+            }
             return arg.to_string();
         }
         // Git Bash idiom: `cmd //c ...` — a leading `//` followed by a
@@ -4891,10 +4923,146 @@ pub(crate) fn shell_path_to_windows_with_intent<S: BuildHasher>(
     intent: ShellPathIntent,
 ) -> PathBuf {
     let mapped = shell_path_to_windows_inner(path, env_vars, intent);
-    if cfg!(windows) {
+    let mapped = if cfg!(windows) {
         map_ntfs_colon_components(mapped)
     } else {
         mapped
+    };
+    // WinGNU S3 / CELL09: emission is BELOW word expansion, at this
+    // fs-open funnel (GNU anchor redir.c:237 do_redirections ->
+    // redir.c:298 redirection_expand, then open). Win32 CreateFile
+    // normalization strips a trailing '.' or ' ' from every path
+    // component and rejects names past MAX_PATH; the probe
+    // (winpath-probe-out.txt) shows plain python open collapses
+    // `file.txt ` + `file.txt.` to one `file.txt` while the verbatim
+    // \\?\ form keeps two distinct files — the collapse is in the
+    // Win32 open layer, never in forkless string handling, so the
+    // \\?\ spelling is minted here and never in argv/words/diagnostics.
+    if cfg!(windows) {
+        verbatim_windows_funnel_path(mapped, env_vars)
+    } else {
+        mapped
+    }
+}
+
+/// Whether any component of `text` (either separator flavor) ends in
+/// '.' or ' ' — the spellings Win32 normalization silently strips.
+/// The navigation components `.` and `..` are excluded: they are
+/// directory references, not names carrying a trailing character.
+fn windows_path_needs_verbatim(text: &str) -> bool {
+    text.split(['\\', '/']).any(|component| {
+        !component.is_empty()
+            && component != "."
+            && component != ".."
+            && component.ends_with(['.', ' '])
+    })
+}
+
+/// The verbatim (`\\?\`) form of an absolute drive/UNC path, when the
+/// path needs it (trailing dot/space component, or length > 240).
+/// Already-verbatim and device-namespace forms pass through untouched;
+/// relative paths return None (the caller anchors first).
+#[cfg(windows)]
+fn verbatim_windows_path_buf(path: &Path) -> Option<PathBuf> {
+    let text = path.to_string_lossy();
+    if text.starts_with(r"\\?\")
+        || text.starts_with(r"\\.\")
+        || text.starts_with("//?/")
+        || text.starts_with("//./")
+    {
+        return None;
+    }
+    if !windows_path_needs_verbatim(&text) && text.chars().count() <= 240 {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    if bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+    {
+        return Some(PathBuf::from(format!(
+            r"\\?\{}{}",
+            &text[..2],
+            text[2..].replace('/', "\\")
+        )));
+    }
+    if let Some(rest) = text
+        .strip_prefix("\\\\")
+        .or_else(|| text.strip_prefix("//"))
+    {
+        if !rest.starts_with('?') && !rest.starts_with('.') {
+            return Some(PathBuf::from(format!(
+                r"\\?\UNC\{}",
+                rest.replace('/', "\\")
+            )));
+        }
+    }
+    None
+}
+
+/// Funnel tail for [`shell_path_to_windows_with_intent`]: mint the
+/// verbatim form for an absolute mapped path directly; for a relative
+/// mapped path that needs it, anchor at the session cwd (PWD, the
+/// G-02 rule in [`anchor_at_session_cwd`], then the process cwd) so
+/// the returned form is absolute — a relative \\?\ spelling is not a
+/// valid Win32 verbatim path.
+#[cfg(windows)]
+fn verbatim_windows_funnel_path<S: BuildHasher>(
+    mapped: PathBuf,
+    env_vars: &HashMap<String, String, S>,
+) -> PathBuf {
+    if let Some(verbatim) = verbatim_windows_path_buf(&mapped) {
+        return verbatim;
+    }
+    let text = mapped.to_string_lossy();
+    if !windows_path_needs_verbatim(&text) && text.chars().count() <= 240 {
+        return mapped;
+    }
+    let anchored = anchor_at_session_cwd(mapped.clone(), env_vars);
+    if let Some(verbatim) = verbatim_windows_path_buf(&anchored) {
+        return verbatim;
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(verbatim) = verbatim_windows_path_buf(&cwd.join(&mapped)) {
+            return verbatim;
+        }
+    }
+    mapped
+}
+
+#[cfg(not(windows))]
+fn verbatim_windows_funnel_path<S: BuildHasher>(
+    mapped: PathBuf,
+    _env_vars: &HashMap<String, String, S>,
+) -> PathBuf {
+    mapped
+}
+
+/// WinGNU S3 / CELL08-label: the DOS device a redirect target names,
+/// for the devices forkless refuses by name instead of silently
+/// sinking into. Win32 reserves AUX/PRN/COM1-9/LPT1-9 (any case, with
+/// an optional extension Win32 suppresses: `AUX.txt` is the AUX
+/// device) in every directory, and \\?\ does not rescue them. NUL and
+/// CON are deliberately NOT refused: NUL keeps its sink/EOF device
+/// semantics and CON its console passthrough (wingnu-08).
+/// Returns the uppercased device name for the diagnostic.
+pub(crate) fn dos_device_refusal_name(target: &str) -> Option<String> {
+    let component = target
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(['.', ' ']);
+    let stem = component.split('.').next().unwrap_or_default();
+    let upper = stem.to_ascii_uppercase();
+    let refused_numbered = upper.len() == 4
+        && upper.as_bytes()[3].is_ascii_digit()
+        && upper.as_bytes()[3] != b'0'
+        && (upper.starts_with("COM") || upper.starts_with("LPT"));
+    if matches!(upper.as_str(), "AUX" | "PRN") || refused_numbered {
+        Some(upper)
+    } else {
+        None
     }
 }
 
@@ -5718,6 +5886,88 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn cell09_verbatim_funnel_for_trailing_dot_space_and_long_paths() {
+        let mut env: HashMap<String, String> = HashMap::new();
+        env.insert("PWD".to_string(), r"C:\work".to_string());
+        // Absolute drive path, trailing space component.
+        assert_eq!(
+            shell_path_to_windows(r"C:\work\file.txt ", &env),
+            PathBuf::from(r"\\?\C:\work\file.txt ")
+        );
+        // Absolute drive path, trailing dot component.
+        assert_eq!(
+            shell_path_to_windows(r"C:\work\file.txt.", &env),
+            PathBuf::from(r"\\?\C:\work\file.txt.")
+        );
+        // Relative trailing-dot path anchors at PWD, then verbatim-emits.
+        assert_eq!(
+            shell_path_to_windows("file.txt.", &env),
+            PathBuf::from(r"\\?\C:\work\file.txt.")
+        );
+        // UNC spelling -> \\?\UNC\ form.
+        assert_eq!(
+            shell_path_to_windows(r"\\host\share\file.txt ", &env),
+            PathBuf::from(r"\\?\UNC\host\share\file.txt ")
+        );
+        // Control: ordinary names and navigation components stay plain.
+        assert_eq!(
+            shell_path_to_windows(r"C:\work\file.txt", &env),
+            PathBuf::from(r"C:\work\file.txt")
+        );
+        assert_eq!(
+            shell_path_to_windows(r"C:\work\.", &env),
+            PathBuf::from(r"C:\work\.")
+        );
+        // Length > 240 also verbatim-emits (S3 table).
+        let long = format!(r"C:\work\{}", "a".repeat(250));
+        let mapped = shell_path_to_windows(&long, &env);
+        assert!(
+            mapped.to_string_lossy().starts_with(r"\\?\C:\work\"),
+            "{mapped:?}"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cell08_dos_device_refusal_names_only_refused_devices() {
+        for (target, device) in [
+            ("AUX", "AUX"),
+            ("aux", "AUX"),
+            ("PRN", "PRN"),
+            ("COM1", "COM1"),
+            ("com9", "COM9"),
+            ("LPT1", "LPT1"),
+            ("AUX.txt", "AUX"),
+            (r"dir\AUX", "AUX"),
+            ("./lpt3.", "LPT3"),
+        ] {
+            assert_eq!(
+                dos_device_refusal_name(target).as_deref(),
+                Some(device),
+                "{target}"
+            );
+        }
+        // NUL/CON keep device semantics; COM0/LPT0 and lookalikes are
+        // ordinary names for this guard.
+        for target in [
+            "NUL",
+            "nul",
+            "/dev/null",
+            "CON",
+            "con.txt",
+            "COM0",
+            "LPT0",
+            "COM10",
+            "file.txt",
+            "AUXILIARY",
+            "",
+        ] {
+            assert_eq!(dos_device_refusal_name(target), None, "{target}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn shell_wrap_depth_circuit_breaker() {
         // 2026-12-13 fork-bomb incident: each shell wrap increments
         // FORKLESS_SCRIPT_WRAP_DEPTH in the child env; at the cap the wrap
@@ -5792,6 +6042,66 @@ mod tests {
             args.push(case);
         }
         // A final argument detects a broken closing quote spilling into argv.
+        args.extend(["--skip".to_string(), "__argv_tail__".to_string()]);
+
+        let mut command = Command::new(std::env::current_exe().expect("test executable"));
+        command.env("RUBASH_WINDOWS_ARGV_PROBE", "1");
+        push_external_args(&mut command, &args);
+        let output = command.output().expect("run native argv observer");
+        assert!(output.status.success(), "{:?}", output);
+        let stdout = String::from_utf8(output.stdout).expect("UTF-8 observer output");
+        let observed: Vec<_> = stdout
+            .lines()
+            .filter_map(|line| line.strip_prefix("ARGV_HEX:"))
+            .collect();
+        let expected: Vec<String> = args
+            .iter()
+            .map(|arg| arg.bytes().map(|byte| format!("{byte:02x}")).collect())
+            .collect();
+        assert_eq!(observed, expected);
+        assert!(output.stderr.is_empty(), "{:?}", output.stderr);
+    }
+
+    /// O3 (windows-lf-canonical-plan): argv bytes that merely LOOK like
+    /// an already-quoted command-line fragment are still DATA once the
+    /// shell word layer has dequoted them (GNU shell_execve,
+    /// execute_cmd.c:6126, hands execve the expanded word list; quote
+    /// removal happened in the lexer, before this funnel — the same
+    /// doctrine `native_null_device_argument_rejects_lookalikes`
+    /// pins). A fully-double-quoted data arg must therefore reach a
+    /// native child with its quote bytes intact, not be passed
+    /// through verbatim and decoded by CommandLineToArgvW into an
+    /// unquoted token. `%`/`&`/`^` controls pin that cmd.exe
+    /// metacharacters are literal data for a direct native (CRT)
+    /// child — they pass unquoted through std and must not gain
+    /// quoting that changes the token.
+    #[cfg(windows)]
+    #[test]
+    fn windows_o3_quoted_form_data_args_round_trip_through_native_child() {
+        let mut args = vec![
+            "--exact".to_string(),
+            "executor::path::tests::windows_native_argv_probe".to_string(),
+            "--nocapture".to_string(),
+        ];
+        let cases: Vec<String> = vec![
+            "\"\"".to_string(),
+            "\"a b\"".to_string(),
+            "\"a\\\\\"".to_string(),
+            "\"a\\\"b\"".to_string(),
+            "\"a*b\"".to_string(),
+            "\" \"".to_string(),
+            "\"C:\\Program Files\\x\"".to_string(),
+            "%PATH%".to_string(),
+            "a&b".to_string(),
+            "a^b".to_string(),
+            "a|b<c>d".to_string(),
+            "trailing\\".to_string(),
+            "".to_string(),
+        ];
+        for case in &cases {
+            args.push("--skip".to_string());
+            args.push(case.clone());
+        }
         args.extend(["--skip".to_string(), "__argv_tail__".to_string()]);
 
         let mut command = Command::new(std::env::current_exe().expect("test executable"));
@@ -9294,6 +9604,43 @@ mod tests {
             child_argv(&native, &["/c/Windows"], &env_vars),
             vec![r"C:\Windows".to_string()],
             "short translated operand keeps the plain form"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pathfox_drive_relative_data_word_gated_by_encoded_sibling_existence() {
+        // O2 (pathfox2): `C:relprobe.txt` is in-shell DATA backed by the
+        // U+F03A-encoded sibling in the session cwd (#4150). A native
+        // child reads `C:` as drive syntax and misses that file, so the
+        // funnel translates ONLY when the encoded sibling exists under
+        // the session cwd (existence gate, cygdrive precedent 0f1cbc7d);
+        // an absent encoded sibling keeps the word literal verbatim.
+        let root = i164_fixture_root();
+        let mut env_vars = i164_rooted_env(&root);
+        let root_native = root.to_string_lossy().replace('\\', "/");
+        let drive_letter = root_native.chars().next().unwrap().to_ascii_lowercase();
+        env_vars.insert(
+            "PWD".to_string(),
+            format!("/{drive_letter}{}", &root_native[2..]),
+        );
+        let native = PathBuf::from("git.exe");
+        fs::write(root.join("C\u{F03A}relprobe.txt"), b"hi\n").unwrap();
+        assert_eq!(
+            child_argv(&native, &["C:relprobe.txt"], &env_vars),
+            vec!["C\u{F03A}relprobe.txt".to_string()],
+            "existing encoded sibling: native child receives the encoded spelling it can open"
+        );
+        assert_eq!(
+            child_argv(&native, &["C:absentprobe.txt"], &env_vars),
+            vec!["C:absentprobe.txt".to_string()],
+            "no encoded sibling: drive-relative word stays literal verbatim data"
+        );
+        assert_eq!(
+            child_argv(&native, &[r"C:\Windows\explorer.exe"], &env_vars),
+            vec![r"C:\Windows\explorer.exe".to_string()],
+            "drive-absolute spelling is untouched by the gate"
         );
         let _ = fs::remove_dir_all(&root);
     }

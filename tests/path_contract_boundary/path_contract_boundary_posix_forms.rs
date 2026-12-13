@@ -353,3 +353,178 @@ fn cygdrive_forms_resolve_across_in_shell_faces() {
     );
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// Build a scratch tree whose deepest directory exceeds MAX_PATH (260):
+/// nine 32-char components under a temp scratch root. Creation goes
+/// through extended-length (`\\?\`) spellings — plain Win32 creation of
+/// the over-260 absolute path fails, which is precisely the O18
+/// boundary this lane pins. Returns (root, deep_dir, deep_posix).
+fn deep_scratch_tree(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, String) {
+    let root = scratch_dir(tag);
+    let mut deep = root.clone();
+    for i in 0..9 {
+        deep.push(format!("d{i:02}-{}", "x".repeat(28)));
+    }
+    let verbatim = format!(r"\\?\{}", deep.display());
+    std::fs::create_dir_all(&verbatim).unwrap();
+    std::fs::write(format!(r"{verbatim}\marker.txt"), b"DEEP_MARKER\n").unwrap();
+    assert!(
+        deep.to_string_lossy().len() > 260,
+        "deep fixture must exceed MAX_PATH: {}",
+        deep.display()
+    );
+    let posix = to_posix_form(&deep);
+    (root, deep, posix)
+}
+
+fn remove_deep_tree(root: &Path) {
+    let verbatim = format!(r"\\?\{}", root.display());
+    let _ = std::fs::remove_dir_all(&verbatim);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// O2: UNC spellings (both slash flavors) and drive-relative `C:rel`
+/// words are already valid Win32 argv data; a native child (cmd.exe
+/// echo receipt, L4) must receive them byte-identical — the funnel
+/// never translates a spelling the child can already open, and a
+/// drive-relative word stays data, never an encoded colon name at
+/// this boundary. The generic-native funnel receipt is pinned in
+/// `executor::path` unit tests (`pathfox_native_argv_*`).
+#[test]
+fn unc_and_drive_relative_words_reach_native_child_verbatim() {
+    if !cfg!(windows) {
+        return;
+    }
+    for (word, shown) in [
+        (r"\\nosuchhost\share\file", r"\\nosuchhost\share\file"),
+        ("//nosuchhost/share/file", "//nosuchhost/share/file"),
+        (r"C:rel\file.txt", r"C:rel\file.txt"),
+        ("C:rel/file.txt", "C:rel/file.txt"),
+    ] {
+        let (code, stdout, stderr) = run_rubash(&format!("cmd /c echo '{word}'"), &[]);
+        assert_eq!(code, Some(0), "{word}: stdout {stdout:?} stderr {stderr:?}");
+        assert_eq!(
+            stdout.trim(),
+            shown,
+            "native child must receive {word:?} verbatim"
+        );
+    }
+}
+
+/// O2 extended-length forms: a `\\?\...` operand resolves in-shell
+/// (`test -f`, `cat`), and `cd` into it renders `$PWD` in the POSIX
+/// form — the verbatim prefix is a Win32 artifact of canonicalize and
+/// must never leak into the POSIX layer (niubash#659 family).
+#[test]
+fn verbatim_prefix_operand_resolves_and_pwd_renders_posix() {
+    if !cfg!(windows) {
+        return;
+    }
+    let scratch = scratch_dir("verbatim-cd");
+    std::fs::write(scratch.join("marker.txt"), b"VMARK\n").unwrap();
+    let posix = to_posix_form(&scratch);
+    let verbatim = format!(r"\\?\{}", scratch.display());
+    let verbatim_marker = format!(r"{verbatim}\marker.txt");
+    let script = format!(
+        "test -f '\\\\?\\C:\\Windows\\explorer.exe' || exit 9; \
+         cd '{verbatim}' || exit 8; \
+         [[ \"$PWD\" == '{posix}' ]] || {{ echo \"PWD=$PWD\"; exit 7; }}; \
+         cat '{verbatim_marker}'"
+    );
+    let (code, stdout, stderr) = run_rubash(&script, &[]);
+    assert_eq!(code, Some(0), "stdout: {stdout} stderr: {stderr}");
+    assert!(
+        stdout.contains("VMARK"),
+        "verbatim marker must be readable in-shell: {stdout:?}"
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// Drive-relative data words in-shell: `> 'C:relprobe.txt'` round-trips
+/// as data — every shell face reads the POSIX spelling back, backed by
+/// the #4150 NTFS colon encoding (the same U+F03A on-disk name Git
+/// Bash creates for the same word). The colon is filename data here,
+/// never drive syntax.
+#[test]
+fn drive_relative_word_roundtrips_as_data_in_shell() {
+    if !cfg!(windows) {
+        return;
+    }
+    let scratch = scratch_dir("drivrel");
+    let posix = to_posix_form(&scratch);
+    let (code, stdout, stderr) = run_rubash(
+        &format!(
+            "cd '{posix}' || exit 9; \
+             echo hi > 'C:relprobe.txt' || exit 8; \
+             test -f 'C:relprobe.txt' || exit 7; \
+             cat 'C:relprobe.txt' | grep -q hi || exit 6; \
+             echo REL_OK"
+        ),
+        &[],
+    );
+    assert_eq!(code, Some(0), "stdout: {stdout} stderr: {stderr}");
+    assert!(stdout.contains("REL_OK"));
+    assert!(
+        scratch.join("C\u{F03A}relprobe.txt").exists(),
+        "encoded backing file missing under the POSIX data spelling"
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// O18: an absolute path longer than MAX_PATH resolves across the
+/// in-shell faces (`test -f`, `cat` operand, redirect input, `cd`)
+/// and `$PWD` still renders the exact POSIX form — no `\\?\` prefix,
+/// no colon, no backslash leaks into the shell layer.
+#[test]
+fn deep_absolute_path_resolves_in_shell_faces() {
+    if !cfg!(windows) {
+        return;
+    }
+    let (root, _deep, deep_posix) = deep_scratch_tree("deep-faces");
+    let script = format!(
+        "test -f '{deep_posix}/marker.txt' || exit 9; \
+         cat '{deep_posix}/marker.txt' | grep -q DEEP_MARKER || exit 8; \
+         cat < '{deep_posix}/marker.txt' | grep -q DEEP_MARKER || exit 7; \
+         cd '{deep_posix}' || exit 6; \
+         [[ \"$PWD\" == '{deep_posix}' ]] || {{ echo \"PWD=$PWD\"; exit 5; }}; \
+         echo DEEP_OK"
+    );
+    let (code, stdout, stderr) = run_rubash(&script, &[]);
+    assert_eq!(code, Some(0), "stdout: {stdout} stderr: {stderr}");
+    assert!(stdout.contains("DEEP_OK"));
+    remove_deep_tree(&root);
+}
+
+/// O18 spawn edge: an external child spawned from a >MAX_PATH session
+/// cwd must still start — CreateProcess receives the cwd as
+/// `lpCurrentDirectory`, and the plain over-260 spelling fails with
+/// ERROR_DIRECTORY (probed 2026-12-13: rc 126 for ls/hostname/cmd/py).
+/// KERNEL-BLOCKED (pathfox2, probed 2026-12-13): CreateProcess rejects
+/// EVERY >MAX_PATH lpCurrentDirectory spelling — plain Win267,
+/// extended-length `\\?\` Win267, relative-tail Win267 — and
+/// SetCurrentDirectory verbatim fails Win206 (evidence:
+/// target/issue-suites/results/pathfox2-20261213/cwdtest-out.txt +
+/// cwdtest2-out.txt; registry LongPathsEnabled=0 and no
+/// longPathAware manifest on this box). The captain-patch `\\?\`
+/// adoption was therefore reverted as a falsified surface; a real fix
+/// needs a captain decision (longPathAware manifest + registry, or a
+/// junction-alias spawn). Ignored, not deleted: the red cell stays
+/// documented with its probe evidence until that decision lands.
+#[test]
+#[ignore = "O18 kernel-blocked: CreateProcess >MAX_PATH cwd Win267 plain+verbatim+relative (pathfox2 cwdtest evidence)"]
+fn external_child_spawns_from_deep_cwd() {
+    if !cfg!(windows) {
+        return;
+    }
+    let (root, _deep, deep_posix) = deep_scratch_tree("deep-spawn");
+    let (code, stdout, stderr) = run_rubash(
+        &format!("cd '{deep_posix}' || exit 9; cmd /c cd >/dev/null && echo SPAWN_OK"),
+        &[],
+    );
+    assert_eq!(code, Some(0), "stdout: {stdout} stderr: {stderr}");
+    assert!(
+        stdout.contains("SPAWN_OK"),
+        "external child must spawn from a >MAX_PATH cwd: {stdout:?}"
+    );
+    remove_deep_tree(&root);
+}
