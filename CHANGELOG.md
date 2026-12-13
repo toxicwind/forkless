@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+### Added (forkless)
+
+- **LLM-facing native faces**: `timeout` (labelled kill, whole-tree), `nohup`/`setsid` (detached with pid markers), `head`/`tail` (Reflex labelled cut), `lsblk` (native Windows enumeration with real UUIDs), `userland install` (owned GNU userland provisioning), `doctor` (live FaceSpec probes).
+- **FaceSpec registry** (`src/builtins/face_spec.rs`): one typed contract per face; help/version generated from it; dispatch (primary/`command`/pipeline) consumes it. Docs are output; the registry enforces.
+- **Windowless spawns**: headless shells spawn every child `CREATE_NO_WINDOW` (batch, PowerShell `-WindowStyle Hidden`, orphan-console path removed); space-containing native args are quoted on the Windows command line.
+- Thin-LTO release profile (`lto="thin"`, 16 codegen units) — fat LTO build cost not worth it for a shell.
+
+### Fixed (forkless)
+
+- Dispatch sorted-table placement for `doctor` (binary-search miss → 127).
+- `lsblk` volume serial captured (was discarded via null_mut); dead duplicate externs removed.
+
 ### 不兼容变更（embedding 方）
 
 - **撤回了 E1 契约：会话内的 `PATH`/`PWD`/`OLDPWD`/`HOME`/`LC_*`/`__RUBASH_*` 写入不再对宿主可观察的进程 environ 中途可见。** 运行时改为每个 Session 自己持有环境视图，在 fork/exec 边界才把子进程的 environ 物化出来（#4205）。此前依赖 `docs/design/session-env-boundary.md` 里 E1 描述的嵌入方，如果要观察某个会话的环境，必须通过新的会话环境 API，而不是读进程 environ。这样改的原因是进程级 `setenv`/`getenv` 在多 Session、多线程下是未定义行为；不撤回 E1 就无法消除该 UB。该契约的撤回合入后，原文档段落标记为已被取代。

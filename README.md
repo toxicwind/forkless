@@ -1,32 +1,58 @@
 # forkless
 
-**forkless** is our fork of [unixwin/rubash](https://github.com/unixwin/rubash) — an
-embeddable Bash engine with native fork-semantics reimplementation. We fork rubash
-because it is the engine that already owns the contract: three-layer fork model
-(in-process subshell clone, raw-handle fd table, real processes only at true
-boundaries), per-child dialect contract, stable Session API. Upstream README and
-docs below remain canonical for engine semantics; our additions:
+**A fast, honest Bash for humans and AI agents — native on Windows, no fake Unix layer.**
 
-- Package/binary renamed `rubash` -> `forkless` (upstream version lineage kept:
-  `1.5.6-forkless.0`). The `bash` face shim is unchanged.
-- `docs/forkless.md` — fork thesis, rename map, and roadmap (sill conformance
-  suite port as the agent-boundary CI contract; host modeled on niubash).
-- **LLM-facing builtins** (`src/builtins/{timeout,nohup,setsid,head,tail}.rs`) —
-  the commands agents reach for first are native, fast, and labelled instead
-  of PATH shims: `timeout` kills with an explicit stderr marker (never a
-  silent truncation), `nohup`/`setsid` detach with a pid marker, and
-  `head`/`tail` implement the Reflex labelled-cut contract (exact first/last
-  N lines, plus `[reflex: D of T lines omitted]` iff dropped; byte forms and
-  multi-file stand down to the external command). Unsupported forms stand
-  down to the real external binary — builtins never fake success.
-- **Owned userland** (native `userland install` builtin) — provisions a complete
-  GNU userland (coreutils set + agent bins + MSYS runtime DLLs) into a
-  userland root in PATH order: agent shims first, userland second, System32
-  last. No borrowing a drifting MSYS install; the root is forkless-owned.
-  See `docs/forkless-builtins.md` for the composition contract (Reflex owns
-  tool semantics, forkless owns labelled routing, no shape rewritten twice).
+[![CI](https://github.com/toxicwind/forkless/actions/workflows/ci.yml/badge.svg)](https://github.com/toxicwind/forkless/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/toxicwind/forkless?label=version)](https://github.com/toxicwind/forkless/releases)
+[![Rust](https://img.shields.io/badge/rust-1.91%2B-blue)](https://www.rust-lang.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Conformance](https://img.shields.io/badge/sill%20conformance-65%2F108-yellow)](tests/conformance/sill/report.md)
+
+`forkless` is our fork of [unixwin/rubash](https://github.com/unixwin/rubash) — an
+embeddable Bash engine with native fork-semantics reimplementation in Rust.
+We forked it because it already owns the hard contract: three-layer fork model
+(in-process subshell clone, real-handle fd table, real processes only at true
+boundaries). On top of the engine we ship what agents actually trip on:
+
+- **Labelled faces** (`timeout`, `nohup`, `setsid`, `head`, `tail`, `lsblk`,
+  `doctor`, `userland`) — native, fast, and honest: timeouts name themselves
+  when they kill, head/tail label exactly how many lines they dropped,
+  detached jobs report their PID. No silent truncation, no vanishing commands.
+- **FaceSpec contracts as code** — one typed registry (`src/builtins/face_spec.rs`)
+  generates help/version and gates dispatch; `doctor` probes every claim live.
+  Docs describe; code enforces.
+- **Windowless spawns on Windows** — headless tool shells spawn every child
+  with `CREATE_NO_WINDOW`; no console flashes, no focus theft.
+- **Owned GNU userland** — `userland install` provisions the full coreutils
+  set into a forkless-owned root. No borrowed, drifting MSYS install.
+
+## Quickstart
+
+```bash
+git clone https://github.com/toxicwind/forkless.git
+cd forkless
+cargo build --release
+./target/release/forkless -c 'doctor'
+# doctor: 31 cells, all hold
+./target/release/forkless -c 'lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID'
+```
+
+Use it as your agent shell, embed it via the `forkless` Session API
+(`crates/forkless-host` is the niubash-modeled host layer), or drive it
+headless: `forkless script.sh` exits with the script's status, errors verbatim.
+
+## Status (honest)
+
+- Sill conformance baseline: **65/108** (Dec 2026; rerun queued — two engine
+  candidates itemized in `docs/retrospective-20261213.md`).
+- Lib suite green; integration failures triaged against pristine rubash.
+- Retrospective with sharp edges, residuals, and the focus-stealer incident:
+  [`docs/retrospective-20261213.md`](docs/retrospective-20261213.md)
 
 Upstream: `origin` (toxicwind/forkless) · `upstream` (unixwin/rubash, master).
+Engine semantics docs below are upstream-canonical; fork notes live in
+[`docs/forkless.md`](docs/forkless.md) and
+[`docs/forkless-builtins.md`](docs/forkless-builtins.md).
 
 ---
 
