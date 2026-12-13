@@ -36,6 +36,7 @@ pub mod pushd;
 pub mod pwd;
 pub mod set;
 pub mod setsid;
+pub mod ssh_guard;
 pub mod setattr;
 pub mod shift;
 pub mod shopt;

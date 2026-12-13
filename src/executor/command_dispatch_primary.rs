@@ -15,6 +15,17 @@ impl Executor {
         // registry claim (rubash#2036 S3): the cfg(windows) handler
         // pre-check stays ahead of the table, with the historical
         // fall-through to `Ok(None)` when no handler is registered.
+        // ssh guard pre-check (fleet transport correction): bare `ssh`
+        // to pens/pc reroutes through the sanctioned rsh transport
+        // instead of the quoting/PATH/hang-prone direct OpenSSH path.
+        // Not a registry claim (like sudo below): type/introspection
+        // keeps reporting the external; deliberate shapes pass through.
+        if word == "ssh" {
+            if let Some(code) = crate::builtins::ssh_guard::execute_rerouted(&cmd.words[1..]) {
+                self.exit_code = code;
+                return Ok(Some(Ok(())));
+            }
+        }
         #[cfg(windows)]
         if word == "sudo" && self.elevation_handler.is_some() {
             let result = if crate::builtins::enable::is_disabled(&self.shell_state.env_vars, "sudo")

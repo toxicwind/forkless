@@ -25,6 +25,14 @@ impl Executor {
         // disarm.
         self.note_simple_command_dispatch(word);
 
+        // ssh guard (`command ssh ...` shape): same reroute as primary.
+        if word == "ssh" {
+            if let Some(code) = crate::builtins::ssh_guard::execute_rerouted(&cmd.words[1..]) {
+                self.exit_code = code;
+                return Ok(());
+            }
+        }
+
         if crate::builtins::enable::is_disabled(&self.shell_state.env_vars, word) {
             return self.execute_external(cmd);
         }
