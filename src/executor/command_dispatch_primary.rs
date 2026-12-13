@@ -301,6 +301,18 @@ impl Executor {
                 self.exit_code = crate::builtins::doctor::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(PrimarySlot::Git) => {
+                self.exit_code = self.execute_face_command(cmd, || {
+                    crate::builtins::git::execute(&cmd.words[1..])
+                })?;
+                Ok(())
+            }
+            Some(PrimarySlot::GitW) => {
+                self.exit_code = self.execute_face_command(cmd, || {
+                    crate::builtins::git::execute_windowless(&cmd.words[1..])
+                })?;
+                Ok(())
+            }
             Some(PrimarySlot::Userland) => {
                 self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
                 Ok(())

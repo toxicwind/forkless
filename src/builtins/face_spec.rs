@@ -138,6 +138,24 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &["load average (no Windows 1/5/15 analogue owned)", "-t/--terminal", "TTY/FROM/LOGIN@/IDLE/JCPU/PCPU values render '-' (no utmp on Windows)"],
     },
     FaceSpec {
+        name: "git",
+        version: "forkless git (delegate face to real git)",
+        purpose: "Delegate to the real git binary (FORKLESS_GIT override, then Git-for-Windows mingw64/cmd candidates, then PATH) with argv/stdin/stdout/stderr/exit preserved; 127 when no real git resolves.",
+        examples: &["git status", "git --version", "git log --oneline -5"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1, 126, 127],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
+        name: "gitw",
+        version: "forkless gitw (windowless delegate face to real git)",
+        purpose: "Delegate to the real git binary with CREATE_NO_WINDOW spawn (the gitw.exe shape: no console pop for editor/tool callers); argv/stdin/stdout/stderr/exit preserved; 127 when no real git resolves.",
+        examples: &["gitw status", "gitw --version"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1, 126, 127],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",
@@ -162,7 +180,11 @@ pub fn help_text(spec: &FaceSpec) -> String {
     }
     s.push_str(&format!(
         "Exit codes: {}\n",
-        spec.exit_codes.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", ")
+        spec.exit_codes
+            .iter()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
     ));
     if !spec.stands_down_forms.is_empty() {
         s.push_str(&format!(
@@ -197,6 +219,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 13);
+        assert_eq!(FACES.len(), 15);
     }
 }

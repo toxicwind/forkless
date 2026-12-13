@@ -950,6 +950,36 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         sync_ref: "procps-ng w (forkless FaceSpec native face)",
         doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
     },
+    CommandRow {
+        name: "git",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/git::execute (delegate face, unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/git::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "forkless git delegate face (real git; no GNU bash builtin analogue)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "gitw",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/git::execute_windowless (windowless delegate face, unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/git::execute_windowless (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "forkless gitw delegate face (CREATE_NO_WINDOW real git; gitw.exe shape)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
     // -- whole-command emulation: external_file_builtins layer --
     CommandRow {
         name: "cat",
@@ -1477,6 +1507,8 @@ pub(crate) enum PrimarySlot {
     Export,
     False,
     Getopts,
+    Git,
+    GitW,
     Hash,
     Head,
     Help,
@@ -1532,6 +1564,8 @@ pub(crate) const PRIMARY_DISPATCH: &[(&str, PrimarySlot)] = &[
     ("export", PrimarySlot::Export),
     ("false", PrimarySlot::False),
     ("getopts", PrimarySlot::Getopts),
+    ("git", PrimarySlot::Git),
+    ("gitw", PrimarySlot::GitW),
     ("hash", PrimarySlot::Hash),
     ("head", PrimarySlot::Head),
     ("help", PrimarySlot::Help),
@@ -1676,6 +1710,8 @@ pub(crate) enum CmdPrimarySlot {
     Export,
     False,
     Getopts,
+    Git,
+    GitW,
     Hash,
     Head,
     Help,
@@ -1735,6 +1771,8 @@ pub(crate) const CMD_PRIMARY_DISPATCH: &[(&str, CmdPrimarySlot)] = &[
     ("export", CmdPrimarySlot::Export),
     ("false", CmdPrimarySlot::False),
     ("getopts", CmdPrimarySlot::Getopts),
+    ("git", CmdPrimarySlot::Git),
+    ("gitw", CmdPrimarySlot::GitW),
     ("hash", CmdPrimarySlot::Hash),
     ("head", CmdPrimarySlot::Head),
     ("help", CmdPrimarySlot::Help),
@@ -1902,6 +1940,8 @@ pub(crate) enum PipelineSlot {
     Tr,
     Tput,
     Doctor,
+    Git,
+    GitW,
     Lsblk,
     PgRep,
     PkKill,
@@ -1925,6 +1965,8 @@ pub(crate) const PIPELINE_STAGE: &[(&str, PipelineSlot)] = &[
     ("doctor", PipelineSlot::Doctor),
     ("echo", PipelineSlot::Echo),
     ("false", PipelineSlot::False),
+    ("git", PipelineSlot::Git),
+    ("gitw", PipelineSlot::GitW),
     ("grep", PipelineSlot::Grep),
     ("head", PipelineSlot::Head),
     ("killall", PipelineSlot::KillAll),
@@ -2704,8 +2746,8 @@ mod registry_consistency {
             set(&[
                 "uname", "arch", "stty", "sleep", "dirname", "basename", "cat", "chmod", "cp",
                 "env", "mkdir", "mkfifo", "rm", "rmdir", "sed", "touch", "tty", "tput", "doctor",
-                "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid", "timeout",
-                "userland", "w",
+                "git", "gitw", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid",
+                "timeout", "userland", "w",
             ])
         );
         for row in COMMAND_REGISTRY {
@@ -2809,8 +2851,8 @@ mod registry_consistency {
         assert_eq!(
             class_rows(ClaimClass::Fastpath),
             set(&[
-                "sleep", "dirname", "basename", "doctor", "lsblk", "nohup", "pgrep", "pkill", "ps",
-                "pstree", "setsid", "timeout", "userland", "w",
+                "sleep", "dirname", "basename", "doctor", "git", "gitw", "lsblk", "nohup", "pgrep",
+                "pkill", "ps", "pstree", "setsid", "timeout", "userland", "w",
             ])
         );
     }
@@ -3076,8 +3118,8 @@ mod registry_consistency {
             .map(|r| r.name.to_string())
             .collect();
         for name in [
-            "doctor", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid", "timeout",
-            "userland", "w", "tail",
+            "doctor", "git", "gitw", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid",
+            "timeout", "userland", "w", "tail",
         ] {
             assert!(
                 expected_precheck.remove(name),

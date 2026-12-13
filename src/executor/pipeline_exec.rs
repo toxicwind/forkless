@@ -8818,6 +8818,8 @@ impl Executor {
             // (spec.apply) above stay inline.
             Some(
                 PipelineSlot::Doctor
+                | PipelineSlot::Git
+                | PipelineSlot::GitW
                 | PipelineSlot::Lsblk
                 | PipelineSlot::PgRep
                 | PipelineSlot::PkKill
@@ -8829,12 +8831,7 @@ impl Executor {
                 | PipelineSlot::Timeout
                 | PipelineSlot::Nohup
                 | PipelineSlot::Setsid,
-            ) => self.execute_builtin_pipeline_stage(
-                command,
-                input,
-                streaming_stdin,
-                live_stdin,
-            ),
+            ) => self.execute_builtin_pipeline_stage(command, input, streaming_stdin, live_stdin),
             Some(PipelineSlot::Tail) => {
                 // Pipeline tail consumes the stage INPUT (not process
                 // stdin): last N lines + Reflex marker first, mirroring
@@ -8849,7 +8846,9 @@ impl Executor {
                         Some(&mut stage_preopened),
                     );
                 }
-                let n = crate::builtins::head::parse(&args).map(|o| o.n).unwrap_or(10);
+                let n = crate::builtins::head::parse(&args)
+                    .map(|o| o.n)
+                    .unwrap_or(10);
                 let all: Vec<&str> = input.lines().collect();
                 let total = all.len();
                 let (kept, marker) = crate::builtins::head::cut(

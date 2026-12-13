@@ -318,6 +318,17 @@ fn run_main() -> i32 {
     // body runs as this process's one command string and both
     // scratch files are removed afterwards. Handled before the GNU
     // option parser, like the --internal-* utilities above.
+    // Multicall git/gitw faces (2026-12-13): a forkless binary copied or
+    // symlinked as `git`/`gitw` runs the delegate face directly, so VS
+    // Code `git.path` can point at forkless with no external gitw.exe.
+    if let Some(face) = invocation_name
+        .as_deref()
+        .and_then(invocation_shell_name)
+        .filter(|name| matches!(name.as_str(), "git" | "gitw"))
+    {
+        let rest: Vec<String> = args.iter().skip(1).cloned().collect();
+        return forkless::builtins::git::execute_inner(&rest, face == "gitw");
+    }
     if args.get(1).map(String::as_str) == Some("--internal-procsub-body") {
         return run_internal_procsub_body(&args);
     }
@@ -2002,7 +2013,15 @@ fn run_script_file_with_init(
     // rest as raw bytes with no UTF-8 validity check, so invalid-sequence
     // bytes decode as raw-byte marker pairs instead of refusing the script
     // (rubash#132).
-    let contents = forkless::script_driver::bytes_to_script_text(&bytes);
+    // O10: strip exactly one leading UTF-8 BOM at this script-file
+    // boundary (cfg windows only; GNU parse.y:2197 read_a_line has no
+    // BOM branch — see script_driver::strip_one_leading_utf8_bom_windows).
+    // check_binary_file above ran on the raw bytes; a BOM is not a
+    // binary-gate byte (no NUL, no ELF magic), so stripping after the
+    // gate is byte-identical for every non-BOM script.
+    let contents = forkless::script_driver::bytes_to_script_text(
+        forkless::script_driver::strip_one_leading_utf8_bom_windows(&bytes),
+    );
 
     // GNU shell.c:1572-1601 binds dollar_vars[0] to the script name exactly
     // as the caller spelled it. rubash's native launch cannot see that
