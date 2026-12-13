@@ -451,7 +451,10 @@ pub fn execute(args: &[String]) -> i32 {
                     continue;
                 }
             }
-            match crate::signals::delivery::kill_pid(*pid as i32, o.signal) {
+            // O6 (miscfox2): sweep delivery pins the handle and
+            // re-checks the snapshot comm on it — a pid recycled
+            // since the snapshot is refused, never killed bare.
+            match crate::signals::delivery::kill_pid_expect_comm(*pid as i32, o.signal, comm) {
                 crate::signals::delivery::KillPidVerdict::Delivered => {
                     delivered_for_name += 1;
                     signalled.push(*pid);

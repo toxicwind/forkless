@@ -34,15 +34,23 @@ pub fn execute(args: &[String]) -> i32 {
     let foreground = args.iter().any(|a| a == "--foreground");
     let cmd: Vec<&String> = args.iter().filter(|a| *a != "--foreground").collect();
     let Some((prog, rest)) = cmd.split_first() else {
-        crate::builtins::face_out::err_line(&format!("Usage: nohup [--foreground] COMMAND [ARG]..."));
+        crate::builtins::face_out::err_line(&format!(
+            "Usage: nohup [--foreground] COMMAND [ARG]..."
+        ));
         return 125;
     };
     if *prog == "--help" {
-        { let s = format!("Usage: nohup [--foreground] COMMAND [ARG]..."); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("Usage: nohup [--foreground] COMMAND [ARG]...");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     if *prog == "--version" {
-        { let s = format!("forkless nohup (LLM-labelled GNU-compatible)"); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("forkless nohup (LLM-labelled GNU-compatible)");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     let to_file = !foreground && std::io::stdout().is_terminal();
@@ -87,11 +95,15 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            crate::builtins::face_out::err_line(&format!("nohup: failed to run command '{prog}': No such file or directory"));
+            crate::builtins::face_out::err_line(&format!(
+                "nohup: failed to run command '{prog}': No such file or directory"
+            ));
             127
         }
         Err(e) => {
-            crate::builtins::face_out::err_line(&format!("nohup: failed to run command '{prog}': {e}"));
+            crate::builtins::face_out::err_line(&format!(
+                "nohup: failed to run command '{prog}': {e}"
+            ));
             126
         }
     }

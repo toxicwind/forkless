@@ -129,7 +129,10 @@ pub fn execute(args: &[String]) -> i32 {
             // Help/version (rc 0) goes to STDOUT (GNU convention, house
             // pattern from uname); usage errors stay on stderr.
             if code == 0 {
-                { let s = format!("{msg}"); crate::builtins::face_out::out_str(&s); };
+                {
+                    let s = format!("{msg}");
+                    crate::builtins::face_out::out_str(&s);
+                };
             } else {
                 crate::builtins::face_out::err_str(&format!("{msg}"));
             }
@@ -171,16 +174,19 @@ pub fn execute(args: &[String]) -> i32 {
     // stdin, which is empty in those contexts, silently starving the
     // command (2026-12-13 pipeline-timeout shape-matrix failure).
     let staged_mirror = crate::executor::take_stdin_mirror();
-    let mirror_input: Option<Vec<u8>> = staged_mirror.clone().filter(|b| !b.is_empty()).or_else(|| std::env::var(crate::executor::FUNCTION_STDIN)
-        .ok()
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            let off: usize = std::env::var(crate::executor::FUNCTION_STDIN_OFFSET)
+    let mirror_input: Option<Vec<u8>> =
+        staged_mirror.clone().filter(|b| !b.is_empty()).or_else(|| {
+            std::env::var(crate::executor::FUNCTION_STDIN)
                 .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(0);
-            s.as_bytes().get(off..).unwrap_or(&[]).to_vec()
-        }));
+                .filter(|s| !s.is_empty())
+                .map(|s| {
+                    let off: usize = std::env::var(crate::executor::FUNCTION_STDIN_OFFSET)
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0);
+                    s.as_bytes().get(off..).unwrap_or(&[]).to_vec()
+                })
+        });
     // When a capture/mirror context is active, child stdio must be
     // pumped through face_out: the in-memory capture cannot be
     // inherited by a subprocess, so inherited stdio would escape the
@@ -194,8 +200,16 @@ pub fn execute(args: &[String]) -> i32 {
         } else {
             Stdio::inherit()
         })
-        .stdout(if pump_stdio { Stdio::piped() } else { Stdio::inherit() })
-        .stderr(if pump_stdio { Stdio::piped() } else { Stdio::inherit() })
+        .stdout(if pump_stdio {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
+        .stderr(if pump_stdio {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
         .spawn()
     {
         Ok(c) => c,
@@ -207,7 +221,10 @@ pub fn execute(args: &[String]) -> i32 {
             return 127;
         }
         Err(e) => {
-            crate::builtins::face_out::err_str(&format!("timeout: failed to run command '{}': {e}\n", opts.cmd[0]));
+            crate::builtins::face_out::err_str(&format!(
+                "timeout: failed to run command '{}': {e}\n",
+                opts.cmd[0]
+            ));
             return 126;
         }
     };
@@ -256,17 +273,15 @@ pub fn execute(args: &[String]) -> i32 {
             }));
         }
     }
-    let mut drain_pumps = |rx: &std::sync::mpsc::Receiver<(bool, Vec<u8>)>| {
-        loop {
-            match rx.try_recv() {
-                Ok((true, bytes)) => {
-                    let _ = crate::executor::write_global_stdout(&bytes);
-                }
-                Ok((false, bytes)) => {
-                    let _ = crate::executor::write_global_stderr(&bytes);
-                }
-                Err(_) => break,
+    let mut drain_pumps = |rx: &std::sync::mpsc::Receiver<(bool, Vec<u8>)>| loop {
+        match rx.try_recv() {
+            Ok((true, bytes)) => {
+                let _ = crate::executor::write_global_stdout(&bytes);
             }
+            Ok((false, bytes)) => {
+                let _ = crate::executor::write_global_stderr(&bytes);
+            }
+            Err(_) => break,
         }
     };
     let start = Instant::now();

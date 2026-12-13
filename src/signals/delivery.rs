@@ -3,7 +3,8 @@
 #[cfg(unix)]
 use crate::signals::dispositions::kernel_signals;
 use crate::signals::mailbox::{
-    queue_self_signal, signal_mailbox_dir, signal_marker_path, unregister_signal_mailbox,
+    format_signal_entry, queue_self_signal, signal_mailbox_dir, signal_marker_path,
+    unregister_signal_mailbox,
 };
 use std::io;
 
@@ -274,11 +275,16 @@ pub(crate) fn deliver_rubash_signal(pid: u32, signal: i32) -> io::Result<bool> {
     let base = format!("{pid}.q.{}.{}", std::process::id(), seq);
     let part = signal_mailbox_dir().join(format!("{base}.part"));
     let full = signal_mailbox_dir().join(&base);
+    // O6 (miscfox): entries are provenance-tagged — sender pid plus
+    // the target generation token verified at send time — so a
+    // pid-reused-by-a-new-shell delivery drops at the reader
+    // (mailbox::parse_signal_entry) instead of adjudicating.
     std::fs::write(
         &part,
-        format!(
-            "{signal}
-"
+        format_signal_entry(
+            signal,
+            std::process::id(),
+            process_creation_token(pid),
         ),
     )?;
     std::fs::rename(&part, &full)?;
@@ -295,7 +301,7 @@ pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> 
         CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
     };
     use windows_sys::Win32::System::Threading::{
-        GetExitCodeProcess, OpenProcess, OpenThread, ResumeThread, SuspendThread, TerminateProcess,
+        GetExitCodeProcess, OpenProcess, OpenThread, ResumeThread, SuspendThread,
         PROCESS_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME,
     };
 
@@ -307,52 +313,79 @@ pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> 
         return Ok(());
     }
     if signal == 18 || signal == 19 || signal == 20 {
-        let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
-        if snapshot == -1isize as _ {
-            return Err("Cannot enumerate process threads");
-        }
-        let mut entry = THREADENTRY32 {
-            dwSize: std::mem::size_of::<THREADENTRY32>() as u32,
-            ..unsafe { std::mem::zeroed() }
+        // O6 (miscfox): pin the process object first, open every
+        // thread handle, then act only on tids a SECOND snapshot
+        // still lists under `pid`. A thread can exit between
+        // enumeration and OpenThread (process startup/teardown
+        // churn loader and worker threads); its tid can even be
+        // recycled into another process before we open it. The
+        // second-snapshot membership check drops recycled tids
+        // untouched, and an opened thread handle pins that exact
+        // thread object, so Suspend/ResumeThread cannot drift to
+        // a reuser. Skipped threads have no state left to change;
+        // returning at one would leave already-visited threads
+        // suspended (or resumed) and the rest not — a mixed state
+        // no later single continue/stop can repair (rubash#3467's
+        // ^Z / fg cycle). The delivery fails only when no thread
+        // of the process could be changed.
+        let pin = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        let snapshot_tids = |wanted: u32| -> Option<Vec<u32>> {
+            let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
+            if snapshot == -1isize as _ {
+                return None;
+            }
+            let mut entry = THREADENTRY32 {
+                dwSize: std::mem::size_of::<THREADENTRY32>() as u32,
+                ..unsafe { std::mem::zeroed() }
+            };
+            let mut tids = Vec::new();
+            let mut result = unsafe { Thread32First(snapshot, &mut entry) } != 0;
+            while result {
+                if entry.th32OwnerProcessID == wanted {
+                    tids.push(entry.th32ThreadID);
+                }
+                result = unsafe { Thread32Next(snapshot, &mut entry) } != 0;
+            }
+            unsafe { CloseHandle(snapshot) };
+            Some(tids)
         };
-        // A stop/continue acts on every thread of the process, but the
-        // snapshot is a moment in the past: a thread can exit between
-        // it and the OpenThread / SuspendThread below (process startup
-        // and teardown churn loader and worker threads). Such a thread
-        // has no state left to change, so it is skipped. Returning at
-        // it would leave the threads already visited suspended (or
-        // resumed) and the rest not — a mixed state no later single
-        // continue or stop can repair: a continue that stopped
-        // part-way left a stopped job's main thread suspended forever,
-        // and a retried stop suspended the first attempt's threads
-        // twice, so one continue no longer resumed them (rubash#3467's
-        // ^Z / fg cycle). The delivery fails only when no thread of
-        // the process could be changed.
-        let mut found = false;
+        let Some(first) = snapshot_tids(pid) else {
+            if !pin.is_null() {
+                unsafe { CloseHandle(pin) };
+            }
+            return Err("Cannot enumerate process threads");
+        };
+        let found = !first.is_empty();
+        let mut opened = Vec::new();
+        for tid in &first {
+            let thread = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, *tid) };
+            if !thread.is_null() {
+                opened.push((*tid, thread));
+            }
+        }
+        let confirmed: std::collections::HashSet<u32> = snapshot_tids(pid)
+            .map(|tids| tids.into_iter().collect())
+            .unwrap_or_default();
         let mut changed = false;
         let mut change_failed = false;
-        let mut result = unsafe { Thread32First(snapshot, &mut entry) } != 0;
-        while result {
-            if entry.th32OwnerProcessID == pid {
-                found = true;
-                let thread = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32ThreadID) };
-                if !thread.is_null() {
-                    let failed = if signal == 18 {
-                        unsafe { ResumeThread(thread) == u32::MAX }
-                    } else {
-                        unsafe { SuspendThread(thread) == u32::MAX }
-                    };
-                    unsafe { CloseHandle(thread) };
-                    if failed {
-                        change_failed = true;
-                    } else {
-                        changed = true;
-                    }
+        for (tid, thread) in &opened {
+            if confirmed.contains(tid) {
+                let failed = if signal == 18 {
+                    unsafe { ResumeThread(*thread) == u32::MAX }
+                } else {
+                    unsafe { SuspendThread(*thread) == u32::MAX }
+                };
+                if failed {
+                    change_failed = true;
+                } else {
+                    changed = true;
                 }
             }
-            result = unsafe { Thread32Next(snapshot, &mut entry) } != 0;
+            unsafe { CloseHandle(*thread) };
         }
-        unsafe { CloseHandle(snapshot) };
+        if !pin.is_null() {
+            unsafe { CloseHandle(pin) };
+        }
         return if changed {
             Ok(())
         } else if !found {
@@ -364,39 +397,241 @@ pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> 
         };
     }
 
-    use windows_sys::Win32::System::Threading::PROCESS_TERMINATE;
-    let access = if signal == 0 {
-        PROCESS_QUERY_LIMITED_INFORMATION
-    } else {
-        PROCESS_TERMINATE
-    };
-
-    let handle = unsafe { OpenProcess(access, 0, pid) };
-    if handle.is_null() {
-        let error = unsafe { GetLastError() };
-        return Err(match error {
-            ERROR_ACCESS_DENIED => "Permission denied",
-            ERROR_INVALID_PARAMETER => "No such process",
-            _ => "Cannot open process",
-        });
-    }
-
     if signal == 0 {
+        // Existence probe only: query-limited open + STILL_ACTIVE.
+        // No termination right is taken and nothing is terminated.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if handle.is_null() {
+            let error = unsafe { GetLastError() };
+            return Err(match error {
+                ERROR_ACCESS_DENIED => "Permission denied",
+                ERROR_INVALID_PARAMETER => "No such process",
+                _ => "Cannot open process",
+            });
+        }
         let mut exit_code = 0;
         let process_is_active = unsafe {
             GetExitCodeProcess(handle, &mut exit_code) != 0 && exit_code == STILL_ACTIVE as u32
         };
-        if !process_is_active {
-            unsafe { CloseHandle(handle) };
-            return Err("No such process");
-        }
-    } else if unsafe { TerminateProcess(handle, (128 + signal) as u32) == 0 } {
         unsafe { CloseHandle(handle) };
-        return Err("Failed to terminate process");
+        return if process_is_active {
+            Ok(())
+        } else {
+            Err("No such process")
+        };
     }
 
+    // O6 (miscfox): terminating delivery goes through the verified
+    // handle — open pins this exact process object, the image is
+    // queried from that handle, and TerminateProcess acts on the
+    // same handle. The pid is resolved exactly once, at open.
+    let verified = VerifiedProcess::open(pid)?;
+    let image = verified.image().to_string();
+    verified.terminate_checked(&image, (128 + signal) as u32)
+}
+
+/// QueryFullProcessImageNameW on an ALREADY-OPEN handle (O6): the
+/// image is read from the pinned process object, never by
+/// re-resolving the pid. Retries on ERROR_INSUFFICIENT_BUFFER.
+#[cfg(windows)]
+fn query_handle_image(
+    handle: windows_sys::Win32::Foundation::HANDLE,
+) -> Option<String> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::System::Threading::QueryFullProcessImageNameW;
+
+    const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+    let mut capacity = 1024u32;
+    loop {
+        let mut buffer = vec![0u16; capacity as usize];
+        let mut size = capacity;
+        if unsafe { QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut size) } != 0
+        {
+            buffer.truncate(size as usize);
+            return Some(String::from_utf16_lossy(&buffer));
+        }
+        if unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER || capacity >= 32768 {
+            return None;
+        }
+        capacity *= 2;
+    }
+}
+
+/// The creation FILETIME of the process behind an open handle,
+/// combined into one u64 generation token (0 when the kernel will
+/// not answer). Two successive processes that reuse one pid carry
+/// different creation stamps — this is the mailbox generation tag
+/// and the pidfd-starttime analog.
+#[cfg(windows)]
+fn creation_token_of_handle(handle: windows_sys::Win32::Foundation::HANDLE) -> u64 {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetProcessTimes;
+
+    let mut creation: FILETIME = unsafe { std::mem::zeroed() };
+    let mut exit: FILETIME = unsafe { std::mem::zeroed() };
+    let mut kernel: FILETIME = unsafe { std::mem::zeroed() };
+    let mut user: FILETIME = unsafe { std::mem::zeroed() };
+    if unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) } == 0
+    {
+        return 0;
+    }
+    ((creation.dwHighDateTime as u64) << 32) | creation.dwLowDateTime as u64
+}
+
+/// The generation token of `pid` right now (mailbox writer side):
+/// opens a query-only handle, reads the creation stamp, closes.
+/// `None` when the process is gone or not queryable — the writer
+/// then tags with sender provenance only.
+#[cfg(windows)]
+pub(crate) fn process_creation_token(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if handle.is_null() {
+        return None;
+    }
+    let token = creation_token_of_handle(handle);
     unsafe { CloseHandle(handle) };
-    Ok(())
+    (token != 0).then_some(token)
+}
+
+/// This process's own generation token (mailbox reader side).
+#[cfg(windows)]
+pub(crate) fn own_creation_token() -> Option<u64> {
+    process_creation_token(std::process::id())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn process_creation_token(_pid: u32) -> Option<u64> {
+    None
+}
+
+#[cfg(not(windows))]
+pub(crate) fn own_creation_token() -> Option<u64> {
+    None
+}
+
+/// O6 (miscfox): a process identity pinned by an open kernel
+/// handle. `open` resolves the pid ONCE — OpenProcess with
+/// terminate+query rights, then QueryFullProcessImageNameW, the
+/// parent snapshot entry and the creation stamp all read from
+/// that one handle (the parent lookup runs while the handle is
+/// held, so the snapshot row it reads names this same object).
+/// While the handle lives the kernel keeps this exact process
+/// object addressed for the pid: the pid cannot be recycled into
+/// a different object underneath a holder, which is what makes
+/// "terminate the handle you verified" sound where "terminate
+/// the pid from your list" is not. `terminate_checked` re-reads
+/// the image on the SAME handle and refuses when it no longer
+/// matches the caller's expected image — the guard that turns a
+/// stale list entry into a refusal instead of a kill of whoever
+/// reused the pid. There is deliberately no pid-based terminate
+/// face beside this type on the builtin delivery path; tree
+/// kills pin every member first (see `terminate_verified_tree`).
+#[cfg(windows)]
+pub(crate) struct VerifiedProcess {
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    pid: u32,
+    image: String,
+    parent_pid: Option<u32>,
+    creation_token: u64,
+}
+
+#[cfg(windows)]
+impl VerifiedProcess {
+    pub(crate) fn open(pid: u32) -> Result<Self, &'static str> {
+        use windows_sys::Win32::Foundation::{
+            CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER,
+        };
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        };
+
+        let handle = unsafe {
+            OpenProcess(
+                PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
+                0,
+                pid,
+            )
+        };
+        if handle.is_null() {
+            return Err(match unsafe { GetLastError() } {
+                ERROR_ACCESS_DENIED => "Permission denied",
+                ERROR_INVALID_PARAMETER => "No such process",
+                _ => "Cannot open process",
+            });
+        }
+        let Some(image) = query_handle_image(handle) else {
+            unsafe { CloseHandle(handle) };
+            return Err("Cannot open process");
+        };
+        // Read the parent row while the handle pins this object:
+        // the snapshot entry for `pid` names this process, not a
+        // reuser that reused the number after we opened it.
+        let parent_pid = windows_process_tree(pid).and_then(|(parent, _)| parent);
+        let creation_token = creation_token_of_handle(handle);
+        Ok(Self {
+            handle,
+            pid,
+            image,
+            parent_pid,
+            creation_token,
+        })
+    }
+
+    pub(crate) fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    pub(crate) fn image(&self) -> &str {
+        &self.image
+    }
+
+    pub(crate) fn parent_pid(&self) -> Option<u32> {
+        self.parent_pid
+    }
+
+    pub(crate) fn creation_token(&self) -> u64 {
+        self.creation_token
+    }
+
+    /// Re-reads the image on the SAME pinned handle and compares
+    /// (Windows paths compare case-insensitively).
+    pub(crate) fn image_still_matches(&self, expected: &str) -> bool {
+        query_handle_image(self.handle)
+            .is_some_and(|now| now.eq_ignore_ascii_case(expected))
+    }
+
+    /// Terminate THIS handle, only if it still carries the image
+    /// the caller verified it against. Takes `&self`: a refusal
+    /// leaves the pin (and the process) untouched, so callers may
+    /// retry with the correct expected image; the handle closes
+    /// when the owner drops the pin.
+    pub(crate) fn terminate_checked(
+        &self,
+        expected_image: &str,
+        exit_code: u32,
+    ) -> Result<(), &'static str> {
+        use windows_sys::Win32::System::Threading::TerminateProcess;
+
+        if !self.image_still_matches(expected_image) {
+            return Err("process identity mismatch");
+        }
+        if unsafe { TerminateProcess(self.handle, exit_code) } == 0 {
+            return Err("Failed to terminate process");
+        }
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+impl Drop for VerifiedProcess {
+    fn drop(&mut self) {
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.handle) };
+    }
 }
 
 /// One ToolHelp snapshot of `root`'s tree: `(creation parent of root,
@@ -454,20 +689,48 @@ fn windows_process_tree(root: u32) -> Option<(Option<u32>, Vec<u32>)> {
 
 #[cfg(windows)]
 fn terminate_ordered_process_tree(ordered: &[u32], root: u32, exit_code: u32) -> bool {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{
-        OpenProcess, TerminateProcess, PROCESS_TERMINATE,
-    };
+    terminate_verified_tree(ordered, root, exit_code, None)
+}
 
-    let mut root_terminated = false;
+/// O6 (miscfox): the tree kill, by pinned handles only. Every
+/// member is opened and verified FIRST (`VerifiedProcess::open`
+/// pins its kernel object); termination then runs through those
+/// same handles deepest-first — no victim is ever re-resolved by
+/// pid at terminate time, so pid reuse between the discovery
+/// snapshot and the kill cannot redirect a termination onto an
+/// unrelated process. When `expected_root_parent` is set (the
+/// recorded-job-leader gate), the pinned root's parent — read
+/// while pinned — must still match before ANY member dies;
+/// otherwise the whole walk refuses and the caller falls back to
+/// single-pid verified delivery. Members that exited between
+/// snapshot and pin simply fail to open and are skipped.
+#[cfg(windows)]
+fn terminate_verified_tree(
+    ordered: &[u32],
+    root: u32,
+    exit_code: u32,
+    expected_root_parent: Option<u32>,
+) -> bool {
+    let mut pinned: Vec<VerifiedProcess> = Vec::with_capacity(ordered.len());
     for &victim in ordered {
-        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, victim) };
-        if handle.is_null() {
-            continue;
+        if let Ok(verified) = VerifiedProcess::open(victim) {
+            pinned.push(verified);
         }
-        let terminated = unsafe { TerminateProcess(handle, exit_code) } != 0;
-        unsafe { CloseHandle(handle) };
-        if victim == root && terminated {
+    }
+    if let Some(expected) = expected_root_parent {
+        let root_ok = pinned
+            .iter()
+            .find(|verified| verified.pid() == root)
+            .is_some_and(|verified| verified.parent_pid() == Some(expected));
+        if !root_ok {
+            return false;
+        }
+    }
+    let mut root_terminated = false;
+    for verified in pinned {
+        let is_root = verified.pid() == root;
+        let image = verified.image().to_string();
+        if verified.terminate_checked(&image, exit_code).is_ok() && is_root {
             root_terminated = true;
         }
     }
@@ -518,7 +781,12 @@ fn signal_recorded_job_leader(pid: u32, signal: i32) -> Option<Result<(), &'stat
         return None;
     }
     Some(
-        if terminate_ordered_process_tree(&ordered, pid, (128 + signal) as u32) {
+        if terminate_verified_tree(
+            &ordered,
+            pid,
+            (128 + signal) as u32,
+            Some(std::process::id()),
+        ) {
             Ok(())
         } else {
             Err("Failed to terminate process")
@@ -718,6 +986,77 @@ pub(crate) fn kill_pid(pid: i32, signal: i32) -> KillPidVerdict {
         Ok(()) => KillPidVerdict::Delivered,
         Err(message) => KillPidVerdict::Failed(message.to_string()),
     }
+}
+
+/// O6 (miscfox2): does a pinned handle's full image path carry the
+/// comm a snapshot row named? Basename compare, `.exe` stripped on
+/// both sides, ASCII case folded (Windows paths fold case; psmisc /
+/// procps comms are basenames, never paths).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn image_basename_matches_comm(image: &str, expected_comm: &str) -> bool {
+    fn strip_exe(s: &str) -> &str {
+        if s.len() > 4 && s[s.len() - 4..].eq_ignore_ascii_case(".exe") {
+            &s[..s.len() - 4]
+        } else {
+            s
+        }
+    }
+    let base = image.rsplit(['\\', '/']).next().unwrap_or(image);
+    strip_exe(base).eq_ignore_ascii_case(strip_exe(expected_comm))
+}
+
+/// O6 (miscfox2): the sweep delivery face — killall/pkill selected
+/// pids from a process snapshot by comm, then used to re-resolve
+/// each pid bare at kill time. Between the snapshot and that
+/// resolution the pid can die and be recycled by an unrelated
+/// process, and a bare `kill_pid(pid)` would terminate the reuser
+/// nobody selected (the Insiders kill shape). This face closes
+/// that window on Windows: a terminating signal first takes the
+/// mailbox route for rubash-shell targets (trap semantics kept;
+/// the entry is generation-tagged at send and dropped by a reused
+/// reader), then pins the pid in a [`VerifiedProcess`] handle,
+/// checks the handle's own image basename against the comm the
+/// snapshot row named, and terminates that same handle only on a
+/// match — a reuser with a different image is refused, never
+/// signalled. Non-terminating signals (0 probe, 17/18/19/20) and
+/// all non-Windows targets keep [`kill_pid`] verbatim: Unix
+/// kill(2) resolves the pid atomically at delivery instant, and
+/// the explicit-operand `kill <pid>` grammar belongs to
+/// `kill_pid` (including its recorded-job-leader tree arm, which
+/// a name sweep deliberately does not take — psmisc/procps kill
+/// each matching pid individually).
+pub(crate) fn kill_pid_expect_comm(pid: i32, signal: i32, expected_comm: &str) -> KillPidVerdict {
+    if pid <= 0 || expected_comm.is_empty() {
+        return kill_pid(pid, signal);
+    }
+    #[cfg(windows)]
+    {
+        if signal > 0
+            && !matches!(signal, 17 | 18 | 19 | 20)
+            && !crate::signals::table::is_trap_pseudo_signal(signal)
+        {
+            match deliver_rubash_signal(pid as u32, signal) {
+                Ok(true) => return KillPidVerdict::Delivered,
+                Ok(false) => {}
+                Err(error) => return KillPidVerdict::Failed(error.to_string()),
+            }
+            return match VerifiedProcess::open(pid as u32) {
+                Ok(verified) => {
+                    let image = verified.image().to_string();
+                    if !image_basename_matches_comm(&image, expected_comm) {
+                        KillPidVerdict::Failed("process identity mismatch".to_string())
+                    } else {
+                        match verified.terminate_checked(&image, (128 + signal) as u32) {
+                            Ok(()) => KillPidVerdict::Delivered,
+                            Err(message) => KillPidVerdict::Failed(message.to_string()),
+                        }
+                    }
+                }
+                Err(message) => KillPidVerdict::Failed(message.to_string()),
+            };
+        }
+    }
+    kill_pid(pid, signal)
 }
 
 /// The group arm of [`kill_pid`] (a negative operand).
@@ -1501,6 +1840,35 @@ mod kill_pid_tests {
         assert_eq!(kill_pid(DEAD, 66), dead);
     }
 
+    /// O6 (miscfox2): the sweep face's comm check is a basename
+    /// compare with `.exe` stripped on both sides and ASCII case
+    /// folded — the ps snapshot comm shape.
+    #[test]
+    fn image_basename_matches_comm_cases() {
+        use super::image_basename_matches_comm;
+        assert!(image_basename_matches_comm(
+            "C:\\tools\\sacrificial.exe",
+            "sacrificial"
+        ));
+        assert!(image_basename_matches_comm(
+            "C:/tools/SACRIFICIAL.EXE",
+            "sacrificial.exe"
+        ));
+        assert!(image_basename_matches_comm("sacrificial", "Sacrificial"));
+        assert!(!image_basename_matches_comm(
+            "C:\\tools\\other.exe",
+            "sacrificial"
+        ));
+        assert!(!image_basename_matches_comm(
+            "C:\\tools\\sacrificial2.exe",
+            "sacrificial"
+        ));
+        assert!(!image_basename_matches_comm(
+            "C:\\tools\\sacrificial.exe",
+            "sacrificial2"
+        ));
+    }
+
     #[test]
     fn group_operands_follow_the_platform() {
         let verdict = kill_pid(-DEAD, 15);
@@ -1715,5 +2083,269 @@ mod pdeathsig_expected_parent_tests {
         let status = spawn_armed(wrong);
         use std::os::unix::process::ExitStatusExt;
         assert_eq!(status.signal(), Some(libc::SIGKILL), "status: {status:?}");
+    }
+}
+
+/// O6 (miscfox): a kill is valid only while holding the SAME handle
+/// it verified (open -> QueryFullProcessImageName -> Terminate on
+/// that one handle). A pid is untrusted data — under churn it is
+/// reused by an unrelated process, and a kill path shaped as
+/// "snapshot pids, reopen each by pid, terminate" can terminate a
+/// process nobody verified (the Insiders kill shape). The grammar
+/// below makes that sweep inexpressible on the builtin delivery
+/// path: the only terminate face consumes a `VerifiedProcess`
+/// (pinned handle + image queried from that handle + parent +
+/// creation token), and `terminate_checked` re-verifies the image
+/// on the SAME handle before terminating. GNU kills the pid it
+/// resolved through its job table with a PALIVE recycling guard
+/// (jobs.c:3997-3999); the pinned-handle object is the Windows
+/// form of the same invariant — an open handle keeps one kernel
+/// process object addressed for the pid's whole reuse cycle.
+/// Unix keeps kill(2): the syscall resolves the pid atomically
+/// at delivery instant, the closest kernel form of the invariant.
+#[cfg(all(test, windows))]
+mod verified_handle_tests {
+    use super::{deliver_rubash_signal, kill_pid_expect_comm, VerifiedProcess};
+    use std::process::{Child, Command};
+    use std::time::{Duration, Instant};
+
+    /// The spawned-copy sleeper: passes instantly in the harness,
+    /// sleeps only when launched as the sacrificial copy.
+    #[test]
+    fn miscfox_sacrificial_sleeper() {
+        if std::env::var_os("MISCFOX_SACRIFICIAL").is_some() {
+            std::thread::sleep(Duration::from_secs(120));
+        }
+    }
+
+    fn spawn_sacrificial(tag: &str) -> (Child, std::path::PathBuf) {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let copy = std::env::temp_dir().join(format!(
+            "miscfox-{tag}-{}-{n}.exe",
+            std::process::id()
+        ));
+        std::fs::copy(std::env::current_exe().expect("current exe"), &copy)
+            .expect("copy sacrificial exe");
+        let child = Command::new(&copy)
+            .env("MISCFOX_SACRIFICIAL", "1")
+            .args([
+                "miscfox_sacrificial_sleeper",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn sacrificial");
+        (child, copy)
+    }
+
+    fn wait_dead(child: &mut Child, secs: u64) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => return true,
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    fn record_pre_kill(verified: &VerifiedProcess) {
+        eprintln!(
+            "PREKILL-RECORD pid={} image={} ppid={:?} token={}",
+            verified.pid(),
+            verified.image(),
+            verified.parent_pid(),
+            verified.creation_token()
+        );
+    }
+
+    #[test]
+    fn verified_handle_terminates_the_handle_it_verified() {
+        let (mut sac, copy) = spawn_sacrificial("a");
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(sac.try_wait().unwrap().is_none(), "sacrificial must be alive");
+        let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
+        record_pre_kill(&verified);
+        assert_eq!(verified.pid(), sac.id());
+        assert_eq!(verified.parent_pid(), Some(std::process::id()));
+        assert!(
+            verified
+                .image()
+                .to_ascii_lowercase()
+                .ends_with(&copy.file_name().unwrap().to_string_lossy().to_ascii_lowercase()),
+            "image must name the sacrificial copy: {}",
+            verified.image()
+        );
+        let image = verified.image().to_string();
+        assert!(verified.image_still_matches(&image));
+        verified
+            .terminate_checked(&image, 137)
+            .expect("verified terminate");
+        assert!(wait_dead(&mut sac, 5), "sacrificial must die by verified handle");
+        assert_eq!(sac.wait().unwrap().code(), Some(137));
+        let _ = std::fs::remove_file(&copy);
+    }
+
+    #[test]
+    fn verified_handle_refuses_an_image_mismatch_and_spares_the_child() {
+        let (mut sac, copy) = spawn_sacrificial("b");
+        std::thread::sleep(Duration::from_millis(300));
+        let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
+        record_pre_kill(&verified);
+        // The pid-reuse shape: the image this handle was verified
+        // against is not the image the caller now expects. Refusal,
+        // and the child lives — identity travels with the handle,
+        // not with the pid the caller sweeps from a list.
+        assert!(
+            verified
+                .terminate_checked("C:/definitely/not/the/sacrificial/image.exe", 137)
+                .is_err(),
+            "mismatched expected image must refuse"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(
+            sac.try_wait().unwrap().is_none(),
+            "refused terminate must spare the sacrificial child"
+        );
+        let image = verified.image().to_string();
+        verified.terminate_checked(&image, 137).expect("cleanup terminate");
+        assert!(wait_dead(&mut sac, 5));
+        let _ = std::fs::remove_file(&copy);
+    }
+
+    #[test]
+    fn pid_reuse_simulation_identity_travels_with_the_handle_not_the_pid() {
+        // A dies; B (a different image) takes the stage. Whatever
+        // pid B lands on, A's verified identity must not authorize
+        // killing B, and B's own verified identity must.
+        let (mut sac_a, copy_a) = spawn_sacrificial("reuse-a");
+        std::thread::sleep(Duration::from_millis(300));
+        let verified_a = VerifiedProcess::open(sac_a.id()).expect("open A");
+        record_pre_kill(&verified_a);
+        let image_a = verified_a.image().to_string();
+        let pid_a = verified_a.pid();
+        sac_a.kill().expect("kill A directly");
+        assert!(wait_dead(&mut sac_a, 5));
+        drop(verified_a);
+
+        let (mut sac_b, copy_b) = spawn_sacrificial("reuse-b");
+        std::thread::sleep(Duration::from_millis(300));
+        let verified_b = VerifiedProcess::open(sac_b.id()).expect("open B");
+        record_pre_kill(&verified_b);
+        eprintln!(
+            "REUSE-SIMULATION pid_a={pid_a} pid_b={} same_pid={} image_a={} image_b={}",
+            verified_b.pid(),
+            verified_b.pid() == pid_a,
+            image_a,
+            verified_b.image()
+        );
+        assert_ne!(verified_b.image(), image_a);
+        assert!(
+            verified_b.terminate_checked(&image_a, 137).is_err(),
+            "A's identity must never authorize terminating B"
+        );
+        assert!(sac_b.try_wait().unwrap().is_none(), "B must survive A's identity");
+        let image_b = verified_b.image().to_string();
+        verified_b.terminate_checked(&image_b, 137).expect("terminate B");
+        assert!(wait_dead(&mut sac_b, 5), "B must die by its own verified handle");
+        let _ = std::fs::remove_file(&copy_a);
+        let _ = std::fs::remove_file(&copy_b);
+    }
+
+    /// O6 (miscfox2): the sweep face killall/pkill now use. A
+    /// snapshot row names sacrificial B by comm; if the pid had
+    /// been recycled by a different image, the pinned handle's
+    /// image would not carry that comm and the delivery must
+    /// refuse while sparing B. With B's own comm it terminates
+    /// the verified handle (137 = 128+SIGKILL, the
+    /// TerminateProcess convention).
+    #[test]
+    fn expect_comm_face_refuses_a_foreign_comm_and_spares_the_child() {
+        let (mut sac, copy) = spawn_sacrificial("expect");
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(sac.try_wait().unwrap().is_none(), "sacrificial must be alive");
+        let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
+        record_pre_kill(&verified);
+        let pid = sac.id();
+        let own_comm = copy
+            .file_stem()
+            .expect("copy stem")
+            .to_string_lossy()
+            .into_owned();
+        drop(verified);
+        let refused = kill_pid_expect_comm(pid as i32, 9, "definitely-not-the-sacrificial");
+        assert_eq!(
+            refused,
+            super::KillPidVerdict::Failed("process identity mismatch".to_string()),
+            "a foreign comm must refuse"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(
+            sac.try_wait().unwrap().is_none(),
+            "refused sweep delivery must spare the child"
+        );
+        assert_eq!(
+            kill_pid_expect_comm(pid as i32, 9, &own_comm),
+            super::KillPidVerdict::Delivered,
+            "the snapshot comm must deliver on the verified handle"
+        );
+        assert!(wait_dead(&mut sac, 5), "sacrificial must die by verified handle");
+        assert_eq!(sac.wait().unwrap().code(), Some(137));
+        let _ = std::fs::remove_file(&copy);
+    }
+
+    #[test]
+    fn mailbox_delivery_is_tagged_with_the_verified_generation() {
+        let (mut sac, copy) = spawn_sacrificial("mail");
+        std::thread::sleep(Duration::from_millis(300));
+        let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
+        record_pre_kill(&verified);
+        let pid = verified.pid();
+        let token = verified.creation_token();
+        let dir = crate::signals::mailbox::signal_mailbox_dir();
+        std::fs::create_dir_all(&dir).expect("mailbox dir");
+        let marker = crate::signals::mailbox::signal_marker_path(pid);
+        std::fs::write(&marker, "miscfox-probe").expect("marker");
+        assert!(
+            deliver_rubash_signal(pid, 15).expect("deliver"),
+            "live mailbox target must accept"
+        );
+        let prefix = format!("{pid}.q.");
+        let mut entries: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
+            .expect("read mailbox dir")
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with(&prefix) && !name.ends_with(".part"))
+            })
+            .collect();
+        entries.sort();
+        assert_eq!(entries.len(), 1, "exactly one queued entry: {entries:?}");
+        let content = std::fs::read_to_string(&entries[0]).expect("read entry");
+        eprintln!("MAILBOX-ENTRY pid={pid} content={content:?}");
+        assert_eq!(
+            crate::signals::mailbox::parse_signal_entry(&content, Some(token)),
+            Some(15),
+            "entry must adjudicate for the generation it was addressed to"
+        );
+        assert_eq!(
+            crate::signals::mailbox::parse_signal_entry(&content, Some(token + 1)),
+            None,
+            "entry addressed to a dead generation must not adjudicate"
+        );
+        for entry in &entries {
+            let _ = std::fs::remove_file(entry);
+        }
+        let _ = std::fs::remove_file(&marker);
+        let image = verified.image().to_string();
+        verified.terminate_checked(&image, 137).expect("cleanup terminate");
+        assert!(wait_dead(&mut sac, 5));
+        let _ = std::fs::remove_file(&copy);
     }
 }

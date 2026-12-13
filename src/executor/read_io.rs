@@ -2850,7 +2850,13 @@ impl Executor {
         // fallback path's record is not poisoned with a bogus EOF status.
         self.read_eof_no_delimiter = eof;
 
-        Some(trim_read_input(
+        // O8-S3: this reader consumed the delimiter itself, so it can
+        // report the exact fact — a CR immediately before the consumed
+        // delimiter is the CRLF terminator's; an EOF/limit stop's
+        // trailing CR is data. Producer keys on the last governor
+        // admission (console stdin: verbatim default).
+        let delimiter_preceded_by_cr = delimiter_found && output.ends_with('\r');
+        Some(trim_read_input_for_producer(
             output,
             delimiter,
             self.read_delim_word_byte,
@@ -2858,6 +2864,8 @@ impl Executor {
             exact_char_limit,
             escape_aware,
             raw,
+            crate::governor::current_producer_class(),
+            Some(delimiter_preceded_by_cr),
         ))
     }
 

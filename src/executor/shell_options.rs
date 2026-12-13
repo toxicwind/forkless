@@ -857,6 +857,26 @@ impl Executor {
             ))
             .map(crate::fd::RedirectFile::from);
         }
+        // filefox O11: a reserved DOS device input target is judged
+        // by its final component here, before any filesystem open —
+        // NUL is the empty sink; every other device refuses ENOENT
+        // (the clean-directory verdict the plain open already gave)
+        // instead of reading a literal device-named file when one
+        // happens to exist, or blocking on the console object.
+        // `<>` readwrite targets never reach this face.
+        if let Some(name) = crate::special_paths::dos_device_canonical_name(target) {
+            if name == "NUL" {
+                return File::open(shell_path_to_windows(
+                    "/dev/null",
+                    &self.shell_state.env_vars,
+                ))
+                .map(crate::fd::RedirectFile::from);
+            }
+            return Err(crate::posix_errors::path_error(
+                target,
+                io::Error::new(io::ErrorKind::NotFound, "No such file or directory"),
+            ));
+        }
         if let Some(opened) = self.open_classified_input(target) {
             return opened;
         }
@@ -2636,6 +2656,20 @@ impl Executor {
         target: &str,
         clobber: bool,
     ) -> io::Result<crate::fd::RedirectFile> {
+        // WinGNU S3 / CELL08-label: AUX/PRN/COM1-9/LPT1-9 redirect
+        // targets are refused BY NAME here, at the redirect-open
+        // boundary (redir.c:298 expansion already done; redir_open's
+        // open is next) — never a silent device sink. NUL/CON keep
+        // their device semantics below.
+        if let Some(device) = crate::executor::path::dos_device_refusal_name(target) {
+            return Err(crate::posix_errors::path_error(
+                target,
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("reserved DOS device {device} refused"),
+                ),
+            ));
+        }
         // rubash#1026: /dev/tcp|udp targets connect a socket (see
         // open_net_redirect); noclobber has no meaning for them.
         if crate::special_paths::is_net_redirect_target(target) {
@@ -2650,6 +2684,21 @@ impl Executor {
                 ))
                 .map(crate::fd::RedirectFile::from)
                 .map_err(|e| crate::posix_errors::path_error(target, e));
+        }
+        // filefox O11: the console family (CON/CONIN$/CONOUT$) keeps
+        // its device passthrough, but the passthrough must open the
+        // device OBJECT (`\\.\NAME`) — the cwd-joined path below is
+        // an ordinary file on NTFS and `echo > CON` materialised a
+        // literal CON file (probed). CONIN$ is read-only, so its
+        // write open fails honestly here.
+        if let Some(name) = crate::special_paths::dos_device_canonical_name(target) {
+            if matches!(name.as_str(), "CON" | "CONIN$" | "CONOUT$") {
+                return OpenOptions::new()
+                    .write(true)
+                    .open(format!(r"\\.\{name}"))
+                    .map(crate::fd::RedirectFile::from)
+                    .map_err(|e| crate::posix_errors::path_error(target, e));
+            }
         }
         // rubash#1898: /dev/zero discards writes exactly like the
         // null device; opens route to the same sink. The entropy
@@ -3183,6 +3232,15 @@ impl Executor {
         target: &str,
     ) -> io::Result<crate::fd::RedirectFile> {
         use crate::special_paths::SpecialPathClass;
+        // WinGNU S3 / CELL08-label: append twin of the create-face
+        // refusal in create_redirect_output_for (raw error — callers
+        // apply posix_errors::path_error, per this function's contract).
+        if let Some(device) = crate::executor::path::dos_device_refusal_name(target) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("reserved DOS device {device} refused"),
+            ));
+        }
         let fs_path = |target: &str| match redirect {
             Some(redirect) => self.redirect_target_filesystem_path_for(redirect, target),
             None => self.redirect_target_filesystem_path_for_write(target),

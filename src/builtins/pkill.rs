@@ -329,11 +329,21 @@ pub fn execute(args: &[String]) -> i32 {
         .collect();
     let mut delivered = 0usize;
     for pid in &hits {
-        match crate::signals::delivery::kill_pid(*pid as i32, o.signal) {
+        let comm = comm_of.get(pid).map(|s| s.as_str()).unwrap_or("");
+        // O6 (miscfox2): comm-mode sweeps pin the handle and
+        // re-check the snapshot comm on it — a pid recycled since
+        // the snapshot is refused, never killed bare. Full-cmdline
+        // (`-f`) matches argv text, not the image, so it keeps the
+        // plain verified-handle delivery.
+        let verdict = if o.full {
+            crate::signals::delivery::kill_pid(*pid as i32, o.signal)
+        } else {
+            crate::signals::delivery::kill_pid_expect_comm(*pid as i32, o.signal, comm)
+        };
+        match verdict {
             crate::signals::delivery::KillPidVerdict::Delivered => {
                 delivered += 1;
                 if o.echo {
-                    let comm = comm_of.get(pid).map(|s| s.as_str()).unwrap_or("");
                     println!("{comm} killed (pid {pid})");
                 }
             }

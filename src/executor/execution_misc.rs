@@ -257,6 +257,27 @@ pub(in crate::executor) fn open_redirect_append(
     if is_dos_device_path(path) {
         return std::fs::OpenOptions::new().write(true).open(path);
     }
+    // filefox O11: a directory-qualified device spelling
+    // (`C:\dir\CON` after session anchoring) is judged by its final
+    // component here — the bare-name lens above misses it and the
+    // create-append below mints a literal file (probed `>>CON`).
+    // The console family and NUL open the device object; the
+    // AUX/PRN/COMn/LPTn family takes the same by-name refusal the
+    // create/append redirect faces apply (direct callers of this
+    // helper bypass that target-string arm).
+    if let Some(name) =
+        crate::special_paths::dos_device_canonical_name(&path.to_string_lossy())
+    {
+        if matches!(name.as_str(), "CON" | "CONIN$" | "CONOUT$" | "NUL") {
+            return std::fs::OpenOptions::new()
+                .write(true)
+                .open(format!(r"\\.\{name}"));
+        }
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("reserved DOS device {name} refused"),
+        ));
+    }
     std::fs::OpenOptions::new()
         .create(true)
         .append(true)

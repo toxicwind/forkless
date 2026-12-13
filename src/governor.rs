@@ -119,6 +119,143 @@ impl SpawnKind {
     }
 }
 
+/// Who produced a spawn's output bytes — the CR-compensation key
+/// (O8-S2). Compensation is a property of the PRODUCER, not of the
+/// platform: a Windows-native `.exe` writes through CRT text mode
+/// (`\n` arrives as `\r\n`, so the `\r` of a CRLF pair is translation
+/// noise — GNU subst.c:6788-6797 `__MSYS__` pop, niubash #120), while
+/// forkless's own children and scripts are LF-canonical already, so
+/// every CR in their output is data (GNU subst.c:6775 strips trailing
+/// `'\n'` only; subst.c:7143 `command_substitute`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProducerClass {
+    /// An external native image (`.exe`): CRLF-pair compensation applies.
+    Native,
+    /// Forkless itself re-entered (internal pipeline stage, hook, or a
+    /// respawn of this very binary): output verbatim. Default when no
+    /// spawn has been admitted yet on this thread.
+    #[default]
+    ForklessChild,
+    /// A script run by a shell (wrap / ENOEXEC re-entry / non-`.exe`
+    /// external image): output verbatim.
+    Script,
+}
+
+fn image_basename(image: &str) -> &str {
+    image
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(image)
+}
+
+/// Strip a trailing `.exe` (any case) with zero index slicing:
+/// walk the last four chars and `split_at` the byte boundary
+/// (ASCII suffix ⇒ the split point is always a char boundary).
+fn strip_exe_suffix_ci(base: &str) -> Option<&str> {
+    let mut back = base.chars().rev();
+    let last: Vec<char> = back.by_ref().take(4).collect();
+    if last.len() < 4 {
+        return None;
+    }
+    let mut want = ".exe".chars().rev();
+    if last.iter().zip(want.by_ref()).all(|(got, want)| got.eq_ignore_ascii_case(&want)) {
+        let (head, _tail) = base.split_at(base.len() - 4);
+        Some(head)
+    } else {
+        None
+    }
+}
+
+fn image_is_native_exe(image: &str) -> bool {
+    strip_exe_suffix_ci(image_basename(image)).is_some()
+}
+
+fn image_stem(image: &str) -> &str {
+    let base = image_basename(image);
+    strip_exe_suffix_ci(base).unwrap_or(base)
+}
+
+impl ProducerClass {
+    /// Classify a spawn about to be admitted, resolving forkless's own
+    /// image against the running binary.
+    pub fn for_spawn(kind: SpawnKind, image: &str) -> Self {
+        let self_image = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+        Self::for_spawn_with_self(kind, image, self_image.as_deref())
+    }
+
+    /// Pure classification core (`self_image` = this binary's file name,
+    /// when known): internal stages and hook lookups are forkless
+    /// speaking to itself; shell-wrap/ENOEXEC spawns run scripts;
+    /// an external spawn is Native iff its image is a `.exe` that is
+    /// not forkless itself, and Script otherwise (verbatim is the safe
+    /// default — compensation must never eat data on a guess).
+    pub fn for_spawn_with_self(
+        kind: SpawnKind,
+        image: &str,
+        self_image: Option<&str>,
+    ) -> Self {
+        match kind {
+            SpawnKind::InternalStage | SpawnKind::HookLookup => ProducerClass::ForklessChild,
+            SpawnKind::ShellWrap | SpawnKind::EnoexecReentry => ProducerClass::Script,
+            SpawnKind::External => {
+                let is_self = self_image
+                    .is_some_and(|s| image_stem(image).eq_ignore_ascii_case(image_stem(s)));
+                if is_self {
+                    ProducerClass::ForklessChild
+                } else if image_is_native_exe(image) {
+                    ProducerClass::Native
+                } else {
+                    ProducerClass::Script
+                }
+            }
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ProducerClass::Native => "native",
+            ProducerClass::ForklessChild => "forkless-child",
+            ProducerClass::Script => "script",
+        }
+    }
+
+    /// The `__MSYS__` CRLF-pair pop (subst.c:6788-6797) applies only
+    /// to Native producers, and only on Windows — off Windows there is
+    /// no CRT text-mode translation to compensate, so even a Native
+    /// producer's CR is data (GNU baseline, subst.c:6775).
+    pub fn compensates_crlf_pair(self) -> bool {
+        matches!(self, ProducerClass::Native) && cfg!(windows)
+    }
+}
+
+/// The producer class of the most recently admitted spawn on this
+/// thread (the synchronous executor's last-spawned producer), or the
+/// verbatim default ([`ProducerClass::ForklessChild`]) when nothing
+/// has been admitted yet. Capture/read trims consult this when a call
+/// site has no lease in hand; the lease itself remains the record.
+pub fn current_producer_class() -> ProducerClass {
+    GOVERNOR
+        .try_with(|g| {
+            g.try_borrow()
+                .ok()
+                .and_then(|b| b.last_producer)
+                .unwrap_or_default()
+        })
+        .unwrap_or_default()
+}
+
+/// Stamp an in-process producer (builtin / substitution-child output
+/// produced without a spawn lease) as this thread's current producer.
+pub fn note_producer_class(producer: ProducerClass) {
+    let _ = GOVERNOR.try_with(|g| {
+        if let Ok(mut b) = g.try_borrow_mut() {
+            b.last_producer = Some(producer);
+        }
+    });
+}
+
 /// Why an admission was refused. Typed, never a bare string: callers
 /// render it, the swarm ledger records it verbatim.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +301,11 @@ pub struct Lease {
     pub seq: u64,
     pub kind: SpawnKind,
     pub image: String,
+    /// Output-producer class for this spawn (O8-S2, derived from
+    /// kind+image at admission): Native producers get CRLF-pair
+    /// compensation at capture/read boundaries; forkless-child and
+    /// script output is verbatim.
+    pub producer: ProducerClass,
     pub depth: usize,
     pub event_hash: u64,
     ancestors: Vec<u64>,
@@ -180,11 +322,21 @@ impl Lease {
     /// — image hashes let a descendant detect causal cycles
     /// (a->b->a) across process boundaries without a shared registry.
     pub fn token(&self) -> String {
+        // Ancestor images arriving via parse_token are already
+        // "#<imagehash>" placeholders (the raw string is lost across
+        // the env boundary); re-hashing them would double-hash and
+        // break cross-process cycle detection at hop 3 (O5/O10).
+        fn ancestor_image_hash(i: &str) -> u64 {
+            match i.strip_prefix('#').and_then(|n| n.parse::<u64>().ok()) {
+                Some(v) => v,
+                None => image_hash(i),
+            }
+        }
         let mut pairs: Vec<(u64, u64)> = self
             .ancestors
             .iter()
             .cloned()
-            .zip(self.ancestor_images.iter().map(|i| image_hash(i)))
+            .zip(self.ancestor_images.iter().map(|i| ancestor_image_hash(i)))
             .collect();
         pairs.push((self.event_hash, image_hash(&self.image)));
         if pairs.len() > CHAIN_CAP {
@@ -346,6 +498,9 @@ pub struct Governor {
     /// test is deterministic instead of racing the refill rate.
     /// Always false outside tests.
     bucket_frozen: bool,
+    /// Producer class of the most recently admitted spawn (O8-S2);
+    /// `None` until the first admission on this thread.
+    last_producer: Option<ProducerClass>,
     /// Live in-process lineage stack (ENOEXEC re-entry chain).
     stack: Vec<Lease>,
 }
@@ -365,6 +520,7 @@ impl Default for Governor {
             bucket_tokens: BUCKET_CAPACITY,
             bucket_last_ms: 0,
             bucket_frozen: false,
+            last_producer: None,
             stack: Vec::new(),
         }
     }
@@ -461,9 +617,11 @@ fn governor_disabled() -> bool {
 /// External spawns fall through to the pacemaker-only path in
 /// `admit_inner` (rate shaping survives; lineage accounting does not).
 pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
-    match GOVERNOR.try_with(|g| {
-        let mut guard = g.borrow_mut();
-        admit_inner(&mut guard, kind, image, parent)
+    // Fail-closed on re-entry (O14): try_borrow_mut, never panic —
+    // a spawn whose admission cannot be recorded must not happen.
+    match GOVERNOR.try_with(|g| match g.try_borrow_mut() {
+        Ok(mut guard) => admit_inner(&mut guard, kind, image, parent),
+        Err(_) => Err(DenyReason::Internal),
     }) {
         Ok(result) => result,
         Err(_) => Err(DenyReason::Internal),
@@ -496,10 +654,13 @@ fn admit_inner(
             let hash = event_hash(parent.head_hash, kind, image, seq);
             st.images_by_hash.insert(hash, image.to_string());
             st.propagated += 1;
+            let producer = ProducerClass::for_spawn(kind, image);
+            st.last_producer = Some(producer);
             return Ok(Lease {
                 seq,
                 kind,
                 image: image.to_string(),
+                producer,
                 depth: parent.depth + 1,
                 event_hash: hash,
                 ancestors: parent.ancestors.clone(),
@@ -587,11 +748,14 @@ fn admit_inner(
     if ancestor_images.len() > CHAIN_CAP {
         ancestor_images.drain(..ancestor_images.len() - CHAIN_CAP);
     }
+    let producer = ProducerClass::for_spawn(kind, image);
+    st.last_producer = Some(producer);
     ledger_append(&format!(
-        "{{\"event\":\"lease\",\"seq\":{},\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{},\"hash\":{}}}",
+        "{{\"event\":\"lease\",\"seq\":{},\"kind\":\"{}\",\"image\":\"{}\",\"producer\":\"{}\",\"depth\":{},\"hash\":{}}}",
         seq,
         kind.as_str(),
         image.replace('\\', "\\\\").replace('"', "\\\""),
+        producer.as_str(),
         depth,
         hash
     ));
@@ -599,6 +763,7 @@ fn admit_inner(
         seq,
         kind,
         image: image.to_string(),
+        producer,
         depth,
         event_hash: hash,
         ancestors,
@@ -661,6 +826,26 @@ pub fn freeze_budget_exhausted_for_test() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admit_reentry_denies_internal_not_panic() {
+        // O14: a re-entrant admission (governor already borrowed on
+        // this thread) must fail closed as DenyReason::Internal —
+        // never panic, never permit. White-box: hold the borrow the
+        // way a future nested callsite would.
+        reset_for_test();
+        let root = Lineage::default();
+        let result = GOVERNOR.with(|g| {
+            let _hold = g.borrow_mut();
+            admit(SpawnKind::External, "reentrant", &root)
+        });
+        assert!(
+            matches!(result, Err(DenyReason::Internal)),
+            "expected fail-closed Internal deny, got {result:?}"
+        );
+        // Governor still usable after the denied re-entry.
+        assert!(admit(SpawnKind::External, "after", &root).is_ok());
+    }
 
     #[test]
     fn lease_token_roundtrips_and_extends_chain() {
@@ -811,5 +996,72 @@ mod tests {
         reset_for_test();
         let c = admit(SpawnKind::ShellWrap, "wrap-c", &pb).unwrap();
         assert_eq!(c.depth, 3);
+    }
+
+    #[test]
+    fn producer_class_from_spawn_kind_and_image() {
+        // O8-S2: compensation keys on the PRODUCER, not the platform.
+        // Native = a real external .exe image (CRT text-mode CRLF, #120).
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(
+                SpawnKind::External,
+                "C:/tools/gawk.exe",
+                None
+            ),
+            ProducerClass::Native
+        );
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(
+                SpawnKind::External,
+                "C:/tools/GAWK.EXE",
+                None
+            ),
+            ProducerClass::Native
+        );
+        // Forkless's own respawned image is a forkless child, never native:
+        // its output is LF-canonical already, so its CRs are data.
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(
+                SpawnKind::External,
+                "C:/bin/forkless.exe",
+                Some("forkless.exe")
+            ),
+            ProducerClass::ForklessChild
+        );
+        // Script shapes are verbatim producers.
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(SpawnKind::External, "script.sh", None),
+            ProducerClass::Script
+        );
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(SpawnKind::ShellWrap, "script.sh", None),
+            ProducerClass::Script
+        );
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(SpawnKind::EnoexecReentry, "script", None),
+            ProducerClass::Script
+        );
+        assert_eq!(
+            ProducerClass::for_spawn_with_self(SpawnKind::InternalStage, "printf", None),
+            ProducerClass::ForklessChild
+        );
+    }
+
+    #[test]
+    fn lease_carries_producer_class_and_current_tracks_last_admit() {
+        reset_for_test();
+        // Default before any admit: forkless child (verbatim, GNU).
+        assert_eq!(current_producer_class(), ProducerClass::ForklessChild);
+        let root = Lineage::default();
+        let a = admit(SpawnKind::External, "C:/tools/gawk.exe", &root).unwrap();
+        assert_eq!(a.producer, ProducerClass::Native);
+        assert_eq!(current_producer_class(), ProducerClass::Native);
+        let b = admit(SpawnKind::ShellWrap, "wrap-a", &root).unwrap();
+        assert_eq!(b.producer, ProducerClass::Script);
+        assert_eq!(current_producer_class(), ProducerClass::Script);
+        // Reset restores the verbatim default (and keeps shared test
+        // threads deterministic for producer-default trim consumers).
+        reset_for_test();
+        assert_eq!(current_producer_class(), ProducerClass::ForklessChild);
     }
 }

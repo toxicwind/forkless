@@ -47,22 +47,52 @@ pub fn execute(args: &[String]) -> i32 {
                 break;
             }
             "-h" | "--help" => {
-                { let s = format!("Usage: setsid [options] <program> [arguments...]"); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("Run a program in a new session."); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("  -w, --wait     wait for the execution of the program to end1"); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("  -f, --fork     always fork (no-op: detached face)"); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("  -c, --ctty     set the controlling terminal (no-op on Windows)"); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("  -h, --help     display this help and exit"); crate::builtins::face_out::out_line(&s); };
-                { let s = format!("  -V, --version  output version information and exit"); crate::builtins::face_out::out_line(&s); };
+                {
+                    let s = format!("Usage: setsid [options] <program> [arguments...]");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s = format!("Run a program in a new session.");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s =
+                        format!("  -w, --wait     wait for the execution of the program to end1");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s = format!("  -f, --fork     always fork (no-op: detached face)");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s =
+                        format!("  -c, --ctty     set the controlling terminal (no-op on Windows)");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s = format!("  -h, --help     display this help and exit");
+                    crate::builtins::face_out::out_line(&s);
+                };
+                {
+                    let s = format!("  -V, --version  output version information and exit");
+                    crate::builtins::face_out::out_line(&s);
+                };
                 return 0;
             }
             "-V" | "--version" => {
-                { let s = format!("forkless setsid (LLM-labelled GNU-compatible)"); crate::builtins::face_out::out_line(&s); };
+                {
+                    let s = format!("forkless setsid (LLM-labelled GNU-compatible)");
+                    crate::builtins::face_out::out_line(&s);
+                };
                 return 0;
             }
             other if other.starts_with('-') && other.len() > 1 => {
-                crate::builtins::face_out::err_line(&format!("setsid: unrecognized option '{other}'"));
-                crate::builtins::face_out::err_line(&format!("Try 'setsid --help' for more information."));
+                crate::builtins::face_out::err_line(&format!(
+                    "setsid: unrecognized option '{other}'"
+                ));
+                crate::builtins::face_out::err_line(&format!(
+                    "Try 'setsid --help' for more information."
+                ));
                 return 125;
             }
             _ => break,
@@ -94,11 +124,15 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            crate::builtins::face_out::err_line(&format!("setsid: failed to run command '{prog}': No such file or directory"));
+            crate::builtins::face_out::err_line(&format!(
+                "setsid: failed to run command '{prog}': No such file or directory"
+            ));
             127
         }
         Err(e) => {
-            crate::builtins::face_out::err_line(&format!("setsid: failed to run command '{prog}': {e}"));
+            crate::builtins::face_out::err_line(&format!(
+                "setsid: failed to run command '{prog}': {e}"
+            ));
             126
         }
     }

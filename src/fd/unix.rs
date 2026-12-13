@@ -1160,6 +1160,8 @@ pub struct WhitelistedSpawn {
 #[derive(Debug)]
 pub struct SpawnedChild {
     inner: SpawnedChildInner,
+    /// O8/S2 producer tag, stamped at spawn (see windows_impl twin).
+    producer: crate::governor::ProducerClass,
 }
 
 #[derive(Debug)]
@@ -1180,6 +1182,11 @@ enum SpawnedChildInner {
 }
 
 impl SpawnedChild {
+    /// The O8/S2 producer tag stamped at spawn time.
+    pub fn producer(&self) -> crate::governor::ProducerClass {
+        self.producer
+    }
+
     pub fn id(&self) -> u32 {
         match &self.inner {
             SpawnedChildInner::Std(child) => child.id(),
@@ -1191,6 +1198,8 @@ impl SpawnedChild {
     pub fn from_pid(pid: u32) -> Self {
         Self {
             inner: SpawnedChildInner::RawFork { pid, status: None },
+            // Raw fork = fork of this shell: verbatim producer.
+            producer: crate::governor::ProducerClass::ForklessChild,
         }
     }
 
@@ -1263,6 +1272,7 @@ impl From<std::process::Child> for SpawnedChild {
     fn from(child: std::process::Child) -> Self {
         Self {
             inner: SpawnedChildInner::Std(child),
+            producer: crate::governor::ProducerClass::Native,
         }
     }
 }
@@ -1447,6 +1457,7 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
     // as on Windows).
     Ok(SpawnedChild {
         inner: SpawnedChildInner::Std(child),
+        producer: crate::fd::producer_class::producer_for_program(&spec.program),
     })
 }
 

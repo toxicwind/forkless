@@ -238,21 +238,10 @@ pub fn execute_inner(args: &[String], windowless: bool) -> i32 {
         }
     }
     match status {
-        Ok(status) => {
-            if let Some(code) = status.code() {
-                code
-            } else {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::process::ExitStatusExt;
-                    status.signal().map(|sig| 128 + sig).unwrap_or(1)
-                }
-                #[cfg(not(unix))]
-                {
-                    1
-                }
-            }
-        }
+        // O17 (miscfox2): the wait-status owner maps the raw native
+        // DWORD (wide exits, NTSTATUS faults) into the GNU 0..=255
+        // vocabulary `$?` speaks — never the raw code.
+        Ok(status) => crate::executor::wait_status::process_exit_status(&status),
         Err(e) => {
             crate::builtins::face_out::err_line(&format!(
                 "{name}: failed to run real git at {}: {e}",

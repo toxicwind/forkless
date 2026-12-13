@@ -605,6 +605,31 @@ fn virtual_device_test(op: &str, operand: &str) -> Option<bool> {
     // three spellings, judged by the registry. The entropy devices
     // joined the same arm with niubash#758 (crw-rw-rw- on GNU,
     // the identical table).
+    // filefox O11: the always-present DOS devices (CON/CONIN$/
+    // CONOUT$/NUL, any directory spelling — `./NUL` included) are
+    // character devices that exist without any file: the same truth
+    // table as /dev/null, except CONIN$ is read-only and CONOUT$
+    // write-only. AUX/PRN/COMn/LPTn fall through to the filesystem
+    // (their existence is a hardware fact, not a constant).
+    if crate::special_paths::is_console_dos_device(operand) {
+        let stem = operand
+            .replace('\\', "/")
+            .trim_end_matches(['/', '.', ' '])
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .to_string();
+        let readable = !stem.eq_ignore_ascii_case("CONOUT$");
+        let writable = !stem.eq_ignore_ascii_case("CONIN$");
+        return Some(match op {
+            "-a" | "-e" | "-c" => true,
+            "-r" => readable,
+            "-w" => writable,
+            "-d" | "-f" | "-x" | "-s" | "-b" | "-p" | "-S" | "-u" | "-g" | "-k" | "-h" | "-L"
+            | "-O" | "-G" | "-N" => false,
+            _ => return None,
+        });
+    }
     if crate::executor::path::is_shell_null_device(operand)
         || crate::special_paths::is_zero_device(operand)
         || crate::special_paths::is_full_device(operand)
@@ -898,7 +923,10 @@ fn test_path(operand: &str, env_vars: &crate::shell::var_table::VarTable) -> std
     let operand = folded_operand.as_str();
     let path = crate::executor::path::shell_path_to_windows_for_lookup(operand, env_vars);
     if path.is_absolute() {
-        return path;
+        // filefox O12: a literal trailing dot/space component must
+        // reach the syscall verbatim or Win32 stat answers for the
+        // stripped twin (`test -f 'rd.'` finding file `rd`).
+        return crate::special_paths::windows_verbatim_path_if_trailing(&path);
     }
     // G-02: relative operands anchor at the session cwd, whose logical
     // display form is $PWD (the cd family keeps the variable and the
@@ -906,10 +934,10 @@ fn test_path(operand: &str, env_vars: &crate::shell::var_table::VarTable) -> std
     // them). The one documented exception is call_function_owned's
     // field-only cwd restore, where $PWD keeps the function's value.
     match env_vars.get("PWD") {
-        Some(pwd) => {
-            crate::executor::path::shell_path_to_windows_for_lookup(pwd, env_vars).join(path)
-        }
-        None => path,
+        Some(pwd) => crate::special_paths::windows_verbatim_path_if_trailing(
+            &crate::executor::path::shell_path_to_windows_for_lookup(pwd, env_vars).join(path),
+        ),
+        None => crate::special_paths::windows_verbatim_path_if_trailing(&path),
     }
 }
 

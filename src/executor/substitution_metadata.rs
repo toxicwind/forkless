@@ -10,7 +10,7 @@
 //! private-use text (prompt glyphs such as U+E0A0) can never collide with
 //! the marker space and survives every encode/decode round trip byte-exact.
 
-use crate::executor::command_subst_helpers::trim_capture_terminator_bytes;
+use crate::executor::command_subst_helpers::trim_capture_terminator_bytes_for;
 
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -158,6 +158,10 @@ pub(in crate::executor) struct SubstitutionOutput {
     pub(in crate::executor) bytes: Vec<u8>,
     pub(in crate::executor) status: i32,
     pub(in crate::executor) context: SubstitutionQuoteContext,
+    /// Producer class of the captured output (O8-S2): recorded at
+    /// readback so downstream consumers can see which compensation
+    /// rule was applied (Native CRLF pop vs verbatim).
+    pub(in crate::executor) producer: crate::governor::ProducerClass,
     /// True when the captured output contained NUL bytes that readback
     /// discarded — GNU subst.c read_comsub warns once per such
     /// substitution (`warning: command substitution: ignored null byte
@@ -167,20 +171,35 @@ pub(in crate::executor) struct SubstitutionOutput {
 
 impl SubstitutionOutput {
     pub(in crate::executor) fn readback(
+        bytes: Vec<u8>,
+        status: i32,
+        context: SubstitutionQuoteContext,
+    ) -> Self {
+        Self::readback_with_producer(
+            bytes,
+            status,
+            context,
+            crate::governor::current_producer_class(),
+        )
+    }
+
+    pub(in crate::executor) fn readback_with_producer(
         mut bytes: Vec<u8>,
         status: i32,
         context: SubstitutionQuoteContext,
+        producer: crate::governor::ProducerClass,
     ) -> Self {
         // GNU read_comsub discards NUL bytes while reading the child pipe.
         let dropped_nul_bytes = bytes.iter().any(|byte| *byte == 0);
         bytes.retain(|byte| *byte != 0);
-        // Trailing line terminator(s), CRLF-aware: see
-        // trim_capture_terminator_bytes and niubash #120.
-        trim_capture_terminator_bytes(&mut bytes);
+        // Trailing line terminator(s), producer-keyed CRLF handling:
+        // see trim_capture_terminator_bytes_for and niubash #120 (O8-S2).
+        trim_capture_terminator_bytes_for(&mut bytes, producer);
         Self {
             bytes,
             status,
             context,
+            producer,
             dropped_nul_bytes,
         }
     }
@@ -201,6 +220,9 @@ impl SubstitutionOutput {
             bytes,
             status,
             context,
+            // Heredoc/stdin bodies cross verbatim (see above): no
+            // producer compensation ever applies to this surface.
+            producer: crate::governor::ProducerClass::ForklessChild,
             dropped_nul_bytes: false,
         }
     }
@@ -1874,8 +1896,16 @@ mod tests {
     /// lone trailing '\r' are data (niubash #120). Unix keeps the GNU
     /// contract instead (E17): subst.c strips trailing <newline> bytes only,
     /// so every '\r' survives as data.
+    ///
+    /// O8-S2: this population is pinned under an explicit Native producer
+    /// (the only producer whose CRLF pairs are compensation noise). The
+    /// legacy `readback` default (no admit yet on this thread =>
+    /// ForklessChild) keeps every CR on every platform — asserted at the
+    /// end, after a governor reset so shared test threads are
+    /// deterministic.
     #[test]
     fn readback_strips_crlf_terminators_only() {
+        use crate::governor::ProducerClass;
         #[cfg(windows)]
         let (terminator_want, repeated_want, interior_want): (&[u8], &[u8], &[u8]) =
             (b"a", b"a", b"a\r\nb");
@@ -1883,27 +1913,83 @@ mod tests {
         let (terminator_want, repeated_want, interior_want): (&[u8], &[u8], &[u8]) =
             (b"a\r", b"a\r\n\r", b"a\r\nb\r");
 
-        let terminator =
-            SubstitutionOutput::readback(b"a\r\n".to_vec(), 0, SubstitutionQuoteContext::Unquoted);
+        let terminator = SubstitutionOutput::readback_with_producer(
+            b"a\r\n".to_vec(),
+            0,
+            SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Native,
+        );
         assert_eq!(terminator.bytes, terminator_want);
 
-        let repeated = SubstitutionOutput::readback(
+        let repeated = SubstitutionOutput::readback_with_producer(
             b"a\r\n\r\n".to_vec(),
             0,
             SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Native,
         );
         assert_eq!(repeated.bytes, repeated_want);
 
-        let interior = SubstitutionOutput::readback(
+        let interior = SubstitutionOutput::readback_with_producer(
             b"a\r\nb\r\n".to_vec(),
             0,
             SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Native,
         );
         assert_eq!(interior.bytes, interior_want);
 
-        let lone_cr =
-            SubstitutionOutput::readback(b"a\r".to_vec(), 0, SubstitutionQuoteContext::Unquoted);
+        let lone_cr = SubstitutionOutput::readback_with_producer(
+            b"a\r".to_vec(),
+            0,
+            SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Native,
+        );
         assert_eq!(lone_cr.bytes, b"a\r");
+
+        // Legacy default: verbatim (forkless-child producer).
+        crate::governor::reset_for_test();
+        let legacy =
+            SubstitutionOutput::readback(b"a\r\n".to_vec(), 0, SubstitutionQuoteContext::Unquoted);
+        assert_eq!(legacy.bytes, b"a\r");
+        assert_eq!(legacy.producer, ProducerClass::ForklessChild);
+    }
+
+    /// O8-S2 (#120 updated): the CRLF-pair compensation keys on the
+    /// PRODUCER (governor lease class), not on the platform alone.
+    /// Forkless-child and script output is LF-canonical already, so a
+    /// CR before the trailing LF is data (GNU subst.c:6775 strips '\n'
+    /// only; subst.c:7143 command_substitute). Only a Native producer
+    /// (external .exe, CRT text mode) gets the __MSYS__ CR pop
+    /// (subst.c:6788-6797, niubash #120) — and only on Windows, where
+    /// that text-mode translation exists.
+    #[test]
+    fn readback_producer_distinction_forkless_keeps_cr_native_strips() {
+        use crate::governor::ProducerClass;
+        let forkless = SubstitutionOutput::readback_with_producer(
+            b"a\r\n".to_vec(),
+            0,
+            SubstitutionQuoteContext::Unquoted,
+            ProducerClass::ForklessChild,
+        );
+        assert_eq!(forkless.bytes, b"a\r");
+        assert_eq!(forkless.producer, ProducerClass::ForklessChild);
+        let script = SubstitutionOutput::readback_with_producer(
+            b"a\r\n\r\n".to_vec(),
+            0,
+            SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Script,
+        );
+        assert_eq!(script.bytes, b"a\r\n\r");
+        let native = SubstitutionOutput::readback_with_producer(
+            b"a\r\n".to_vec(),
+            0,
+            SubstitutionQuoteContext::Unquoted,
+            ProducerClass::Native,
+        );
+        #[cfg(windows)]
+        assert_eq!(native.bytes, b"a", "Native CRLF pair compensated (#120)");
+        #[cfg(not(windows))]
+        assert_eq!(native.bytes, b"a\r", "no CRT text mode off Windows");
+        assert_eq!(native.producer, ProducerClass::Native);
     }
 
     #[test]

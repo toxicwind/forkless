@@ -1259,6 +1259,17 @@ fn apply_exported_environment(process: &mut Command, env_vars: &crate::shell::va
     let assocs = env_vars.marked_names(crate::executor::types::ASSOC_VARS);
     let mut names = env_vars.marked_names(crate::executor::types::EXPORTED_VARS);
     names.sort();
+    // O7 env-case ruling: GNU's shell store and POSIX child env are
+    // byte-exact (variables.c `find_variable` hashlib STREQ;
+    // make_env_array_from_var_list:4850 emits `var->name` verbatim),
+    // so `Foo`/`FOO` stay two shell variables and the store is never
+    // folded. A Windows environment block, however, addresses names
+    // case-insensitively, so emitting both spellings leaves the
+    // child's winner unspecified. Fold at this emission boundary
+    // only (Windows): first spelling in emission order kept, last
+    // value wins — the EnvPairAccumulator contract
+    // (readonly_functions.rs:46) every other spawn face honors.
+    let mut emitted: Vec<(String, std::ffi::OsString)> = Vec::new();
     for name in names {
         if arrays.iter().any(|n| n == &name) || assocs.iter().any(|n| n == &name) {
             continue;
@@ -1287,8 +1298,25 @@ fn apply_exported_environment(process: &mut Command, env_vars: &crate::shell::va
             } else {
                 crate::executor::substitution_metadata::env_value_to_os_string(value)
             };
-            process.env(&name, value);
+            emitted.push((name, value));
         }
+    }
+    if cfg!(windows) {
+        let mut slots: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        let mut folded: Vec<(String, std::ffi::OsString)> = Vec::with_capacity(emitted.len());
+        for (name, value) in emitted {
+            let key = name.to_ascii_uppercase();
+            if let Some(&slot) = slots.get(&key) {
+                folded[slot].1 = value;
+            } else {
+                slots.insert(key, folded.len());
+                folded.push((name, value));
+            }
+        }
+        emitted = folded;
+    }
+    for (name, value) in emitted {
+        process.env(name, value);
     }
 }
 
@@ -1379,4 +1407,82 @@ where
         stderr,
         "exec: usage: exec [-cl] [-a name] [command [argument ...]] [redirection ...]"
     )
+}
+
+#[cfg(all(test, windows))]
+mod o7_env_case_tests {
+    use super::*;
+    use crate::shell::var_table::VarTable;
+
+    fn exported_pairs(vars: &VarTable) -> Vec<(String, String)> {
+        let mut process = Command::new("forkless-o7-probe");
+        process.env_clear();
+        apply_exported_environment(&mut process, vars);
+        process
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|v| v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|(name, value)| (name, value.unwrap_or_default()))
+            .collect()
+    }
+
+    /// O7 ruling: the shell store stays case-sensitive (GNU
+    /// variables.c `find_variable`/`hash_search` STREQ, hashlib.c:252),
+    /// so `Foo` and `FOO` are two shell variables; but a Windows
+    /// environment block addresses names case-insensitively, so the
+    /// exec face must emit ONE entry per folded name (first spelling
+    /// in emission order, last value wins — the EnvPairAccumulator
+    /// contract in executor/readonly_functions.rs). Emitting both
+    /// leaves the winner to the child's CRT.
+    #[test]
+    fn o7_apply_exported_environment_folds_case_variants_on_windows() {
+        let mut vars = VarTable::default();
+        vars.insert("Foo".to_string(), "mixed".to_string());
+        vars.insert("FOO".to_string(), "upper".to_string());
+        vars.insert("Bar".to_string(), "1".to_string());
+        for name in ["Foo", "FOO", "Bar"] {
+            vars.mark_name(EXPORTED_VARS, name);
+        }
+        // Store remains byte-exact (GNU): the fix is emission-only.
+        assert_eq!(vars.get("Foo").map(String::as_str), Some("mixed"));
+        assert_eq!(vars.get("FOO").map(String::as_str), Some("upper"));
+
+        // Sorted emission order is Bar, FOO, Foo: first spelling FOO
+        // kept, last value (Foo's) wins.
+        assert_eq!(
+            exported_pairs(&vars),
+            vec![
+                ("Bar".to_string(), "1".to_string()),
+                ("FOO".to_string(), "mixed".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn o7_apply_exported_environment_path_variants_fold_to_one_converted_entry() {
+        let mut vars = VarTable::default();
+        vars.insert("Path".to_string(), "/c/aaa:/c/bbb".to_string());
+        vars.insert("PATH".to_string(), "/c/ccc".to_string());
+        for name in ["Path", "PATH"] {
+            vars.mark_name(EXPORTED_VARS, name);
+        }
+        let pairs = exported_pairs(&vars);
+        let path_entries: Vec<&(String, String)> = pairs
+            .iter()
+            .filter(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+            .collect();
+        assert_eq!(path_entries.len(), 1, "pairs: {pairs:?}");
+        // The surviving value is the last in sorted emission order
+        // (Path, after PATH) and went through the PATH child-boundary
+        // conversion (no shell-form `/c/...` list reaches the child).
+        let value = &path_entries[0].1;
+        assert!(value.contains(';'), "converted PATH: {value:?}");
+        assert!(!value.starts_with("/c"), "converted PATH: {value:?}");
+    }
 }

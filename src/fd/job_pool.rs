@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::JobObjects::{
     CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
 use crate::fd::windows_impl::HANDLE;
@@ -65,9 +65,7 @@ pub fn acquire() -> Option<std::os::windows::io::OwnedHandle> {
     use std::os::windows::io::FromRawHandle;
     let raw = with_pool(|jobs| jobs.pop()).or_else(create_job)?;
     Some(unsafe {
-        std::os::windows::io::OwnedHandle::from_raw_handle(
-            raw as std::os::windows::io::RawHandle,
-        )
+        std::os::windows::io::OwnedHandle::from_raw_handle(raw as std::os::windows::io::RawHandle)
     })
 }
 

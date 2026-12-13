@@ -174,6 +174,31 @@ pub fn redraw_line(prompt_tail: &str, buffer: &str, cursor: usize) -> String {
     out
 }
 
+/// The console-out translator (O9): canonical LF display text ->
+/// CRLF for an attached cooked console / prepped tty, and identity
+/// everywhere else. This is the ONLY LF -> CRLF translation in the
+/// shell: pipes, files, captures, and redirects never pass through
+/// it, so their bytes stay pure LF and explicit CRLF *data* is never
+/// doubled (an LF already preceded by CR is left alone). GNU shape:
+/// `rl_crlf` (lib/readline/terminal.c:846) emits the term CR
+/// capability plus '\n', and `_rl_export_completions`
+/// (lib/readline/complete.c:3063) emits its CRLF only under
+/// `RL_STATE_TERMPREPPED` — i.e. translation is a property of the
+/// prepped display stream, decided by the target's handle type,
+/// never of the data being displayed.
+pub fn display_crlf(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + text.matches('\n').count());
+    let mut prev_was_cr = false;
+    for ch in text.chars() {
+        if ch == '\n' && !prev_was_cr {
+            out.push('\r');
+        }
+        out.push(ch);
+        prev_was_cr = ch == '\r';
+    }
+    out
+}
+
 /// A raw-mode console line editor over the process's stdin handle. `None`
 /// everywhere the console path does not apply: non-Windows targets and any
 /// stdin that is not a console (pipes, files, winpty/ConPTY relays that
@@ -184,6 +209,12 @@ pub struct RawConsole {
     handle: std::os::windows::io::RawHandle,
     cooked_mode: u32,
     raw: bool,
+    /// O9 console-out decision, probed ONCE in `acquire` and cached:
+    /// true iff the display stream (stderr, readline's rl_outstream)
+    /// is itself a console handle (GetConsoleMode succeeds). Only
+    /// then does `write` translate LF -> CRLF via [`display_crlf`];
+    /// a redirected stderr keeps canonical LF.
+    err_is_console: bool,
     /// High half of a UTF-16 surrogate pair awaiting its low half.
     pending_high_surrogate: Option<u16>,
 }
@@ -202,10 +233,18 @@ impl RawConsole {
         if unsafe { GetConsoleMode(handle as _, &mut mode) } == 0 {
             return None;
         }
+        // O9: probe the display stream's handle type once, here at
+        // startup, and cache the verdict for the session. Stderr is
+        // where prompts/repaints go (rl_outstream); when it was
+        // redirected to a pipe/file the display must stay LF-only.
+        let err_handle = std::io::stderr().as_raw_handle();
+        let mut err_mode = 0u32;
+        let err_is_console = unsafe { GetConsoleMode(err_handle as _, &mut err_mode) } != 0;
         Some(RawConsole {
             handle: handle as _,
             cooked_mode: mode,
             raw: false,
+            err_is_console,
             pending_high_surrogate: None,
         })
     }
@@ -243,11 +282,22 @@ impl RawConsole {
     }
 
     /// Write directly to the console's output side (stderr, the readline
-    /// rl_outstream): the repaint stream.
+    /// rl_outstream): the repaint stream. This is the single
+    /// console-out owner for the raw-console display path: callers
+    /// pass canonical LF text, and the cached `err_is_console`
+    /// verdict decides whether each LF becomes CRLF (attached
+    /// console, raw input mode has no NL translation left) or stays
+    /// LF (stderr redirected to a pipe/file). Repaint frames carry
+    /// no LF, so they are unaffected either way.
     pub fn write(&self, text: &str) {
         use std::io::Write;
         let mut err = std::io::stderr();
-        let _ = err.write_all(text.as_bytes());
+        if self.err_is_console {
+            let translated = display_crlf(text);
+            let _ = err.write_all(translated.as_bytes());
+        } else {
+            let _ = err.write_all(text.as_bytes());
+        }
         let _ = err.flush();
     }
 
@@ -432,6 +482,51 @@ mod tests {
         let out = redraw_line("$ ", "abc", 0);
         // cursor sits after the 2-column prompt even at buffer start
         assert!(out.ends_with("\r\x1b[2C"));
+    }
+
+    #[test]
+    fn vk_return_is_cr_only_never_crlf() {
+        // O9 characterization (helpefox probe 2026-12-13, deployed binary):
+        // console-IN Enter arrives as a single CR the dispatcher accepts
+        // like LF — never a CRLF pair that could double-terminate.
+        let keys = translate_console_key(0x0D, Some('\r'));
+        assert_eq!(keys, vec!['\r']);
+        assert!(!keys.contains(&'\n'));
+    }
+
+    #[test]
+    fn redraw_never_emits_lf() {
+        // O9 characterization: the repaint stream carries CR cursor moves
+        // only. The binary writes LF-only line terminators to pipes/files
+        // (probe: `echo hi` -> "hi\n", printf -> "a\nb\n"), so no
+        // cooked-console CRLF detection is warranted; lock the no-LF
+        // repaint invariant here.
+        for out in [
+            redraw_line("RC> ", "echo hi", 5),
+            redraw_line("$ ", "abc", 0),
+            redraw_line("> ", "", 0),
+        ] {
+            assert!(!out.contains('\n'), "redraw must not emit LF: {out:?}");
+            assert!(out.starts_with('\r'));
+        }
+    }
+
+    #[test]
+    fn display_crlf_translates_lf_only() {
+        // O9 teeth: bare LF gains CR; existing CRLF is never doubled;
+        // lone CRs and empty text pass through untouched.
+        assert_eq!(display_crlf(""), "");
+        assert_eq!(display_crlf("\n"), "\r\n");
+        assert_eq!(display_crlf("a\nb\n"), "a\r\nb\r\n");
+        assert_eq!(display_crlf("a\r\nb\n"), "a\r\nb\r\n");
+        assert_eq!(display_crlf("a\r\n\r\n"), "a\r\n\r\n");
+        assert_eq!(display_crlf("a\rb\n"), "a\rb\r\n");
+        assert_eq!(display_crlf("a\r"), "a\r");
+        assert_eq!(display_crlf("no-newline"), "no-newline");
+        // A CR run before LF: the LF already has its CR.
+        assert_eq!(display_crlf("a\r\r\n"), "a\r\r\n");
+        // Repaint frames (CR cursor moves, no LF) are identity.
+        assert_eq!(display_crlf("\r$ abc\x1b[K"), "\r$ abc\x1b[K");
     }
 
     #[test]

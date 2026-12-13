@@ -474,7 +474,9 @@ mod unit_tests {
     /// lookups of the same missing name are O(1) instead of a full PATH scan.
     #[test]
     fn negative_command_lookup_cache_stores_misses() {
-    let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         use crate::executor::path::{
             clear_command_lookup_cache, find_user_command, set_command_lookup_cache,
         };
@@ -503,7 +505,9 @@ mod unit_tests {
     /// negative ones, so the next lookup re-scans PATH.
     #[test]
     fn clear_command_lookup_cache_removes_negative_entries() {
-    let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         use crate::executor::path::{
             clear_command_lookup_cache, remove_command_lookup_cache, set_command_lookup_cache,
         };
@@ -532,7 +536,9 @@ mod unit_tests {
     /// entries (hash -d NAME on a never-found command).
     #[test]
     fn remove_command_lookup_cache_removes_negative_entry() {
-    let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         use crate::executor::path::{
             clear_command_lookup_cache, remove_command_lookup_cache, set_command_lookup_cache,
         };
@@ -555,7 +561,9 @@ mod unit_tests {
     /// results (both hits and misses) so the next lookup re-scans.
     #[test]
     fn path_change_invalidates_negative_cache() {
-    let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _lookup_lock = crate::executor::path::COMMAND_LOOKUP_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         use crate::executor::path::{
             clear_command_lookup_cache, find_user_command, set_command_lookup_cache,
         };

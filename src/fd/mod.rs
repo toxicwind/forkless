@@ -8,6 +8,17 @@
 //!     ("duplicate shares the file offset") is kernel-native.
 //!
 //! Consumers import `crate::fd::*` unchanged on both platforms.
+//!
+//! `producer_class` is platform-independent: capture compensation
+//! keys on the producer tag (O8/S2), and the governor re-exports the
+//! type so leases and capture seams share one definition.
+
+pub mod producer_class;
+
+pub use producer_class::{
+    ProducerClass, current_producer, note_producer, producer_for_image, producer_for_program,
+    self_image_name,
+};
 
 #[cfg(windows)]
 #[allow(dead_code)] // Refs #4206: the FdTable harness + Windows-only helpers; separate slice

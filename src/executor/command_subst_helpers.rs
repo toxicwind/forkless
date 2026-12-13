@@ -570,45 +570,67 @@ fn unescape_remaining_shell_escapes_inner(value: &str) -> String {
 /// `[ "$o" = x ]`, `case` labels, array keys and concatenated paths with an
 /// invisible byte (niubash #120).
 ///
-/// Rule: strip every trailing `\n`; on Windows also a `\r` that immediately
-/// precedes a stripped `\n` (part of the CRLF terminator). A lone trailing
-/// `\r` not followed by `\n` is preserved everywhere, so the GNU-fidelity
-/// case is intact. This is the same policy the lexer applies to CRLF script
-/// lines (niubash #106) and the same one `read` applies to its input.
+/// Rule (O8-S2 producer-keyed): strip every trailing `\n`; additionally
+/// strip a `\r` that immediately precedes a stripped `\n` (part of the
+/// CRLF terminator) ONLY when the producer is a Windows-native tool
+/// (`ProducerClass::Native`, governor lease class — the subst.c:6788
+/// `__MSYS__` branch mirrors MSYS against native producers, niubash
+/// #120). Forkless-child and script producers are LF-canonical already:
+/// their CRs are data and survive verbatim (GNU subst.c:6775), so
+/// forkless's OWN output no longer loses CR data (cr-816 NIT-2). A lone
+/// trailing `\r` not followed by `\n` is preserved everywhere. This is
+/// the same policy the lexer applies to CRLF script lines (niubash
+/// #106) and the same one `read` applies to its input. The population
+/// itself lives in `line_ending::trim_data_capture_terminator_with_cr_flag`
+/// (S1 seam); the producer decides its `strip_cr` flag.
 pub(in crate::executor) trait CaptureTerminator {
     fn trim_capture_terminator(&self) -> &str;
+    fn trim_capture_terminator_for(&self, producer: crate::governor::ProducerClass) -> &str;
 }
 
 impl CaptureTerminator for str {
     fn trim_capture_terminator(&self) -> &str {
-        let bytes = self.as_bytes();
-        let mut end = bytes.len();
-        while end > 0 && bytes[end - 1] == b'\n' {
-            end -= 1;
-            if cfg!(windows) && end > 0 && bytes[end - 1] == b'\r' {
-                end -= 1;
-            }
-        }
-        &self[..end]
+        // Producer-unknown capture: verbatim (strip trailing '\n' only,
+        // GNU subst.c:6775). The last-spawned producer class is a guess
+        // for in-process captures (builtin printf/echo output) and must
+        // never eat a data '\r' (governor safe-default doctrine,
+        // governor.rs for_spawn_with_self; wingnu cell 14). Callers with
+        // a real producer lease use trim_capture_terminator_for.
+        self.trim_capture_terminator_for(crate::governor::ProducerClass::ForklessChild)
+    }
+
+    fn trim_capture_terminator_for(&self, producer: crate::governor::ProducerClass) -> &str {
+        // Population owned by the S1 DATA boundary helper.
+        crate::executor::line_ending::trim_data_capture_terminator_with_cr_flag(
+            producer.compensates_crlf_pair(),
+            self,
+        )
     }
 }
 
 /// Byte-level form of the same rule, for capture paths that carry `Vec<u8>`
 /// until the final text conversion (GNU subst.c read_comsub).
 pub(in crate::executor) fn trim_capture_terminator_bytes(bytes: &mut Vec<u8>) {
-    while bytes.last() == Some(&b'\n') {
-        bytes.pop();
-        if cfg!(windows) && bytes.last() == Some(&b'\r') {
-            bytes.pop();
-        }
-    }
+    // Producer-unknown: verbatim twin of trim_capture_terminator above.
+    trim_capture_terminator_bytes_for(bytes, crate::governor::ProducerClass::ForklessChild);
+}
+
+pub(in crate::executor) fn trim_capture_terminator_bytes_for(
+    bytes: &mut Vec<u8>,
+    producer: crate::governor::ProducerClass,
+) {
+    crate::executor::line_ending::trim_data_capture_terminator_bytes_with_cr_flag(
+        producer.compensates_crlf_pair(),
+        bytes,
+    );
 }
 
 pub(in crate::executor) fn echo_command_substitution_output(args: &[String]) -> String {
     let mut bytes = echo_raw_output_bytes(args);
     bytes.retain(|byte| *byte != 0);
+    // `echo` is a forkless builtin: verbatim producer (O8-S2).
     bytes_to_shell_text(&bytes)
-        .trim_capture_terminator()
+        .trim_capture_terminator_for(crate::governor::ProducerClass::ForklessChild)
         .to_string()
 }
 
@@ -670,11 +692,96 @@ mod tests {
     }
 
     #[test]
+    fn capture_terminator_preserves_trailing_cr() {
+        // GNU subst.c:6775-6805 read_comsub (Linux): strip trailing
+        // '\n' only; a '\r' before it is data. Cell 14 (WSL oracle):
+        // `x=$(printf 'a\tb \r\nc\r\n')` captures `a\tb \r\nc\r`.
+        assert_eq!("a\tb \r\nc\r\n".trim_capture_terminator(), "a\tb \r\nc\r");
+        // A stale Native stamp from an earlier spawn on this thread must
+        // not turn producer-unknown (builtin) capture into CRLF
+        // compensation: the default never eats a data '\r' on a guess.
+        crate::governor::note_producer_class(crate::governor::ProducerClass::Native);
+        assert_eq!("a\tb \r\nc\r\n".trim_capture_terminator(), "a\tb \r\nc\r");
+        crate::governor::note_producer_class(crate::governor::ProducerClass::ForklessChild);
+        // Lone trailing '\r' (no '\n') fully preserved.
+        assert_eq!("d\r".trim_capture_terminator(), "d\r");
+        // Trailing '\n\n' all stripped.
+        assert_eq!("e\n\n".trim_capture_terminator(), "e");
+        // Byte-level twin (same rule, GNU subst.c read_comsub bytes).
+        let mut bytes = b"a\tb \r\nc\r\n".to_vec();
+        trim_capture_terminator_bytes(&mut bytes);
+        assert_eq!(bytes, b"a\tb \r\nc\r");
+        let mut lone = b"d\r".to_vec();
+        trim_capture_terminator_bytes(&mut lone);
+        assert_eq!(lone, b"d\r");
+        let mut newlines = b"e\n\n".to_vec();
+        trim_capture_terminator_bytes(&mut newlines);
+        assert_eq!(newlines, b"e");
+    }
+
+    #[test]
     fn echo_command_substitution_removes_nul_bytes() {
         assert_eq!(
             echo_command_substitution_output(&args(&["-e", "a\\0b"])),
             "ab"
         );
+    }
+
+    /// O8-S2 (HyperCaptureTag39 RED): capture compensation keys on the
+    /// PRODUCER tag, never on content shape. The same bytes `a\r\n` are
+    /// data from a forkless/builtin producer (CR kept, GNU subst.c:6775)
+    /// and a CRLF terminator from a Native producer on Windows (CR pop,
+    /// subst.c:6788-6797 __MSYS__ branch mirrored, niubash #120).
+    #[test]
+    fn capture_trim_keys_on_producer_not_shape() {
+        // ProducerClass SSOT is the governor lease (O8-S2, tagfox2);
+        // NW1's S1 test landed importing `crate::fd::ProducerClass`
+        // before the governor home existed — repointed here.
+        use crate::governor::ProducerClass;
+        // Forkless-child / script producers: CR is data on every platform.
+        assert_eq!(
+            "a\r\n".trim_capture_terminator_for(ProducerClass::ForklessChild),
+            "a\r"
+        );
+        assert_eq!(
+            "a\r\n".trim_capture_terminator_for(ProducerClass::Script),
+            "a\r"
+        );
+        assert_eq!(
+            "a\r\n\r\n".trim_capture_terminator_for(ProducerClass::ForklessChild),
+            "a\r\n\r"
+        );
+        // Native producer: CR pop only on Windows (CRT text mode); the
+        // pop is exact — one CR per stripped LF, lone trailing CR kept.
+        #[cfg(windows)]
+        assert_eq!(
+            "a\r\n".trim_capture_terminator_for(ProducerClass::Native),
+            "a"
+        );
+        #[cfg(windows)]
+        assert_eq!(
+            "a\r\r\n".trim_capture_terminator_for(ProducerClass::Native),
+            "a\r"
+        );
+        #[cfg(not(windows))]
+        assert_eq!(
+            "a\r\n".trim_capture_terminator_for(ProducerClass::Native),
+            "a\r"
+        );
+        assert_eq!(
+            "a\r".trim_capture_terminator_for(ProducerClass::Native),
+            "a\r"
+        );
+        // Byte-level twin (substitution_metadata readback path).
+        let mut forkless = b"a\r\n".to_vec();
+        trim_capture_terminator_bytes_for(&mut forkless, ProducerClass::ForklessChild);
+        assert_eq!(forkless, b"a\r");
+        let mut native = b"a\r\n".to_vec();
+        trim_capture_terminator_bytes_for(&mut native, ProducerClass::Native);
+        #[cfg(windows)]
+        assert_eq!(native, b"a");
+        #[cfg(not(windows))]
+        assert_eq!(native, b"a\r");
     }
 
     #[test]

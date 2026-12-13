@@ -2314,6 +2314,7 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             pid: pi.dwProcessId,
             job,
         },
+        producer: crate::fd::producer_class::producer_for_program(&spec.program),
     })
 }
 
@@ -2323,6 +2324,9 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
 #[derive(Debug)]
 pub struct SpawnedChild {
     inner: SpawnedChildInner,
+    /// O8/S2 producer tag, stamped at spawn: capture/read CR
+    /// compensation downstream keys on this, never on content shape.
+    producer: crate::governor::ProducerClass,
 }
 
 #[derive(Debug)]
@@ -2339,6 +2343,11 @@ enum SpawnedChildInner {
 }
 
 impl SpawnedChild {
+    /// The O8/S2 producer tag stamped at spawn time.
+    pub fn producer(&self) -> crate::governor::ProducerClass {
+        self.producer
+    }
+
     pub fn id(&self) -> u32 {
         match &self.inner {
             SpawnedChildInner::Std(child) => child.id(),
@@ -2443,6 +2452,9 @@ impl From<std::process::Child> for SpawnedChild {
     fn from(child: std::process::Child) -> Self {
         Self {
             inner: SpawnedChildInner::Std(child),
+            // std::process::Command funnels spawn external images;
+            // the governor lease upstream carries the precise tag.
+            producer: crate::governor::ProducerClass::Native,
         }
     }
 }
@@ -2461,6 +2473,9 @@ impl SpawnedChild {
                 pid,
                 job: None,
             },
+            // Duplicated live handle (rubash#3467): image unknown at
+            // this seam — verbatim producer (never eat data on a guess).
+            producer: crate::governor::ProducerClass::ForklessChild,
         }
     }
 }

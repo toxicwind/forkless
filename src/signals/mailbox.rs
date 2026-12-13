@@ -168,11 +168,52 @@ pub fn register_signal_mailbox_async(_pid: u32) {
     kernel_signals::capture_entry_and_policy();
 }
 
+/// O6 (miscfox): one mailbox entry, provenance-tagged —
+/// `"{signal} {sender_pid} {target_creation_token}\n"`. The token
+/// binds the delivery to the target GENERATION the sender verified
+/// (its creation FILETIME; `delivery::process_creation_token`), so
+/// a signal addressed to a dead shell whose pid a new rubash
+/// process reused is dropped by the reader instead of adjudicating
+/// against the new shell's trap table. When no token can be taken
+/// the entry still carries its sender (`"{signal} {sender_pid}\n"`);
+/// the pre-grammar bare-number form is never written anymore.
+pub(crate) fn format_signal_entry(
+    signal: i32,
+    sender_pid: u32,
+    target_token: Option<u64>,
+) -> String {
+    match target_token {
+        Some(token) => format!("{signal} {sender_pid} {token}\n"),
+        None => format!("{signal} {sender_pid}\n"),
+    }
+}
+
+/// Parse one mailbox entry line under the reader's own generation
+/// token. A tagged entry whose token differs from `own_token` is a
+/// stale-generation delivery and drops here. Legacy bare-number
+/// entries (pre-grammar senders still in flight) parse unconditionally:
+/// mixed-version fleets keep delivering, tagged senders never
+/// downgrade when a token exists. `own_token == None` (the reader
+/// could not tokenize itself) accepts any entry — adjudication
+/// falls back to today's behavior rather than dropping deliveries.
+pub(crate) fn parse_signal_entry(line: &str, own_token: Option<u64>) -> Option<i32> {
+    let mut parts = line.split_whitespace();
+    let signal: i32 = parts.next()?.parse().ok()?;
+    if let (Some(_sender), Some(token_str)) = (parts.next(), parts.next()) {
+        if let (Ok(token), Some(own)) = (token_str.parse::<u64>(), own_token) {
+            if token != own {
+                return None;
+            }
+        }
+    }
+    Some(signal)
+}
+
 #[cfg(not(unix))]
-fn parse_signal_lines(content: &str) -> Vec<i32> {
+fn parse_signal_lines(content: &str, own_token: Option<u64>) -> Vec<i32> {
     content
         .lines()
-        .filter_map(|line| line.trim().parse::<i32>().ok())
+        .filter_map(|line| parse_signal_entry(line, own_token))
         .collect()
 }
 
@@ -585,7 +626,7 @@ fn take_file_signals(pid: u32) -> io::Result<Vec<i32>> {
         let legacy_taken = dir.join(format!("{pid}.queue.taking"));
         if std::fs::rename(&legacy_queue, &legacy_taken).is_ok() {
             if let Ok(content) = std::fs::read_to_string(&legacy_taken) {
-                signals.extend(parse_signal_lines(&content));
+                signals.extend(parse_signal_lines(&content, crate::signals::delivery::own_creation_token()));
             }
             let _ = std::fs::remove_file(&legacy_taken);
         }
@@ -600,7 +641,7 @@ fn take_file_signals(pid: u32) -> io::Result<Vec<i32>> {
     let entries = pending_signal_entries(&dir, &prefix)?;
     for path in entries {
         if let Ok(content) = std::fs::read_to_string(&path) {
-            signals.extend(parse_signal_lines(&content));
+            signals.extend(parse_signal_lines(&content, crate::signals::delivery::own_creation_token()));
         }
         let _ = std::fs::remove_file(&path);
     }
@@ -760,4 +801,52 @@ pub(in crate::signals) fn signal_marker_path(pid: u32) -> std::path::PathBuf {
 #[cfg(not(unix))]
 fn signal_queue_path(pid: u32) -> std::path::PathBuf {
     signal_mailbox_dir().join(format!("{pid}.queue"))
+}
+
+/// O6 (miscfox): mailbox entries are provenance-tagged messages, not
+/// bare signal numbers. A pid is untrusted data (reuse under churn);
+/// the tag binds the delivery to the TARGET GENERATION this sender
+/// verified (its creation FILETIME, the pidfd-starttime analog) and
+/// names the sender. The reader drops tagged entries whose token is
+/// not its own generation — a signal addressed to a dead shell whose
+/// pid a new rubash process reused must never adjudicate against the
+/// new shell's trap table. Legacy bare-number entries (pre-grammar
+/// senders still in flight) stay readable: mixed-version fleets
+/// deliver, tagged senders never downgrade when a token exists.
+#[cfg(test)]
+mod signal_entry_grammar_tests {
+    use super::{format_signal_entry, parse_signal_entry};
+
+    #[test]
+    fn tagged_entry_round_trips_for_its_own_generation() {
+        let entry = format_signal_entry(15, 4242, Some(132_637_126_000_000_000));
+        assert_eq!(parse_signal_entry(&entry, Some(132_637_126_000_000_000)), Some(15));
+    }
+
+    #[test]
+    fn tagged_entry_for_a_dead_generation_is_dropped() {
+        // Sender verified generation A; pid reused by generation B.
+        let entry = format_signal_entry(15, 4242, Some(132_637_126_000_000_000));
+        assert_eq!(parse_signal_entry(&entry, Some(132_637_200_000_000_000)), None);
+    }
+
+    #[test]
+    fn untokenized_entry_still_carries_sender_provenance() {
+        let entry = format_signal_entry(2, 4242, None);
+        assert!(entry.starts_with("2 4242"), "{entry:?}");
+        assert_eq!(parse_signal_entry(&entry, Some(132_637_126_000_000_000)), Some(2));
+    }
+
+    #[test]
+    fn legacy_bare_number_entries_stay_readable() {
+        assert_eq!(parse_signal_entry("15\n", Some(132_637_126_000_000_000)), Some(15));
+        assert_eq!(parse_signal_entry("9", None), Some(9));
+    }
+
+    #[test]
+    fn garbage_lines_are_not_signals() {
+        assert_eq!(parse_signal_entry("TERM\n", None), None);
+        assert_eq!(parse_signal_entry("", None), None);
+        assert_eq!(format_signal_entry(15, 4242, Some(7)), "15 4242 7\n");
+    }
 }

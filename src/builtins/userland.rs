@@ -112,7 +112,9 @@ fn env_or(key: &str, default: &str) -> String {
 
 pub fn execute(args: &[String]) -> i32 {
     if args.first().map(|s| s.as_str()) != Some("install") {
-        crate::builtins::face_out::err_line(&format!("Usage: userland install [--root DIR] [--donor DIR]"));
+        crate::builtins::face_out::err_line(&format!(
+            "Usage: userland install [--root DIR] [--donor DIR]"
+        ));
         return 125;
     }
     let mut root = PathBuf::from(env_or(
@@ -128,7 +130,9 @@ pub fn execute(args: &[String]) -> i32 {
         match args[i].as_str() {
             "--root" => {
                 let Some(v) = args.get(i + 1) else {
-                    crate::builtins::face_out::err_line(&format!("userland: --root requires an argument"));
+                    crate::builtins::face_out::err_line(&format!(
+                        "userland: --root requires an argument"
+                    ));
                     return 125;
                 };
                 root = PathBuf::from(v);
@@ -136,20 +140,27 @@ pub fn execute(args: &[String]) -> i32 {
             }
             "--donor" => {
                 let Some(v) = args.get(i + 1) else {
-                    crate::builtins::face_out::err_line(&format!("userland: --donor requires an argument"));
+                    crate::builtins::face_out::err_line(&format!(
+                        "userland: --donor requires an argument"
+                    ));
                     return 125;
                 };
                 donor = PathBuf::from(v);
                 i += 2;
             }
             other => {
-                crate::builtins::face_out::err_line(&format!("userland: unknown argument '{other}'"));
+                crate::builtins::face_out::err_line(&format!(
+                    "userland: unknown argument '{other}'"
+                ));
                 return 125;
             }
         }
     }
     if let Err(e) = std::fs::create_dir_all(&root) {
-        crate::builtins::face_out::err_line(&format!("userland: cannot create root {}: {e}", root.display()));
+        crate::builtins::face_out::err_line(&format!(
+            "userland: cannot create root {}: {e}",
+            root.display()
+        ));
         return 1;
     }
     // Runtime DLLs first (owned runtime for the copied exes).
@@ -165,9 +176,15 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
     }
-    { let s = format!("DLLs copied: {ndll}"); crate::builtins::face_out::out_line(&s); };
+    {
+        let s = format!("DLLs copied: {ndll}");
+        crate::builtins::face_out::out_line(&s);
+    };
     if !donor.exists() {
-        crate::builtins::face_out::err_line(&format!("userland: donor not found: {}", donor.display()));
+        crate::builtins::face_out::err_line(&format!(
+            "userland: donor not found: {}",
+            donor.display()
+        ));
         return 1;
     }
     let mut copied: Vec<&str> = Vec::new();
@@ -194,7 +211,10 @@ pub fn execute(args: &[String]) -> i32 {
             copied.join(" ")
         }
     );
-    { let s = format!("already present: {} ({})", present.len(), present.join(" ")); crate::builtins::face_out::out_line(&s); };
+    {
+        let s = format!("already present: {} ({})", present.len(), present.join(" "));
+        crate::builtins::face_out::out_line(&s);
+    };
     println!(
         "not in donor: {}",
         if absent.is_empty() {

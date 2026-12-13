@@ -245,7 +245,7 @@ impl SessionEnvOverlay {
             None => live_pairs(),
         };
         if self.writes.is_empty() {
-            return base;
+            return fold_case_variant_pairs(base);
         }
         let mut applied: HashSet<&str> = HashSet::new();
         let mut pairs = Vec::with_capacity(base.len() + self.writes.len());
@@ -272,8 +272,38 @@ impl SessionEnvOverlay {
                 .into_iter()
                 .map(|(name, value)| (name.clone(), value.clone())),
         );
-        pairs
+        fold_case_variant_pairs(pairs)
     }
+}
+
+/// O7 (miscfox) ruling B — the native-child emission bridge: on
+/// Windows an environment block addresses names case-insensitively
+/// (`SetEnvironmentVariableW` updates an existing entry under its
+/// existing spelling), so emitting case variants of one name twice
+/// leaves the child's CRT to pick a winner. Fold to one entry here:
+/// first spelling in emission order kept, last value wins — the
+/// `EnvPairAccumulator` contract (readonly_functions.rs) the
+/// external-spawn composition already honors, now also covering the
+/// session pairs (respawn bases) whose inherited block can carry
+/// both spellings. The shell VARIABLE store stays case-sensitive
+/// (GNU variables.c:3059 `hash_lookup`); folding happens only at
+/// this emission boundary, never in `var`/`var_exact`.
+fn fold_case_variant_pairs(pairs: Vec<(String, String)>) -> Vec<(String, String)> {
+    if !cfg!(windows) {
+        return pairs;
+    }
+    let mut slots: HashMap<String, usize> = HashMap::new();
+    let mut folded: Vec<(String, String)> = Vec::with_capacity(pairs.len());
+    for (name, value) in pairs {
+        let key = name.to_ascii_uppercase();
+        if let Some(&slot) = slots.get(&key) {
+            folded[slot].1 = value;
+        } else {
+            slots.insert(key, folded.len());
+            folded.push((name, value));
+        }
+    }
+    folded
 }
 
 /// A private block's `std::env::var`-semantics lookup.
@@ -619,6 +649,41 @@ mod tests {
         overlay.record("path", None);
         assert_eq!(overlay.var("PATH"), None);
         assert!(overlay.pairs().is_empty());
+    }
+
+    /// O7 (miscfox) ruling B: the shell store stays case-sensitive
+    /// (GNU variables.c:3059 `hash_lookup` exact name — `Foo` and
+    /// `FOO` are distinct shell variables, probe-verified against
+    /// WSL GNU bash 5.3), but the pairs a native Windows child
+    /// receives fold case variants to ONE entry: first spelling in
+    /// emission order, last value wins — the `EnvPairAccumulator`
+    /// contract the external-spawn composition already honors
+    /// (readonly_functions.rs). An inherited private block carrying
+    /// both spellings (a foreign respawn block) must fold the same
+    /// way instead of emitting duplicates whose winner the child's
+    /// CRT picks.
+    #[cfg(windows)]
+    #[test]
+    fn pairs_fold_case_variants_from_the_inherited_block() {
+        let overlay = SessionEnvOverlay::over_block(block(&[
+            ("Foo", "lower"),
+            ("FOO", "upper"),
+            ("Bar", "1"),
+        ]));
+        assert_eq!(
+            overlay.pairs(),
+            vec![
+                ("Bar".to_string(), "1".to_string()),
+                ("FOO".to_string(), "lower".to_string()),
+            ]
+        );
+        // A folded write governs the whole class, still one entry.
+        let mut overlay = SessionEnvOverlay::over_block(block(&[("Foo", "lower"), ("FOO", "upper")]));
+        overlay.record("fOo", Some("written"));
+        assert_eq!(
+            overlay.pairs(),
+            vec![("FOO".to_string(), "written".to_string())]
+        );
     }
 
     #[test]

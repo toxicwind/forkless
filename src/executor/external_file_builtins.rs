@@ -693,6 +693,24 @@ impl Executor {
             // the whole chain (on the Android/Termux host it surfaced as
             // a bogus EROFS instead).
             operands += 1;
+            // filefox O11: a reserved DOS device name is a device,
+            // never a directory to create (probed: `mkdir CON`
+            // materialised a real CON directory; `mkdir NUL`
+            // silently no-opped at rc 0). Honest EINVAL refusal for
+            // the whole device family, `-p` included.
+            if crate::special_paths::is_reserved_dos_device(expanded) {
+                writeln!(
+                    stderr,
+                    "mkdir: cannot create directory '{}': {}",
+                    expanded,
+                    crate::posix_errors::message(&io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "Invalid argument"
+                    ))
+                )?;
+                failed = true;
+                continue;
+            }
             // rubash#3276: the operand root resolves ONCE here,
             // through the same convergence as emulated cp
             // (cp_operand_root) — a relative operand under a
@@ -1051,6 +1069,25 @@ impl Executor {
             (now, now)
         });
         for expanded in operands {
+            // filefox O11: a reserved DOS device operand (CON/AUX/
+            // COM1/... any spelling) is a device, never a file to
+            // create — on Windows the cwd-joined path would otherwise
+            // materialise a real file of that name (probed). The
+            // honest refusal matches the pre-existing touch-NUL
+            // verdict (EINVAL, no file) for the whole device family.
+            if crate::special_paths::is_reserved_dos_device(&expanded) {
+                writeln!(
+                    stderr,
+                    "touch: cannot touch '{}': {}",
+                    expanded,
+                    crate::posix_errors::message(&io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "Invalid argument"
+                    ))
+                )?;
+                failed = true;
+                continue;
+            }
             // rubash#3276: the operand root resolves ONCE here,
             // through the same convergence as emulated cp
             // (cp_operand_root) — the stamp and the create below
@@ -1664,6 +1701,7 @@ impl Executor {
 
         // With -t DIR every operand is a source copied into DIR, so the
         // directory becomes the trailing destination operand.
+        let has_target_dir = target_dir.is_some();
         let effective: Vec<String> = match target_dir {
             Some(dir) if !operands.is_empty() => {
                 let mut all = operands.clone();
@@ -1728,6 +1766,32 @@ impl Executor {
             return Ok(true);
         }
 
+        // filefox O11: a reserved DOS device destination (CON/AUX/
+        // COM1/... any spelling) is a device, never a regular file
+        // to create — the cwd-joined path otherwise materialises a
+        // real file of that name (probed). The null device keeps its
+        // passthrough arm above, `./NUL` spelling included via the
+        // final-component judgment; every other device is refused
+        // honestly instead of silently discarding or filing bytes.
+        if effective.len() == 2
+            && !has_target_dir
+            && crate::special_paths::is_reserved_dos_device(destination_word)
+            && !crate::special_paths::is_dos_null_device(destination_word)
+        {
+            let _ = writeln!(
+                stderr,
+                "cp: cannot create regular file '{}': {}",
+                destination_word,
+                crate::posix_errors::message(&io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Invalid argument"
+                ))
+            );
+            self.write_buffered_builtin_output(cmd, &stdout, &stderr)?;
+            self.exit_code = 1;
+            return Ok(true);
+        }
+
         if effective.len() > 2 {
             // GNU cp stats the target operand: a missing target is
             // ENOENT, but a target spelled through a regular file is
@@ -1755,7 +1819,9 @@ impl Executor {
             // /dev/null as a source reads as an empty stream, so the copy
             // creates or truncates the target as an empty file (basename
             // "null" when the destination is a directory).
-            if crate::executor::path::is_shell_null_device(source_word) {
+            if crate::executor::path::is_shell_null_device(source_word)
+                || crate::special_paths::is_dos_null_device(source_word)
+            {
                 let name = source_word
                     .replace('\\', "/")
                     .rsplit('/')
@@ -1933,6 +1999,28 @@ impl Executor {
                     (destination.clone(), destination_word.clone())
                 };
 
+                // filefox O11: a reserved DOS device source other
+                // than the null device (served empty by the arm
+                // above, `./NUL` via the final-component judgment)
+                // is never stat'ed/read as a file — reading CON
+                // would block on the console and AUX/COMn on absent
+                // hardware. Honest refusal; never a hang, never a
+                // silently-read legacy file of that name.
+                if crate::special_paths::is_reserved_dos_device(&source_word)
+                    && !crate::special_paths::is_dos_null_device(&source_word)
+                {
+                    let _ = writeln!(
+                        stderr,
+                        "cp: cannot stat '{}': {}",
+                        source_word,
+                        crate::posix_errors::message(&io::Error::new(
+                            io::ErrorKind::InvalidInput,
+                            "Invalid argument"
+                        ))
+                    );
+                    status = 1;
+                    continue;
+                }
                 if let Err(error) = source.stat_classified() {
                     let _ = writeln!(
                         stderr,
@@ -1961,6 +2049,35 @@ impl Executor {
                         stdout.clear();
                         stderr.clear();
                         if !cp_confirm_overwrite(&target_display) {
+                            status = 1;
+                            continue;
+                        }
+                    }
+                }
+                // filefox O13: source and target naming the SAME
+                // file — identical spelling, or the case-variant
+                // spelling of one file on a case-insensitive volume
+                // (the identity is the filesystem fact: GNU bash
+                // general.c:673 same_file compares dev+ino; the
+                // Windows inode_key is the volume-serial+file-index
+                // analog) — is GNU coreutils' same-file error, never
+                // a truncate-through-itself. Pre-fix this fell into
+                // fs::copy and surfaced as a sharing-violation
+                // `Device or resource busy` with the right rc and the
+                // wrong diagnosis (probed). Placed after the -n skip
+                // so `cp -n f f` keeps GNU's silent skip, and before
+                // remove_dest so `cp -f f f` errors instead of
+                // unlinking its own source.
+                if !source.is_dir() {
+                    if let (Some(source_key), Some(target_key)) =
+                        (source.inode_key(), target.inode_key())
+                    {
+                        if source_key == target_key {
+                            let _ = writeln!(
+                                stderr,
+                                "cp: '{}' and '{}' are the same file",
+                                source_word, target_display
+                            );
                             status = 1;
                             continue;
                         }
@@ -2730,6 +2847,24 @@ impl Executor {
                     &self.shell_state.env_vars,
                 );
                 let win = self.session_path(native.clone());
+                // filefox O11: a reserved DOS device operand is the
+                // device, never a literal device-named file that
+                // happens to exist (probed: host-placed ./CON read
+                // back as a regular file). NUL serves empty; every
+                // other device takes the clean-directory ENOENT
+                // verdict — never a console read, never file bytes.
+                if crate::special_paths::is_reserved_dos_device(&target) {
+                    if !crate::special_paths::is_dos_null_device(&target) {
+                        writeln!(
+                            &mut diagnostics,
+                            "{prog}: {}: {}",
+                            super::command_substitution::gnu_cat_quoted_operand(&target),
+                            "No such file or directory"
+                        )?;
+                        status = 1;
+                    }
+                    continue;
+                }
                 // rubash#1903: a WinuxCmd fifo marker operand is the
                 // read side of the named-pipe rendezvous, not a file
                 // holding the marker bytes — WinuxCmd's own cat
@@ -4646,11 +4781,18 @@ impl CpNode {
     fn eff_path(&self) -> std::path::PathBuf {
         match &self.root {
             CpRoot::Plain(path) => {
-                if self.rel.as_os_str().is_empty() {
-                    path.clone()
-                } else {
-                    path.join(&self.rel)
-                }
+                // filefox O12: every syscall this node issues (stat,
+                // create, write, remove, link) goes through here, so
+                // the verbatim translation for a literal trailing
+                // dot/space component lands exactly ONCE, at this
+                // boundary. Display paths keep the shell spelling.
+                crate::special_paths::windows_verbatim_path_if_trailing(
+                    &if self.rel.as_os_str().is_empty() {
+                        path.clone()
+                    } else {
+                        path.join(&self.rel)
+                    },
+                )
             }
             #[cfg(unix)]
             CpRoot::At { .. } => self.display.clone(),
@@ -5122,9 +5264,74 @@ impl CpNode {
     /// through the two handles.
     pub(in crate::executor) fn copy_bytes_to(&self, target: &CpNode) -> io::Result<()> {
         if self.is_plain() && target.is_plain() {
-            return fs::copy(self.eff_path(), target.eff_path()).map(|_| ());
+            let source_path = self.eff_path();
+            let target_path = target.eff_path();
+            return match fs::copy(&source_path, &target_path) {
+                Ok(_) => Ok(()),
+                // filefox O14: a sharing violation (raw 32,
+                // ERROR_SHARING_VIOLATION) on an existing regular
+                // dest is the locked-destination class — a running
+                // image can be RENAMED aside but never overwritten.
+                // Rename-aside + one retry lands the replace (the
+                // idiom external mv already exhibits on the same
+                // shape); when the rename itself is denied (dest
+                // held deny-delete), the original busy error stands
+                // and the caller diagnoses it honestly. Never a
+                // silent loop, never an unlink of the dest first.
+                Err(error) if error.raw_os_error() == Some(32) => {
+                    self.copy_aside_retry(&source_path, &target_path, error)
+                }
+                Err(error) => Err(error),
+            };
         }
         self.copy_bytes_mixed(target)
+    }
+
+    /// O14 locked-destination fallback for [`Self::copy_bytes_to`]:
+    /// rename the busy dest aside (unique sibling name), retry the
+    /// copy once against the now-free pathname, and remove the
+    /// aside best-effort (a still-running image's aside cannot be
+    /// unlinked until its holder exits — it stays discoverable
+    /// under its `.forkless-aside-*` name rather than blocking the
+    /// replace). A failed retry renames the aside back before the
+    /// retry error propagates.
+    fn copy_aside_retry(
+        &self,
+        source_path: &std::path::Path,
+        target_path: &std::path::Path,
+        original: io::Error,
+    ) -> io::Result<()> {
+        if !target_path.is_file() {
+            return Err(original);
+        }
+        let mut aside: Option<std::path::PathBuf> = None;
+        for attempt in 0..16u32 {
+            let candidate = std::path::PathBuf::from(format!(
+                "{}.forkless-aside-{}-{attempt}",
+                target_path.to_string_lossy(),
+                std::process::id()
+            ));
+            if !candidate.exists() {
+                aside = Some(candidate);
+                break;
+            }
+        }
+        let Some(aside) = aside else {
+            return Err(original);
+        };
+        if fs::rename(target_path, &aside).is_err() {
+            return Err(original);
+        }
+        match fs::copy(source_path, target_path) {
+            Ok(_) => {
+                let _ = fs::remove_file(&aside);
+                Ok(())
+            }
+            Err(retry_error) => {
+                let _ = fs::rename(&aside, target_path);
+                Err(retry_error)
+            }
+        }
     }
 
     #[cfg(unix)]
@@ -5379,6 +5586,20 @@ fn cp_copy_file(
             target.display_path().display()
         );
         return Err(cp_diagnosed());
+    }
+    // filefox O13 (recursive face): a tree node copying onto itself
+    // (same dev+ino identity — see the external_cp loop gate) is the
+    // same-file error at this node, siblings continue.
+    if let (Some(source_key), Some(target_key)) = (source.inode_key(), target.inode_key()) {
+        if source_key == target_key {
+            let _ = writeln!(
+                stderr,
+                "cp: '{}' and '{}' are the same file",
+                source.display_path().display(),
+                target.display_path().display()
+            );
+            return Err(cp_diagnosed());
+        }
     }
     if preserve.links {
         if let Some(key) = source.inode_key() {

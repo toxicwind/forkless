@@ -143,7 +143,9 @@ impl Executor {
             .set(Some(if any_found { 0 } else { 1 }));
         Some(
             crate::executor::substitution_metadata::bytes_to_shell_text(&stdout)
-                .trim_capture_terminator()
+                // describe output is produced in-process by forkless
+                // itself: verbatim producer (O8-S2).
+                .trim_capture_terminator_for(crate::governor::ProducerClass::ForklessChild)
                 .to_string(),
         )
     }
@@ -1012,6 +1014,10 @@ impl Executor {
             Some(program.as_path()),
             &self.shell_state.env_vars,
         );
+        // O8-S2: tag the capture by producer at the spawn seam — a
+        // native .exe's CRLF pairs are compensated; forkless's own
+        // respawned image (LF-canonical) keeps its CRs as data.
+        let capture_producer = crate::fd::producer_for_program(program.as_path());
         let (mut process, _) = external_command_for_named_program_with_exec_name(
             &program,
             Some(&stdio.expanded_words[0]),
@@ -1276,7 +1282,7 @@ impl Executor {
         }
         Some(
             bytes_to_shell_text(&output.stdout)
-                .trim_capture_terminator()
+                .trim_capture_terminator_for(capture_producer)
                 .to_string(),
         )
     }

@@ -2249,6 +2249,17 @@ impl Executor {
             // not a stage subshell), and a nested pipeline inside the
             // stage body starts from a fresh executor with the flag
             // clear.
+            // O8-S2 producer stamp (sequential driver): remember the
+            // governor's propagated count before this stage runs. An
+            // external stage's lease admission during the stage stamps
+            // its producer class (Native for .exe — governor.rs
+            // ProducerClass); a shell-side stage admits nothing, so
+            // after the stage we re-stamp ForklessChild, clearing any
+            // stale Native stamp from an unrelated earlier spawn
+            // before this stage's bytes reach a capture/read trim
+            // (cr-816 NIT-2 interleave shape). Concurrent drivers spawn
+            // stages from child processes and do not take this stamp.
+            let propagated_before_stage = crate::governor::stats().1;
             let saved_stderr_live = self.pipeline_stage_stderr_live;
             self.pipeline_stage_stderr_live = self.pipeline_stage_stderr_may_stream(stage);
             // rubash#4445: a stage whose downstream stage never reads
@@ -2325,6 +2336,11 @@ impl Executor {
                 })();
             self.pipeline_stage_stderr_live = saved_stderr_live;
             self.pipeline_stage_dead_pipe = saved_dead_pipe;
+            if crate::governor::stats().1 == propagated_before_stage {
+                crate::governor::note_producer_class(
+                    crate::governor::ProducerClass::ForklessChild,
+                );
+            }
             let Some((mut next_input, mut next_stderr, mut next_status)) = dispatch_result? else {
                 super::shell_options::end_capture_timing();
                 self.timed_stdin = entry_timed_stdin.clone();
@@ -3956,6 +3972,20 @@ impl Executor {
         Ok(Some(()))
     }
 
+    /// The builtin-decline invariant for concurrent pipeline admission
+    /// (rubash#2026-12-13 fork-bomb incident): a member that routes as
+    /// a builtin declines the concurrent path UNLESS it is a
+    /// PipelineStandIn face (head/wc/yes) — those exist precisely to
+    /// be spawned as concurrent internal stages, and vetoing them
+    /// routed unbounded producers into the sequential drain. Pure
+    /// predicate so the invariant has exactly one owner and can be
+    /// pinned by unit test without an Executor fixture.
+    /// GNU cite: execute_cmd.c:2620 execute_pipeline forks every
+    /// element on real pipes.
+    fn builtin_decline_blocks_concurrent(routes_as_builtin: bool, standin_claims: bool) -> bool {
+        routes_as_builtin && !standin_claims
+    }
+
     /// Admission and argv expansion for one concurrent external pipeline
     /// member (execute_cmd.c:5789 execute_disk_command runs every member
     /// through the full expand_words sequence, so the member's arguments
@@ -4103,7 +4133,10 @@ impl Executor {
         // element on real pipes; a stateless filter face spawned as an
         // internal stage is the same shape (and find_user_command below
         // still prefers the real external binary when one resolves).
-        if self.routes_as_builtin(&expanded_name) && !pipeline_standin_claims(&expanded_name) {
+        if Self::builtin_decline_blocks_concurrent(
+            self.routes_as_builtin(&expanded_name),
+            pipeline_standin_claims(&expanded_name),
+        ) {
             return None;
         }
         // GNU never routes a pipeline member straight to the disk command:
@@ -10651,6 +10684,29 @@ fn tr_class_chars(class: &str) -> Option<Vec<char>> {
 #[cfg(test)]
 mod inline_tr_tests {
     use super::*;
+
+    #[test]
+    fn builtin_decline_never_vetoes_pipeline_standins() {
+        // O3 (rubash#2026-12-13 fork-bomb incident): standin faces
+        // (head/wc/yes) route as builtins by design, yet must be
+        // admitted concurrent — vetoing them sent `yes | head -n 1`
+        // into the sequential drain that hangs on unbounded producers.
+        // GNU execute_cmd.c:2620 execute_pipeline forks every element.
+        assert!(Executor::builtin_decline_blocks_concurrent(true, false));
+        assert!(!Executor::builtin_decline_blocks_concurrent(true, true));
+        assert!(!Executor::builtin_decline_blocks_concurrent(false, true));
+        assert!(!Executor::builtin_decline_blocks_concurrent(false, false));
+        for standin in ["head", "wc", "yes"] {
+            assert!(
+                pipeline_standin_claims(standin),
+                "{standin} must claim PipelineStandIn"
+            );
+            assert!(
+                !Executor::builtin_decline_blocks_concurrent(true, pipeline_standin_claims(standin)),
+                "{standin} must never be vetoed from concurrent admission"
+            );
+        }
+    }
 
     #[test]
     fn translate_tr_maps_ranges_and_classes() {

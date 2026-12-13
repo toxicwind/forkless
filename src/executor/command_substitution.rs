@@ -2003,6 +2003,13 @@ impl Executor {
             crate::executor::read_helpers::TimesBaselineKind::ComsubBody,
             subshell.shell_state.subshell_depth.get(),
         );
+        // O8-S2: the substitution child is a fork of this shell
+        // (subst.c:7143) — its output starts life as forkless-produced
+        // (verbatim CRs) until a spawn inside the body admits a lease
+        // and stamps its own producer class. Without this reset a
+        // stale Native stamp from an unrelated earlier spawn would
+        // compensate this capture's trailing CRLF as if native-made.
+        crate::governor::note_producer_class(crate::governor::ProducerClass::ForklessChild);
         let (captured, status) = crate::executor::shell_options::capture_stdout(|| {
             if dbg_trap_enabled() {
                 eprintln!(

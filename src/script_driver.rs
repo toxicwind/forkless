@@ -6959,7 +6959,8 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
             for phys_line in phys.iter().map(|l| l.trim_end_matches('\n')) {
                 let mut is_body = false;
                 if let Some((delimiter, strip_tabs)) = pending_heredocs.first().cloned() {
-                    let candidate = phys_line.trim_end_matches('\r');
+                    let candidate =
+                        crate::executor::line_ending::strip_code_line_terminators(phys_line);
                     let candidate = if strip_tabs {
                         candidate.trim_start_matches('\t')
                     } else {
@@ -7213,7 +7214,11 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                     match apply_edit_char(executor, &mut st, c) {
                         EditOutcome::None => {
                             if let Some(display) = st.completion_display.take() {
-                                con.write(&format!("\r\n{display}\r\n"));
+                                // Canonical LF here: RawConsole::write
+                                // is the single console-out owner and
+                                // renders CRLF only when stderr is an
+                                // attached console (cached probe).
+                                con.write(&format!("\n{display}\n"));
                             }
                             let frame = crate::console_readline::redraw_line(
                                 &prompt_tail,
@@ -7231,9 +7236,12 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                             operate_and_get_next,
                         } => {
                             con.restore();
-                            // CRLF: raw mode turned the NL translation off,
-                            // so the accept needs both bytes.
-                            con.write("\r\n");
+                            // Canonical LF: raw mode turned the NL
+                            // translation off, so an attached console
+                            // needs both bytes — RawConsole::write
+                            // (the console-out owner) renders CRLF
+                            // iff stderr is a console, else LF.
+                            con.write("\n");
                             accept_line!(&line);
                             operate_next = operate_and_get_next;
                             break 'console_read;
@@ -7380,8 +7388,15 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                                     // leading '\r' — the last list
                                     // line already ended with "\r\n",
                                     // leaving the cursor at column 0).
+                                    // Prepped tty (rl_prep_terminal):
+                                    // raw mode has no ONLCR left, so
+                                    // the display translator renders
+                                    // the canonical-LF list as CRLF
+                                    // (rl_crlf, terminal.c:846).
                                     let mut frame = String::from("\r\n");
-                                    frame.push_str(&display);
+                                    frame.push_str(
+                                        &crate::console_readline::display_crlf(&display),
+                                    );
                                     frame.push_str("\r\n");
                                     let redraw = crate::console_readline::redraw_line(
                                         &prompt_tail,
@@ -7656,8 +7671,15 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                     if let Some(display) = st.completion_display.take() {
                         // No repaint channel on this path; the list
                         // goes to the error stream, where this path's
-                        // other readline output goes.
-                        eprint!("\r\n{display}\r\n");
+                        // other readline output goes. Canonical LF:
+                        // this reader is not prepped (no raw tty /
+                        // console owns the display), so no CRLF
+                        // translation — a cooked tty's own ONLCR /
+                        // console processed-output still renders
+                        // line starts correctly, and a piped or
+                        // redirected stderr stays pure LF (O9;
+                        // complete.c:3063 TERMPREPPED gate).
+                        eprint!("\n{display}\n");
                     }
                 }
                 EditOutcome::Eof => {
@@ -7747,8 +7769,12 @@ struct EditState {
     /// rubash#2905: a completion attempt's match-list display, staged
     /// for the reader loop: the loops write it (ahead of the repaint
     /// of the edited line) on the key that produced it, then it is
-    /// gone. The text is pre-formatted: match lines joined by "\r\n",
-    /// no leading or trailing newline.
+    /// gone. The text is pre-formatted in canonical LF: match lines
+    /// joined by "\n", no leading or trailing newline. Prepped
+    /// display sites (raw console owner, Unix tty guard) translate
+    /// to CRLF at write time via
+    /// `crate::console_readline::display_crlf`; the cooked site
+    /// writes LF as-is (O9).
     completion_display: Option<String>,
     /// rubash#2905: the previous key was a completion attempt
     /// (readline's "list on the second consecutive TAB" state —
@@ -8609,7 +8635,7 @@ fn format_completion_display(
     }
     items.dedup();
     let width = match display_width {
-        Some(0) => return items.join("\r\n"),
+        Some(0) => return items.join("\n"),
         Some(w) if w > 0 => w as usize,
         _ => executor
             .get_env("COLUMNS")
@@ -8620,7 +8646,7 @@ fn format_completion_display(
     let colwidth = maxlen + 2;
     let ncols = (width / colwidth).max(1);
     if ncols <= 1 {
-        return items.join("\r\n");
+        return items.join("\n");
     }
     let nrows = items.len().div_ceil(ncols);
     let mut lines = Vec::with_capacity(nrows);
@@ -8641,7 +8667,7 @@ fn format_completion_display(
         }
         lines.push(line);
     }
-    lines.join("\r\n")
+    lines.join("\n")
 }
 
 /// Drive one completion attempt for the standalone editor
@@ -10388,27 +10414,31 @@ pub fn command_string_entry_text(command: &str) -> String {
     crate::executor::substitution_metadata::command_string_entry_text(command)
 }
 
-/// O10 (windows-lf plan 2026-12-13): strip exactly one leading UTF-8
-/// BOM (EF BB BF) at offset 0, on Windows only, before decode. GNU
-/// `parse.y:2197 read_a_line()` has no BOM branch (WSL probes rc127
-/// for the BOM-named command), so this is a documented Windows product
-/// tolerance (niubash#106-class) at the script-file boundary only —
-/// sibling to the niubash#106 CRLF code-line tolerance in
-/// `lexer/mod.rs`. Never mid-file, never in data streams, never in
-/// stdin captures: `bytes_to_script_text` stays untouched and keeps a
-/// BOM as data for its stdin/comsub callers. A second BOM is retained
-/// as U+FEFF data and fails like GNU. Callers: every `fs::read` of a
-/// script file that decodes via `bytes_to_script_text` —
-/// `read_script_bytes` below, the `main.rs` script-operand driver, and
-/// the `external_finish.rs` script-child driver (all three bypass or
-/// wrap `read_script_bytes` differently; the stdin arm in
-/// `builtins/source.rs` must NOT call this).
+/// O10 (windows-lf plan 2026-12-13) — BOM strip ownership,
+/// corrected 2026-12-13 (HyperBomWarden37 orchestrator proof):
+/// this helper is deliberately a NO-OP. The single strip of
+/// exactly one leading UTF-8 BOM (EF BB BF / U+FEFF, Windows only)
+/// is owned by the lexer feed (`lexer/mod.rs`, wingnu-03: offset 0
+/// of a fresh, non-comsub top-level script input), which every
+/// script text crosses — file operand, nested script child,
+/// sourced file, `-c`, stdin script, eval. GNU `parse.y:2197
+/// read_a_line()` has no BOM branch (WSL oracle rc127 for the
+/// BOM-named command), so the strip is a documented Windows
+/// product tolerance (niubash#106-class) and exactly ONE layer may
+/// perform it: when this bytes-level strip (landed 234fd0c8 +
+/// main.rs hunk in c26c9154) composed with the lexer strip, a
+/// double-BOM file shed BOTH BOMs and executed rc0, violating the
+/// exactly-one contract (orchestrator test
+/// `double_bom_script_file_second_bom_is_data`). Data streams stay
+/// untouched regardless: `bytes_to_script_text` keeps a BOM as
+/// data for comsub/data callers, and the lexer opts comsub feeds
+/// out of its strip. Retained under its original name so the
+/// `read_script_bytes`, `main.rs`, and `external_finish.rs`
+/// callers compile unchanged and cannot double-strip; do NOT
+/// re-add a `strip_prefix` here without removing the lexer strip
+/// in the same change.
 pub fn strip_one_leading_utf8_bom_windows(bytes: &[u8]) -> &[u8] {
-    if cfg!(windows) {
-        bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
-    } else {
-        bytes
-    }
+    bytes
 }
 
 /// Read a script-language file the way GNU shell.c does: raw bytes, then
@@ -10428,48 +10458,54 @@ mod group_text_scans_tests {
         GroupTextScans,
     };
 
-    /// O10 (windows-lf plan 2026-12-13): a UTF-8 BOM at a script file's
-    /// head is a Windows-editor artifact, not a command name. GNU
-    /// `parse.y:2197 read_a_line()` has no BOM branch (WSL probes rc127),
-    /// so this is a documented Windows product tolerance on the
-    /// script-file boundary only — sibling to the niubash#106 CRLF
-    /// code-line tolerance in `lexer/mod.rs`.
-    #[cfg(windows)]
+    /// O10 (windows-lf plan 2026-12-13), corrected ownership: the
+    /// bytes layer does NOT strip a UTF-8 BOM — the lexer feed owns
+    /// the single exactly-one strip at offset 0 of a top-level
+    /// script input (wingnu-03; GNU `parse.y:2197 read_a_line()` has
+    /// no BOM branch, WSL oracle rc127). `read_script_bytes`
+    /// therefore returns BOMs verbatim as U+FEFF data here; the
+    /// orchestrator pins in tests/bom_boundary_o10.rs prove the
+    /// composed boundary (single BOM executes, double/mid BOM
+    /// fails rc127). Platform-agnostic: bytes decode identically
+    /// everywhere, so no cfg gate.
     #[test]
-    fn read_script_bytes_strips_utf8_bom_on_windows() {
+    fn read_script_bytes_defers_bom_strip_to_lexer() {
         let dir = std::env::temp_dir().join(format!("forkless-bom-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("bom.sh");
         std::fs::write(&path, b"\xEF\xBB\xBFecho bom-ok\n").expect("bom script");
         let text = crate::script_driver::read_script_bytes(&path).expect("read bom script");
-        assert_eq!(text, "echo bom-ok\n");
-        // Mid-file BOM is data, never stripped: only offset 0 is the
-        // script-file boundary.
+        assert_eq!(text, "\u{feff}echo bom-ok\n");
+        // Mid-file BOM is data at this layer too.
         let mid_path = dir.join("bom-mid.sh");
         std::fs::write(&mid_path, b"echo bom-ok\n\xEF\xBB\xBFecho second\n")
             .expect("mid bom script");
         let mid_text =
             crate::script_driver::read_script_bytes(&mid_path).expect("read mid bom script");
         assert_eq!(mid_text, "echo bom-ok\n\u{feff}echo second\n");
-        // Exactly one BOM is stripped: a second BOM becomes U+FEFF data
-        // and will fail like GNU (parse.y:2197 read_a_line, no BOM branch).
+        // Both BOMs survive the bytes layer: the lexer sheds
+        // exactly one U+FEFF at offset 0 and the second fails like
+        // GNU (parse.y:2197 read_a_line, no BOM branch).
         let double_path = dir.join("bom-double.sh");
         std::fs::write(&double_path, b"\xEF\xBB\xBF\xEF\xBB\xBFecho bom-ok\n")
             .expect("double bom script");
         let double_text =
             crate::script_driver::read_script_bytes(&double_path).expect("read double bom script");
-        assert_eq!(double_text, "\u{feff}echo bom-ok\n");
-        // The shared helper (main.rs + external_finish.rs script-file
-        // boundaries): one BOM at offset 0 only.
+        assert_eq!(double_text, "\u{feff}\u{feff}echo bom-ok\n");
+        // The retained helper (main.rs + external_finish.rs
+        // callers) is an identity no-op by design: re-adding a
+        // strip here double-strips with the lexer (see the helper
+        // doc). These asserts pin the no-op so a future
+        // strip_prefix cannot sneak back in unobserved.
         assert_eq!(
             crate::script_driver::strip_one_leading_utf8_bom_windows(b"\xEF\xBB\xBFecho bom-ok\n"),
-            b"echo bom-ok\n"
+            b"\xEF\xBB\xBFecho bom-ok\n"
         );
         assert_eq!(
             crate::script_driver::strip_one_leading_utf8_bom_windows(
                 b"\xEF\xBB\xBF\xEF\xBB\xBFecho bom-ok\n"
             ),
-            b"\xEF\xBB\xBFecho bom-ok\n"
+            b"\xEF\xBB\xBF\xEF\xBB\xBFecho bom-ok\n"
         );
         assert_eq!(
             crate::script_driver::strip_one_leading_utf8_bom_windows(
@@ -10477,7 +10513,7 @@ mod group_text_scans_tests {
             ),
             b"echo bom-ok\n\xEF\xBB\xBFecho second\n"
         );
-        // The generic decode boundary is untouched: stdin/comsub/data
+        // The generic decode boundary is untouched: comsub/data
         // callers keep a leading BOM as data.
         assert_eq!(
             crate::script_driver::bytes_to_script_text(b"\xEF\xBB\xBFecho bom-ok\n"),
@@ -11154,7 +11190,7 @@ mod completion_wiring_tests {
         assert_eq!(st.buffer, "f ap");
         apply_edit_char(&mut executor, &mut st, '\t');
         assert_eq!(st.buffer, "f ap");
-        assert_eq!(st.completion_display.as_deref(), Some("apple\r\napricot"));
+        assert_eq!(st.completion_display.as_deref(), Some("apple\napricot"));
     }
 
     /// rubash#2905 rework (CWE-78): with no governing compspec,
@@ -11252,7 +11288,7 @@ mod completion_wiring_tests {
         assert!(st.completion_display.is_none());
         apply_edit_char(&mut executor, &mut st, '\x1b');
         apply_edit_char(&mut executor, &mut st, '?');
-        assert_eq!(st.completion_display.as_deref(), Some("apple\r\napricot"));
+        assert_eq!(st.completion_display.as_deref(), Some("apple\napricot"));
     }
 
     #[test]

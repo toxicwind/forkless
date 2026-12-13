@@ -27,12 +27,21 @@ pub fn execute(args: &[String]) -> i32 {
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        { let s = format!("forkless lsblk (native Windows enumeration)"); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("forkless lsblk (native Windows enumeration)");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        { let s = format!("Usage: lsblk [-o COLUMNS] [DEVICE...]"); crate::builtins::face_out::out_line(&s); };
-        { let s = format!("Columns: NAME SIZE TYPE FSTYPE LABEL MOUNTPOINTS"); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("Usage: lsblk [-o COLUMNS] [DEVICE...]");
+            crate::builtins::face_out::out_line(&s);
+        };
+        {
+            let s = format!("Columns: NAME SIZE TYPE FSTYPE LABEL MOUNTPOINTS");
+            crate::builtins::face_out::out_line(&s);
+        };
         return 0;
     }
     // Parse -o COLUMNS (comma list, subset validated GNU-style).
@@ -49,7 +58,9 @@ pub fn execute(args: &[String]) -> i32 {
         let a = &args[i];
         if a == "-o" {
             let Some(v) = args.get(i + 1) else {
-                crate::builtins::face_out::err_line(&format!("lsblk: option requires an argument -- 'o'"));
+                crate::builtins::face_out::err_line(&format!(
+                    "lsblk: option requires an argument -- 'o'"
+                ));
                 return 1;
             };
             cols = v
@@ -101,7 +112,10 @@ pub fn execute(args: &[String]) -> i32 {
     }
     let filter = move |name: &str| wanted.is_empty() || wanted.iter().any(|w| norm_dev(name) == *w);
     // Header
-    { let s = format!("{}", cols.join("  ")); crate::builtins::face_out::out_line(&s); };
+    {
+        let s = format!("{}", cols.join("  "));
+        crate::builtins::face_out::out_line(&s);
+    };
     for (name, size, typ, fstype, label, mount, uuid) in &rows {
         if !filter(name) {
             continue;
@@ -119,7 +133,10 @@ pub fn execute(args: &[String]) -> i32 {
                 _ => String::new(),
             })
             .collect();
-        { let s = format!("{}", vals.join("  ")); crate::builtins::face_out::out_line(&s); };
+        {
+            let s = format!("{}", vals.join("  "));
+            crate::builtins::face_out::out_line(&s);
+        };
     }
     0
 }

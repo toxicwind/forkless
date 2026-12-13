@@ -205,6 +205,124 @@ pub(crate) fn is_random_device(path: &str) -> bool {
     normalized == "/dev/random" || normalized == "/dev/urandom"
 }
 
+/// The final component of `path` (both separator spellings), with
+/// trailing `.`/` ` trimmed — the stem Win32 compares against the
+/// reserved DOS device names (a trailing dot or space is stripped by
+/// the Win32 path layer before the device check, so `NUL.` and
+/// `CON ` name devices too). Empty for `.`/`..`/root spellings.
+fn dos_device_final_stem(path: &str) -> String {
+    let normalized = path.replace('\\', "/");
+    let tail = normalized.trim_end_matches('/');
+    let component = tail.rsplit('/').next().unwrap_or("");
+    component.trim_end_matches(['.', ' ']).to_string()
+}
+
+fn dos_stem_in(stem: &str, names: &[&str]) -> bool {
+    names.iter().any(|name| stem.eq_ignore_ascii_case(name))
+}
+
+/// Whether `path`'s final component spells a reserved DOS device
+/// (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1`-`COM9`,
+/// `LPT1`-`LPT9`, any case, any directory prefix — including `./NUL`).
+/// Windows only: off Windows these are ordinary file names. The
+/// filefox O11 boundary rule (docs/windows-lf-canonical-plan-2026-12-13
+/// O11): reserved names are devices, passed through verbatim and
+/// never created/read as files — the funnel's bare-name `NUL` arm
+/// (executor/path.rs) is the pre-existing partial form of this rule.
+pub fn is_reserved_dos_device(path: &str) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let stem = dos_device_final_stem(path);
+    if stem.is_empty() || stem == "." || stem == ".." {
+        return false;
+    }
+    if dos_stem_in(
+        &stem,
+        &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"],
+    ) {
+        return true;
+    }
+    let bytes = stem.as_bytes();
+    bytes.len() == 4
+        && (stem[..3].eq_ignore_ascii_case("COM") || stem[..3].eq_ignore_ascii_case("LPT"))
+        && matches!(bytes[3], b'1'..=b'9')
+}
+
+/// Whether `path`'s final component is the null DOS device in any
+/// directory spelling (`NUL`, `./NUL`, `dir/NUL`, `nul.`). Windows
+/// only, like [`is_reserved_dos_device`].
+pub fn is_dos_null_device(path: &str) -> bool {
+    cfg!(windows) && dos_device_final_stem(path).eq_ignore_ascii_case("NUL")
+}
+
+/// The always-present subset of the reserved devices: the console
+/// multiplex (`CON`/`CONIN$`/`CONOUT$`) and the null device exist in
+/// the object namespace on every Windows boot, while `AUX`/`PRN`/
+/// `COMn`/`LPTn` exist only when the hardware does — a test-fact arm
+/// may answer existence for this subset without opening a handle.
+pub fn is_console_dos_device(path: &str) -> bool {
+    cfg!(windows)
+        && dos_stem_in(
+            &dos_device_final_stem(path),
+            &["CON", "CONIN$", "CONOUT$", "NUL"],
+        )
+}
+
+/// The canonical (uppercased) reserved device name `path`'s final
+/// component spells, for callers that must open the device object
+/// itself (`\\.\NAME`) or refuse it by name. `None` off Windows and
+/// for every non-device spelling.
+pub fn dos_device_canonical_name(path: &str) -> Option<String> {
+    if !is_reserved_dos_device(path) {
+        return None;
+    }
+    Some(dos_device_final_stem(path).to_ascii_uppercase())
+}
+
+/// filefox O12 boundary translation: on Windows a non-verbatim path
+/// loses trailing dots/spaces per component (`name.` opens `name`),
+/// so a literal trailing-dot/space component needs the `\\?\`
+/// verbatim prefix to survive the open/stat call (probed live:
+/// `\\?\C:\...\vdot.` stores the literal name). Applied ONCE here,
+/// at the syscall boundary — stored/displayed paths never carry the
+/// prefix. Non-Windows, relative, already-verbatim/device, and
+/// dot-free paths pass through unchanged.
+pub(crate) fn windows_verbatim_path_if_trailing(
+    path: &std::path::Path,
+) -> std::path::PathBuf {
+    #[cfg(not(windows))]
+    {
+        path.to_path_buf()
+    }
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if text.starts_with(r"\\?\") || text.starts_with(r"\\.\") {
+            return path.to_path_buf();
+        }
+        // filefox O11×O12 seam: a trailing dot/space over a reserved
+        // stem (`CON.`, `NUL `) still names the device — verbatim
+        // escaping it would mint a literal device-named file.
+        if is_reserved_dos_device(&text) {
+            return path.to_path_buf();
+        }
+        let needs = text.split(['\\', '/']).any(|component| {
+            (component.ends_with('.') || component.ends_with(' '))
+                && component != "."
+                && component != ".."
+        });
+        if !needs || !path.is_absolute() {
+            return path.to_path_buf();
+        }
+        if let Some(rest) = text.strip_prefix("\\\\") {
+            std::path::PathBuf::from(format!(r"\\?\UNC\{rest}"))
+        } else {
+            std::path::PathBuf::from(format!(r"\\?\{text}"))
+        }
+    }
+}
+
 /// GNU redir.c opens `/dev/stdin`/`/dev/stdout`/`/dev/stderr`,
 /// `/dev/fd/N`, and `/proc/self/fd/N` through the OS's fd-alias device
 /// files, which the kernel resolves to a dup of fd N — behaviorally
@@ -920,6 +1038,27 @@ mod tests {
                 listed.contains(&name),
                 family_is_special(name),
                 "/dev table vs classification drift for {name}"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn filefox_o12_verbatim_never_applies_to_reserved_device_names() {
+        // O11×O12 seam: `CON.`/`NUL ` name the DEVICE (Win32 strips
+        // the trailing dot/space before the device check), so the
+        // verbatim escape must never mint a literal file spelling
+        // for them — `\\?\C:\dir\CON.` would create a real CON file.
+        // A plain trailing-dot file name still escapes verbatim.
+        let dot = windows_verbatim_path_if_trailing(std::path::Path::new(r"C:\dir\rd."));
+        assert_eq!(dot, std::path::PathBuf::from(r"\\?\C:\dir\rd."));
+        let space = windows_verbatim_path_if_trailing(std::path::Path::new(r"C:\dir\rd "));
+        assert_eq!(space, std::path::PathBuf::from(r"\\?\C:\dir\rd "));
+        for name in [r"C:\dir\CON.", r"C:\dir\NUL ", r"C:\dir\aux.", r"C:\dir\COM1."] {
+            assert_eq!(
+                windows_verbatim_path_if_trailing(std::path::Path::new(name)),
+                std::path::PathBuf::from(name),
+                "{name} is a device spelling and must pass through unescaped"
             );
         }
     }

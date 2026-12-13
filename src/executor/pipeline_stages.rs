@@ -2325,7 +2325,36 @@ impl Executor {
         crate::executor::dev_fd_operands::attach_unix_dev_fd_operands(&mut process, &dev_ops);
         self.stamp_spawn_cwd(&mut process);
         suppress_orphan_console(&mut process);
-        let spawned = crate::fault_injection::spawn_command(&mut process);
+        // Governor admission (O12): this sequential stage spawner
+        // hand-builds its child outside `spawn_external_process`, so
+        // it must take the same External lease that funnel takes —
+        // the stage is a real external fork (execute_cmd.c:2620
+        // execute_pipeline -> execute_disk_command). Deny is
+        // fail-closed: the synthetic spawn error below falls into
+        // the member_spawn_failure arm, which routes the typed
+        // diagnostic to this stage's fd 2 at status 127 — no lease,
+        // no spawn, never a silent permit. On lease the token rides
+        // the child env (FORKLESS_GOV_TOKEN lineage) and execution
+        // is recorded only once the child actually exists.
+        let gov_image = program.to_string_lossy().into_owned();
+        let spawned = match crate::governor::admit(
+            crate::governor::SpawnKind::External,
+            &gov_image,
+            &crate::governor::current_lineage(),
+        ) {
+            Ok(lease) => {
+                process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                let result = crate::fault_injection::spawn_command(&mut process);
+                if result.is_ok() {
+                    crate::governor::mark_executed(&lease);
+                }
+                result
+            }
+            Err(reason) => Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("governor denied spawn ({})", reason.as_str()),
+            )),
+        };
         // The child holds its own duplicated inheritable handles;
         // close the parent-side duplicates the fd delivery opened —
         // the same unwind spawn_external_process performs once its
@@ -2383,8 +2412,25 @@ impl Executor {
                 // places the payload in the file — and a closed
                 // fd 2, where the dead child's fprintf fails
                 // silently and nothing is emitted.
-                let (diagnostic, status) =
-                    self.member_spawn_failure(&program, &expanded_name, &error);
+                // A governor deny arrives as a synthetic spawn error
+                // carrying the typed reason: keep the reason verbatim
+                // in the diagnostic and fail closed at 127 (the
+                // O12 contract) instead of the errno classification.
+                let (diagnostic, status) = match error
+                    .to_string()
+                    .strip_prefix("governor denied spawn (")
+                    .and_then(|rest| rest.strip_suffix(')'))
+                {
+                    Some(reason) => (
+                        format!(
+                            "{}{}: governor denied spawn ({reason})\n",
+                            self.error_prefix(),
+                            expanded_name
+                        ),
+                        127,
+                    ),
+                    None => self.member_spawn_failure(&program, &expanded_name, &error),
+                };
                 let _ = collect_dup_payloads();
                 if merged_shared_file.is_some() {
                     self.pipeline_stage_fds_pre_wired.set(false);
@@ -2811,4 +2857,97 @@ impl Executor {
 enum MergedSharedFile {
     Path(String),
     Handle(crate::fd::HANDLE),
+}
+
+/// O12 governor admission for the sequential pipeline stage spawner
+/// (`execute_external_pipeline_stage_inner`): the stage is a real
+/// external fork, so it must consult `SpawnKind::External` admission
+/// like `spawn_external_process` does — success propagates+executes
+/// a lease, budget exhaustion fails closed with status 127 and the
+/// typed diagnostic on the stage's routed fd 2.
+#[cfg(test)]
+mod governor_stage_tests {
+    use crate::executor::Executor;
+    use crate::lexer::tokenize;
+    use crate::parser::parse;
+
+    /// Locate a genuinely external pass-through program (`tee`):
+    /// `cat`/`sed`/`grep`/`wc`/`head`/`tr` are pipeline fastpath
+    /// arms that run in-process and never reach the spawner, so the
+    /// stage must be a program with no builtin face. An absolute
+    /// PATH-discovered path also keeps the name out of builtin
+    /// routing on every host.
+    fn tee_program() -> String {
+        for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+            for cand in ["tee", "tee.exe"] {
+                let p = dir.join(cand);
+                if p.is_file() {
+                    return p.to_string_lossy().replace('\\', "/");
+                }
+            }
+        }
+        panic!("O12 governor stage test needs a non-builtin external (tee) on PATH");
+    }
+
+    /// Run `echo hi | tee` through the sequential stage spawner.
+    /// Installing `stderr_capture` declines every concurrent
+    /// pipeline fast path in pipeline_exec.rs (their admissions all
+    /// bail on it), so the external stage runs through
+    /// `execute_external_pipeline_stage_inner` — the funnel under
+    /// test. The governor is reset (and optionally frozen dry)
+    /// after construction, immediately before execution, so no
+    /// incidental admission pollutes the stats deltas.
+    fn run_echo_tee_pipeline(freeze_budget: bool) -> (i32, String, String) {
+        std::env::remove_var("FORKLESS_NO_GOVERNOR");
+        std::env::remove_var(crate::governor::GOV_TOKEN_ENV);
+        let mut executor = Executor::new();
+        executor.stdout_capture = Some(Vec::new());
+        executor.stderr_capture = Some(Vec::new());
+        crate::governor::reset_for_test();
+        if freeze_budget {
+            crate::governor::freeze_budget_exhausted_for_test();
+        }
+        let script = format!("echo hi | \"{}\"", tee_program());
+        let ast = parse(&tokenize(&script));
+        executor.execute_ast(&ast).expect("echo|tee pipeline");
+        let stdout = String::from_utf8_lossy(&executor.stdout_capture.take().unwrap_or_default())
+            .into_owned();
+        let stderr = String::from_utf8_lossy(&executor.stderr_capture.take().unwrap_or_default())
+            .into_owned();
+        (executor.last_exit_code(), stdout, stderr)
+    }
+
+    #[test]
+    fn sequential_pipeline_stage_consults_governor_external() {
+        let (status, stdout, stderr) = run_echo_tee_pipeline(false);
+        let (requested, propagated, executed, _, _, _) = crate::governor::stats();
+        assert_eq!(status, 0, "stdout={stdout:?} stderr={stderr:?}");
+        assert_eq!(stdout, "hi\n");
+        assert!(
+            requested >= 1 && propagated >= 1 && executed >= 1,
+            "External admission must be consulted for the stage spawn: \
+             requested={requested} propagated={propagated} executed={executed} \
+             stderr={stderr:?}"
+        );
+    }
+
+    #[test]
+    fn sequential_pipeline_stage_governor_deny_is_fail_closed_127() {
+        let (status, stdout, stderr) = run_echo_tee_pipeline(true);
+        let (_, propagated, _, _, _, denied_budget) = crate::governor::stats();
+        assert_eq!(
+            status, 127,
+            "governor deny must fail closed at 127: stdout={stdout:?} stderr={stderr:?}"
+        );
+        assert!(
+            stdout.is_empty(),
+            "denied stage must produce no stdout, got {stdout:?}"
+        );
+        assert!(
+            stderr.contains("governor denied spawn (budget-exhausted)"),
+            "typed governor diagnostic must reach routed stderr, got {stderr:?}"
+        );
+        assert_eq!(propagated, 0, "denied spawn must never propagate a lease");
+        assert_eq!(denied_budget, 1, "exactly one budget deny must be recorded");
+    }
 }

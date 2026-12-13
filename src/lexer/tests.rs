@@ -698,6 +698,66 @@ fn lexerlf_cell06_quoted_crlf_preserved_on_windows() {
     );
 }
 
+/// lexerlf cell01 (wingnu-01): a lone trailing CR at EOF (no '\n') is an
+/// ordinary word char (GNU parse.y:2197 read_a_line breaks only on '\n') —
+/// only the CR of a real CRLF pair is the windows terminator tolerance.
+#[cfg(windows)]
+#[test]
+fn lexerlf_cell01_lone_trailing_cr_at_eof_preserved() {
+    let tokens = tokenize("echo one\recho two\r");
+    assert!(
+        tokens.iter().any(|t| t.raw.contains("two\r")),
+        "lone trailing CR at EOF must stay in the last word: {tokens:?}"
+    );
+    assert!(
+        tokens.iter().any(|t| t.raw.contains("one\recho")),
+        "mid-line lone CR preserved: {tokens:?}"
+    );
+}
+
+/// lexerlf cell03 (wingnu-03): exactly one BOM at offset 0 of a script
+/// input is stripped (deliberate emergent divergence from GNU rc127); a
+/// mid-file BOM is data and must still ride into its word untouched.
+#[cfg(windows)]
+#[test]
+fn lexerlf_cell03_bom_stripped_at_offset0_only() {
+    let tokens = tokenize("\u{feff}echo bom\n");
+    assert!(
+        tokens.iter().any(|t| t.value == "echo"),
+        "BOM script must lex its command: {tokens:?}"
+    );
+    assert!(
+        tokens.iter().any(|t| t.value == "bom"),
+        "BOM script must lex its argument: {tokens:?}"
+    );
+    assert!(
+        tokens.iter().all(|t| !t.raw.contains('\u{feff}')),
+        "offset-0 BOM stripped exactly once: {tokens:?}"
+    );
+    let tokens = tokenize("echo a\n\u{feff}echo b\n");
+    assert!(
+        tokens.iter().any(|t| t.raw.contains('\u{feff}')),
+        "mid-file BOM must NOT be stripped: {tokens:?}"
+    );
+}
+
+/// lexerlf continuation probe (parse.y:5379-5385 read_token_word):
+/// backslash-CRLF in code context is a line continuation — the CR is
+/// terminator, the pair joins `a` and `b` into one word.
+#[cfg(windows)]
+#[test]
+fn lexerlf_continuation_backslash_crlf_in_code_joins() {
+    let tokens = tokenize("echo a\\\r\nb\n");
+    assert!(
+        tokens.iter().any(|t| t.value == "ab"),
+        "backslash-CRLF continuation joins one word: {tokens:?}"
+    );
+    assert!(
+        tokens.iter().all(|t| !t.raw.contains('\r')),
+        "continuation CR carries no data: {tokens:?}"
+    );
+}
+
 /// rubash#215: an escaped quote plus a backtick inside one ANSI-C string
 /// (`$'a\'b`c'`) must lex as ONE assignment word whose value carries the
 /// decoded data via the walker's carriers. GNU parse.y:5546-5558

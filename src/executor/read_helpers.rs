@@ -999,6 +999,10 @@ pub(in crate::executor) struct ByteRecordScan {
     pub record: String,
     pub tail: String,
     pub delimiter_found: bool,
+    /// O8-S3: the consumed delimiter was immediately preceded by a CR
+    /// byte (the CRLF-pair fact `trim_read_input_literal`'s pop needs to
+    /// be exact instead of permissive). False when no delimiter found.
+    pub delimiter_preceded_by_cr: bool,
     pub limit_reached: bool,
     /// Decoded bytes consumed in total (record + delimiter, or the
     /// record alone when the budget or the stream end stopped it).
@@ -1141,13 +1145,19 @@ pub(in crate::executor) fn scan_text_record_bytes(
     let mut index = 0usize;
     let mut units = 0usize;
     let mut escaped = false;
-    let (record_end, consumed, delimiter_found, limit_reached) = loop {
+    let (record_end, consumed, delimiter_found, delimiter_preceded_by_cr, limit_reached) = loop {
         if index >= bytes.len() {
-            break (bytes.len(), bytes.len(), false, false);
+            break (bytes.len(), bytes.len(), false, false, false);
         }
         let byte = bytes[index];
         if !exact_char_limit && !escaped && !(escape_aware && byte == b'\\') && byte == delim {
-            break (index, index + 1, true, false);
+            break (
+                index,
+                index + 1,
+                true,
+                index > 0 && bytes[index - 1] == b'\r',
+                false,
+            );
         }
         let (len, counts) = if escaped {
             escaped = false;
@@ -1166,13 +1176,14 @@ pub(in crate::executor) fn scan_text_record_bytes(
             units += 1;
         }
         if char_limit.is_some_and(|limit| units >= limit) {
-            break (index, index, false, true);
+            break (index, index, false, false, true);
         }
     };
     ByteRecordScan {
         record: substitution_metadata::bytes_to_shell_text(&bytes[..record_end]),
         tail: substitution_metadata::bytes_to_shell_text(&bytes[consumed..]),
         delimiter_found,
+        delimiter_preceded_by_cr,
         limit_reached,
         consumed_bytes: consumed,
     }
@@ -1211,7 +1222,9 @@ pub(in crate::executor) fn slurped_record(
         );
         let eof_no_delimiter = !scan.delimiter_found && !scan.limit_reached;
         return (
-            trim_read_input(
+            // S3: the byte scan reports whether its delimiter was
+            // preceded by CR, so the trim pop is exact (O8-S3).
+            trim_read_input_for_producer(
                 scan.record,
                 delimiter,
                 word_first_byte,
@@ -1219,6 +1232,8 @@ pub(in crate::executor) fn slurped_record(
                 exact_char_limit,
                 escape_aware,
                 raw,
+                crate::governor::current_producer_class(),
+                Some(scan.delimiter_preceded_by_cr),
             ),
             eof_no_delimiter,
         );
@@ -1768,6 +1783,9 @@ pub(in crate::executor) fn read_stdin_until(
     // rubash#1300: in a non-raw read an escaped unit is literal data,
     // never the delimiter (read.def zread escape consumption).
     let mut escaped = false;
+    // O8-S3: set at the delimiter break below (Some(preceded-by-CR));
+    // stays None on EOF/limit/timeout breaks (no delimiter consumed).
+    let mut delimiter_preceded_by_cr: Option<bool> = None;
     loop {
         if !decoder.has_queued() {
             // read.def check_read_timeout (read.def:659) runs at the top of
@@ -1884,6 +1902,11 @@ pub(in crate::executor) fn read_stdin_until(
             && !is_introducer
             && stdin_unit_is_delimiter(&unit, delimiter, word_first_byte)
         {
+            // S3 fact: did the byte before this delimiter arrive as CR?
+            // `output` holds exactly the pre-delimiter units (the
+            // one-char console CR->LF translation above already ran, so
+            // a translated console CR reports false here — correct).
+            delimiter_preceded_by_cr = Some(output.ends_with('\r'));
             break;
         }
         let unit_char = match &unit {
@@ -1925,7 +1948,7 @@ pub(in crate::executor) fn read_stdin_until(
     // assigns NOTHING and returns 128+SIGINT.
     Ok((
         read,
-        trim_read_input(
+        trim_read_input_for_producer(
             output,
             delimiter,
             word_first_byte,
@@ -1933,6 +1956,8 @@ pub(in crate::executor) fn read_stdin_until(
             exact_char_limit,
             escape_aware,
             raw,
+            crate::governor::current_producer_class(),
+            delimiter_preceded_by_cr,
         ),
         eof,
         timed_out,
@@ -1987,6 +2012,38 @@ pub(in crate::executor) fn trim_read_input(
     escape_aware: bool,
     raw: bool,
 ) -> String {
+    trim_read_input_for_producer(
+        input,
+        delimiter,
+        word_first_byte,
+        char_limit,
+        exact_char_limit,
+        escape_aware,
+        raw,
+        crate::governor::current_producer_class(),
+        None,
+    )
+}
+
+/// Producer- and fact-aware trim (O8-S2/S3). `producer` is the governor
+/// lease class of whoever produced the input stream: only a Native
+/// producer's CRLF pairs are compensated (forkless/script CRs are
+/// data, GNU read.def removes only the delimiter). `delimiter_preceded_by_cr`
+/// is the reader-reported fact (S3): `Some(true)`/`Some(false)` when a
+/// reader consumed a delimiter and knows whether a CR preceded it,
+/// `None` when the fact is unknown (legacy readers) — the permissive
+/// wave-2 pop then applies to Native producers only.
+pub(in crate::executor) fn trim_read_input_for_producer(
+    input: String,
+    delimiter: char,
+    word_first_byte: Option<u8>,
+    char_limit: Option<usize>,
+    exact_char_limit: bool,
+    escape_aware: bool,
+    raw: bool,
+    producer: crate::governor::ProducerClass,
+    delimiter_preceded_by_cr: Option<bool>,
+) -> String {
     // Trimming and limit math below run on the literal-char form (the
     // delimiter needle handles both transports); the storage-domain tagging
     // is the last step so every served record leaves this fn normalized.
@@ -1998,6 +2055,8 @@ pub(in crate::executor) fn trim_read_input(
         exact_char_limit,
         escape_aware,
         raw,
+        producer,
+        delimiter_preceded_by_cr,
     );
     tag_read_carrier_text(&trimmed)
 }
@@ -2010,6 +2069,8 @@ fn trim_read_input_literal(
     exact_char_limit: bool,
     _escape_aware: bool,
     raw: bool,
+    producer: crate::governor::ProducerClass,
+    delimiter_preceded_by_cr: Option<bool>,
 ) -> String {
     if !exact_char_limit {
         // GNU builtins/read.def read_builtin: only the delimiter itself is
@@ -2039,23 +2100,50 @@ fn trim_read_input_literal(
                 .map(|before| before.len())
         };
         if let Some(at) = split_at {
-            input = if cfg!(windows) {
-                input[..at].trim_end_matches('\r').to_string()
+            // The split point is exact (the delimiter is in hand), so
+            // exactly one CR immediately before it can be the CRLF
+            // terminator's — only for a Native producer on Windows
+            // (O8-S2/S3 exactness: `x\r\r\n` keeps its data CR as
+            // `x\r`; the pre-S3 all-CR trim ate it). Forkless/script
+            // CRs before the delimiter are data (GNU read.def removes
+            // only the delimiter).
+            input = if producer.compensates_crlf_pair() {
+                input[..at]
+                    .strip_suffix('\r')
+                    .unwrap_or(&input[..at])
+                    .to_string()
             } else {
                 input[..at].to_string()
             };
         } else if delimiter == '\n' {
-            // NOTE (Windows): this also drops a lone trailing '\r' that is
-            // real data. The permissive pop is load-bearing there: the
-            // pty/pipe readers stop at the delimiter and hand the line over
-            // without its '\n', so a CRLF terminator arrives here as a bare
-            // trailing '\r' and can only be recognised by this pop.
-            // Tightening it needs those readers to report whether the
-            // delimiter they consumed was preceded by a '\r'; until then the
-            // CRLF case wins over the lone-CR case (wave-2). Unix strips the
-            // '\n' delimiters only, per the GNU baseline above.
-            while input.ends_with('\n') || (cfg!(windows) && input.ends_with('\r')) {
-                input.pop();
+            // The reader stopped at the delimiter and handed the line
+            // over without its '\n', so a CRLF terminator arrives here
+            // as a bare trailing '\r'. O8-S3: readers that report the
+            // delimiter fact make the pop exact — exactly one CR (the
+            // one that preceded the consumed delimiter) pops, and only
+            // for Native producers. Unknown fact (`None`, legacy
+            // readers): the wave-2 permissive pop survives for Native
+            // producers only. Forkless/script producers never pop CR:
+            // a lone trailing '\r' is data (GNU baseline above).
+            match (producer.compensates_crlf_pair(), delimiter_preceded_by_cr) {
+                (true, Some(true)) => {
+                    while input.ends_with('\n') {
+                        input.pop();
+                    }
+                    if input.ends_with('\r') {
+                        input.pop();
+                    }
+                }
+                (true, None) => {
+                    while input.ends_with('\n') || input.ends_with('\r') {
+                        input.pop();
+                    }
+                }
+                _ => {
+                    while input.ends_with('\n') {
+                        input.pop();
+                    }
+                }
             }
         }
     }
@@ -2485,7 +2573,9 @@ impl Executor {
 
 #[cfg(test)]
 mod console_line_discipline_tests {
-    use super::{veof_verdict, ConsoleLineDiscipline, VeofVerdict};
+    use super::{
+        trim_read_input_for_producer, veof_verdict, ConsoleLineDiscipline, VeofVerdict,
+    };
 
     /// Drive the discipline the way the streaming consumers do: feed
     /// byte-wise, stop the moment the EOF verdict fires (unfed bytes
@@ -2517,6 +2607,93 @@ mod console_line_discipline_tests {
         assert_eq!(veof_verdict(b'x', true), VeofVerdict::Data);
         assert_eq!(veof_verdict(b'x', false), VeofVerdict::Data);
         assert_eq!(veof_verdict(b'\n', true), VeofVerdict::Data);
+    }
+
+    /// O8-S2/S3 (cr-816 NIT-2): `read` CR handling keys on the PRODUCER
+    /// plus the reader-reported delimiter fact, not on `cfg!(windows)`
+    /// alone. Forkless/script producers: CR is data (GNU read.def removes
+    /// only the delimiter). Native producers on Windows: the CRLF pair
+    /// is compensated — exactly, when the reader reports the delimiter
+    /// was preceded by CR; permissively (wave-2 legacy) only when the
+    /// fact is unknown.
+    #[test]
+    fn trim_read_input_producer_and_delimiter_fact() {
+        use crate::governor::ProducerClass;
+        let trim = |input: &str,
+                    producer: ProducerClass,
+                    preceded: Option<bool>|
+         -> String {
+            trim_read_input_for_producer(
+                input.to_string(),
+                '\n',
+                None,
+                None,
+                false,
+                false,
+                false,
+                producer,
+                preceded,
+            )
+        };
+        // Forkless producer, delimiter present: CR kept even though the
+        // reader reports it preceded the delimiter (NIT-2 target bytes).
+        assert_eq!(trim("x\r\n", ProducerClass::ForklessChild, Some(true)), "x\r");
+        assert_eq!(trim("x\r\n", ProducerClass::Script, Some(true)), "x\r");
+        // Forkless producer, no delimiter (EOF): lone CR is data.
+        assert_eq!(trim("x\r", ProducerClass::ForklessChild, Some(false)), "x\r");
+        assert_eq!(trim("x\r", ProducerClass::ForklessChild, None), "x\r");
+        // Native producer: CRLF compensation is a Windows CRT phenomenon.
+        #[cfg(windows)]
+        {
+            // Delimiter present in the record: pair stripped.
+            assert_eq!(trim("x\r\n", ProducerClass::Native, Some(true)), "x");
+            // Exact fact, EOF (no delimiter consumed): lone CR kept.
+            assert_eq!(trim("x\r", ProducerClass::Native, Some(false)), "x\r");
+            // Exact fact, reader consumed the LF: exactly one CR pops.
+            assert_eq!(trim("x\r", ProducerClass::Native, Some(true)), "x");
+            assert_eq!(trim("x\r\r", ProducerClass::Native, Some(true)), "x\r");
+            // Unknown fact (legacy readers): wave-2 permissive pop kept
+            // for Native only.
+            assert_eq!(trim("x\r\r", ProducerClass::Native, None), "x");
+        }
+        #[cfg(not(windows))]
+        {
+            assert_eq!(trim("x\r\n", ProducerClass::Native, Some(true)), "x\r");
+            assert_eq!(trim("x\r", ProducerClass::Native, Some(true)), "x\r");
+        }
+    }
+
+    /// O8-S3 exactness (HyperCaptureTag39): with the delimiter in
+    /// hand, exactly one CR before it is the terminator's — a second
+    /// CR is data and survives (`x\r\r\n` → `x\r` for Native on
+    /// Windows), where the pre-S3 split trim popped all CRs.
+    #[test]
+    fn trim_read_input_split_branch_pops_exactly_one_cr() {
+        use crate::governor::ProducerClass;
+        let trim = |input: &str, producer: ProducerClass| -> String {
+            trim_read_input_for_producer(
+                input.to_string(),
+                '\n',
+                None,
+                None,
+                false,
+                false,
+                false,
+                producer,
+                Some(true),
+            )
+        };
+        #[cfg(windows)]
+        {
+            assert_eq!(trim("x\r\r\n", ProducerClass::Native), "x\r");
+            assert_eq!(trim("x\r\n", ProducerClass::Native), "x");
+        }
+        #[cfg(not(windows))]
+        {
+            assert_eq!(trim("x\r\r\n", ProducerClass::Native), "x\r\r");
+        }
+        assert_eq!(trim("x\r\r\n", ProducerClass::ForklessChild), "x\r\r");
+        assert_eq!(trim("x\r\r\n", ProducerClass::Script), "x\r\r");
     }
 
     /// rubash#4149, reporter byte table: `abc` + Enter reaches the

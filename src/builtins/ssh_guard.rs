@@ -83,7 +83,9 @@ pub fn execute_rerouted(args: &[String]) -> Option<i32> {
         cmd.arg("-c").arg(tail.join(" "));
     }
     match cmd.status() {
-        Ok(status) => Some(status.code().unwrap_or(1)),
+        // O17 (miscfox2): route through the wait-status owner —
+        // raw native DWORDs (wide exits, NTSTATUS) never surface.
+        Ok(status) => Some(crate::executor::wait_status::process_exit_status(&status)),
         Err(_) => None,
     }
 }
