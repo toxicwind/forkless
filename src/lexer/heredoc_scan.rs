@@ -264,7 +264,7 @@ fn skip_heredoc_in_chars_core(
         // Pre-fix a CRLF terminator line read `EOF\r` here and never
         // matched, so comsub heredoc gates stayed open forever.
         let comparable = if cfg!(windows) {
-            comparable.strip_suffix('\r').unwrap_or(comparable)
+            crate::executor::line_ending::strip_code_line_terminator(comparable)
         } else {
             comparable
         };

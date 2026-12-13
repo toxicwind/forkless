@@ -2712,7 +2712,7 @@ fn snarf_hosts_from_file(path: &str, out: &mut Vec<String>, depth: usize) -> boo
         return false;
     };
     for line in contents.lines() {
-        let line = line.trim_end_matches('\r');
+        let line = crate::executor::line_ending::strip_code_line_terminators(line);
         let bytes = line.as_bytes();
         let mut i = 0;
         while i < bytes.len() && bytes[i].is_ascii_whitespace() {

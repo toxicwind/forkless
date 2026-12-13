@@ -420,7 +420,7 @@ impl<'a> Lexer<'a> {
             // line split); strip one trailing CR for comparison only.
             // Body bytes stay verbatim (make_cmd.c:622 FASTCOPY).
             let comparable = if cfg!(windows) {
-                comparable.strip_suffix('\r').unwrap_or(comparable)
+                crate::executor::line_ending::strip_code_line_terminator(comparable)
             } else {
                 comparable
             };

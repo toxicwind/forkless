@@ -367,7 +367,7 @@ pub fn passwd_home_for_user<S: BuildHasher>(
 fn passwd_home_from_content(content: &str, user: &str) -> Option<String> {
     content
         .lines()
-        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+        .map(|line| crate::executor::line_ending::strip_code_line_terminator(line))
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .find_map(|line| {
             let mut fields = line.split(':');

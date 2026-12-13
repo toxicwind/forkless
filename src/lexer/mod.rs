@@ -182,9 +182,9 @@ pub(crate) fn set_extended_glob_override(gate: Option<bool>) {
 
 /// Current parse-time extglob gate (see `PARSE_EXTENDED_GLOB`).
 pub(crate) fn parse_extended_glob() -> bool {
-    EXTENDED_GLOB_OVERRIDE.with(|slot| slot.get()).unwrap_or_else(|| {
-        PARSE_EXTENDED_GLOB.load(std::sync::atomic::Ordering::Relaxed)
-    })
+    EXTENDED_GLOB_OVERRIDE
+        .with(|slot| slot.get())
+        .unwrap_or_else(|| PARSE_EXTENDED_GLOB.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Set the parse-time extglob gate. Called by the shopt builtin when
@@ -1179,8 +1179,8 @@ impl GroupScanFeeder {
     /// passes the byte length of the whole accumulated input AFTER this line
     /// was appended: the original loop derives `line_had_terminator` from
     /// its running position against the input length, and the parked feeder
-    /// must keep that arithmetic (a final `...\r` line without '\n' counts
-    /// as terminated there).
+    /// must keep that arithmetic on RAW byte counts (lexerlf: a final lone
+    /// `...\r` line without '\n' is NOT terminated — its CR is word data).
     pub(crate) fn push_line(&mut self, raw_line: &str, total_input_len: usize) {
         self.push_line_counted(raw_line, total_input_len, true);
     }
@@ -1259,9 +1259,7 @@ impl GroupScanFeeder {
             // lacks. Strip a single trailing CR for comparison; the
             // body push below keeps `comparable` (CR verbatim).
             let comparable_for_delim = if cfg!(windows) {
-                comparable
-                    .strip_suffix('\r')
-                    .map_or_else(|| comparable.clone(), |s| s.to_string())
+                crate::executor::line_ending::strip_code_line_terminator(&comparable).to_string()
             } else {
                 comparable.clone()
             };
@@ -1514,6 +1512,28 @@ impl GroupScanFeeder {
         self.param_checkpoint = None;
     }
 
+    /// lexerlf: is the byte position just before a physical line's
+    /// trailing CR inside an open single/double/ANSI-C quote? Mirrors
+    /// the append join in `push_main_line` (a `'\n'` separator unless
+    /// the previous line was a backslash continuation) and runs the
+    /// existing continuation.rs residual quote scan over the result —
+    /// read-only use of that captain-exclusive module's machine. The
+    /// scan's atomic `$(...)`/`${...}` skips mean quotes INSIDE a
+    /// substitution unit are judged by that unit's own re-parse (the
+    /// comsub capture owner), exactly as the join gate treats them.
+    fn trailing_cr_is_quoted_data(&self, line_without_cr: &str) -> bool {
+        let mut chars: Vec<char> =
+            Vec::with_capacity(self.logical_line.len() + line_without_cr.len() + 1);
+        chars.extend(self.logical_line.chars());
+        if !self.logical_line.is_empty() && !self.continued_line {
+            chars.push('\n');
+        }
+        chars.extend(line_without_cr.chars());
+        let mut state = QuotesResidualState::default();
+        let _ = quotes_residuals_advance(&chars, 0, &mut state);
+        state.is_open()
+    }
+
     fn push_main_line(
         &mut self,
         raw_line: &str,
@@ -1535,10 +1555,47 @@ impl GroupScanFeeder {
         // keeps the '\r' as literal word data — CRLF scripts there fail
         // with `$'getopts\r': command not found` (parse.y read_token /
         // read_secondary_line have no CR stripping) — so gate it.
-        let line = if cfg!(windows) {
-            raw_line.strip_suffix('\r').unwrap_or(raw_line)
+        //
+        // lexerlf (virtual-LF, wingnu-06/01): the strip is CONTEXTUAL,
+        // not whole-line. GNU parse.y:2197 read_a_line copies bytes
+        // verbatim and breaks only on '\n', and parse.y:5305
+        // read_token_word hands quoted spans to parse_matched_pair
+        // (parse.y:5419-5437), which copies them byte for byte — a CR
+        // inside '...' / "..." / $'...' is DATA, never terminator. So
+        // strip a trailing CR only when (a) it is the CR of a real
+        // CRLF pair (this physical line actually had its '\n'; a lone
+        // trailing CR at EOF is an ordinary word char, wingnu-01) and
+        // (b) the accumulated logical line up to that CR is not inside
+        // an open quote (the continuation.rs residual scan, read-only
+        // here). Code and comment contexts strip; heredoc bodies never
+        // reach this fn (feed_awaiting_body keeps them raw).
+        //
+        // BOM (wingnu-03, deliberate emergent divergence from GNU's
+        // rc127): strip exactly one U+FEFF at offset 0 of a top-level
+        // script input — the first line of a fresh, non-comsub feeder.
+        // Mid-input BOMs keep flowing to the lexer as data and fail
+        // like GNU. Position accounting below still counts the BOM
+        // bytes (raw_line length), so offsets stay physical.
+        let line_no_bom = if cfg!(windows)
+            && !self.in_comsub
+            && self.position == 0
+            && self.logical_line.is_empty()
+            && self.output.is_empty()
+        {
+            raw_line.strip_prefix('\u{feff}').unwrap_or(raw_line)
         } else {
             raw_line
+        };
+        let raw_had_terminator = self.position + raw_line.len() + 1 <= total_input_len;
+        let line = if cfg!(windows) && raw_had_terminator {
+            let stripped = crate::executor::line_ending::strip_code_line_terminator(line_no_bom);
+            if stripped.len() != line_no_bom.len() && self.trailing_cr_is_quoted_data(stripped) {
+                line_no_bom
+            } else {
+                stripped
+            }
+        } else {
+            line_no_bom
         };
         if self.logical_line.is_empty() {
             self.logical_start_line = self.line_number;
@@ -1556,8 +1613,14 @@ impl GroupScanFeeder {
         self.continued_line = false;
         self.logical_line.push_str(line);
         self.comsub_chars.extend(line.chars());
-        self.position += line.len() + 1;
-        let line_had_terminator = self.position <= total_input_len;
+        // Position counts PHYSICAL bytes (raw_line incl. any CR/BOM),
+        // matching feed_awaiting_body's raw accounting; the stripped
+        // form above is only the logical-line text. Deriving
+        // line_had_terminator from the stripped length counted a final
+        // lone-CR line as terminated (wingnu-01) — raw arithmetic
+        // answers exactly "was there a '\n' after this piece".
+        self.position += raw_line.len() + 1;
+        let line_had_terminator = raw_had_terminator;
         if counted {
             self.line_number += 1;
         }
@@ -2814,7 +2877,7 @@ pub fn stdin_line_ends_with_continuation(input: &str) -> bool {
     // parity, #731), so the strip is cfg!(windows)-only. Only the
     // verdict changes -- the accumulated text keeps its original bytes.
     let text = if cfg!(windows) {
-        text.strip_suffix('\r').unwrap_or(text)
+        crate::executor::line_ending::strip_code_line_terminator(text)
     } else {
         text
     };
