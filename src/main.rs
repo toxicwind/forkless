@@ -411,8 +411,8 @@ fn report_runtime_parse_cache_stats(executor: &Executor) {
 }
 
 fn print_usage() {
-    println!("Usage: rubash [-c command] [script]");
-    println!("       rubash --debug [--dap] [script] [args]");
+    println!("Usage: forkless [-c command] [script]");
+    println!("       forkless --debug [--dap] [script] [args]");
     println!();
     println!("Debugger:");
     println!("  --debug                Debug a script in the interactive CLI");
@@ -443,10 +443,10 @@ fn print_identity_disclosure() {
         println!("  persona: native (honest-native; non-Windows builds are always native)");
         println!("  switch:  n/a (RUBASH_IDENTITY only selects personas on Windows)");
     }
-    println!("  query:   rubash --identity prints the persona and effective values");
+    println!("  query:   forkless --identity prints the persona and effective values");
 }
 
-/// `rubash --identity` (rubash#154): print the active persona and every
+/// `forkless --identity` (rubash#154): print the active persona and every
 /// effective identity value in one place.
 fn print_identity_report() {
     use forkless::executor::identity;
