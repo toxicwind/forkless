@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/github/v/release/toxicwind/forkless?label=version)](https://github.com/toxicwind/forkless/releases)
 [![Rust](https://img.shields.io/badge/rust-1.91%2B-blue)](https://www.rust-lang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Conformance](https://img.shields.io/badge/sill%20conformance-65%2F108-yellow)](tests/conformance/sill/report.md)
+[![Conformance](https://img.shields.io/badge/sill%20conformance-76%2F108-yellow)](tests/conformance/sill/report.md)
 
 `forkless` is our fork of [unixwin/rubash](https://github.com/unixwin/rubash) — an
 embeddable Bash engine with native fork-semantics reimplementation in Rust.
@@ -32,10 +32,12 @@ boundaries). On top of the engine we ship what agents actually trip on:
 git clone https://github.com/toxicwind/forkless.git
 cd forkless
 cargo build --release
+export PATH="$PWD/target/release:$PATH"  # after a debug build, use "$PWD/target/debug" instead
 ./target/release/forkless -c 'doctor'
 # doctor: 31 cells, all hold
 ./target/release/forkless -c 'lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID'
 ```
+(On Windows the binary is `target/release/forkless.exe`.)
 
 Use it as your agent shell, embed it via the `forkless` Session API
 (`crates/forkless-host` is the niubash-modeled host layer), or drive it
@@ -43,7 +45,7 @@ headless: `forkless script.sh` exits with the script's status, errors verbatim.
 
 ## Status (honest)
 
-- Sill conformance baseline: **65/108** (Dec 2026; rerun queued — two engine
+- Sill conformance baseline: **76/108** (ledger-verified 2026-12-13; — two engine
   candidates itemized in `docs/retrospective-20261213.md`).
 - Lib suite green; integration failures triaged against pristine rubash.
 - Retrospective with sharp edges, residuals, and the focus-stealer incident:
@@ -55,6 +57,8 @@ Engine semantics docs below are upstream-canonical; fork notes live in
 [`docs/forkless-builtins.md`](docs/forkless-builtins.md).
 
 ---
+
+## Upstream (unixwin/rubash) — original README
 
 ![forkless](assets/header.png)
 
