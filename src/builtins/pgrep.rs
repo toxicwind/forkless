@@ -457,7 +457,7 @@ pub(crate) fn owner_of(pid: u32) -> String {
         }
         // TOKEN_USER { SID_AND_ATTRIBUTES { SID*, Attributes } }:
         // first field is the (64-bit aligned) SID pointer.
-        let sid_ptr = buf.as_ptr().cast::<usize>() as *const u8;
+        let sid_ptr = *(buf.as_ptr().cast::<usize>()) as *const u8;
         let mut sid_str_ptr: *mut u16 = std::ptr::null_mut();
         let sid_string = if ConvertSidToStringSidW(sid_ptr, &mut sid_str_ptr) != 0 {
             let mut len = 0usize;

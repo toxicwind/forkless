@@ -1282,6 +1282,7 @@ pub(crate) enum PrimarySlot {
     True,
     Unalias,
     Userland,
+    Who,
 }
 
 /// The SimpPrimary claim set, sorted by name.
@@ -1335,6 +1336,7 @@ pub(crate) const PRIMARY_DISPATCH: &[(&str, PrimarySlot)] = &[
     ("typeset", PrimarySlot::Declare),
     ("unalias", PrimarySlot::Unalias),
     ("userland", PrimarySlot::Userland),
+    ("w", PrimarySlot::Who),
 ];
 
 /// A late-dispatch arm (command_dispatch_late.rs). The arm ORDER
@@ -1482,6 +1484,7 @@ pub(crate) enum CmdPrimarySlot {
     Unalias,
     Unset,
     Userland,
+    Who,
 }
 
 /// The CmdPrimary claim set, sorted by name.
@@ -1541,6 +1544,7 @@ pub(crate) const CMD_PRIMARY_DISPATCH: &[(&str, CmdPrimarySlot)] = &[
     ("unalias", CmdPrimarySlot::Unalias),
     ("unset", CmdPrimarySlot::Unset),
     ("userland", CmdPrimarySlot::Userland),
+    ("w", CmdPrimarySlot::Who),
 ];
 
 /// A `command`-prefix late-dispatch arm (command_no_alias_late.rs).
@@ -1680,6 +1684,7 @@ pub(crate) enum PipelineSlot {
     Tail,
     Timeout,
     Userland,
+    Who,
 }
 
 /// The PipelineStage claims the stage match answers, sorted by
@@ -1709,6 +1714,7 @@ pub(crate) const PIPELINE_STAGE: &[(&str, PipelineSlot)] = &[
     ("trap", PipelineSlot::Trap),
     ("true", PipelineSlot::TrueColon),
     ("userland", PipelineSlot::Userland),
+    ("w", PipelineSlot::Who),
     ("wc", PipelineSlot::Wc),
 ];
 

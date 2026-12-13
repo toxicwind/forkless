@@ -120,6 +120,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &["-u/-T/-t thread and uid-change forms", "-g/-s/-l/-Z/-S/-G/-U highlight and namespace forms"],
     },
     FaceSpec {
+        name: "w",
+        version: "forkless w (native Windows enumeration)",
+        purpose: "Who is logged on: uptime header plus one row per process owner (USER truncated to 8, WHAT = lowest-pid comm; -h no header, -s short, -f toggles FROM, -o old-style, -p pids; unknown user prints header only, exit 0).",
+        examples: &["w", "w -h", "w -s", "w alice"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1],
+        stands_down_forms: &["load average (no Windows 1/5/15 analogue owned)", "-t/--terminal", "TTY/FROM/LOGIN@/IDLE/JCPU/PCPU values render '-' (no utmp on Windows)"],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",
@@ -179,6 +188,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 11);
+        assert_eq!(FACES.len(), 12);
     }
 }

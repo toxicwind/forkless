@@ -59,4 +59,5 @@ pub mod ulimit;
 pub mod userland;
 pub mod umask;
 pub mod uname;
+pub mod w;
 pub mod wait;

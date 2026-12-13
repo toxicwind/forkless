@@ -8812,6 +8812,7 @@ impl Executor {
                 | PipelineSlot::PkKill
                 | PipelineSlot::Ps
                 | PipelineSlot::PsTree
+                | PipelineSlot::Who
                 | PipelineSlot::Userland
                 | PipelineSlot::Timeout
                 | PipelineSlot::Nohup

@@ -129,6 +129,10 @@ impl Executor {
                 self.exit_code = crate::builtins::pstree::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(CmdPrimarySlot::Who) => {
+                self.exit_code = crate::builtins::w::execute(&cmd.words[1..]);
+                Ok(())
+            }
             Some(CmdPrimarySlot::Userland) => {
                 self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
                 Ok(())
