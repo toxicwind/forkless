@@ -2192,12 +2192,16 @@ pub(in crate::executor) fn synthetic_proc_skip_positions<S: BuildHasher>(
 /// quote. Backslash runs not followed by a quote stay literal.
 #[cfg(windows)]
 fn windows_quoted_wildcard_arg(arg: &str) -> String {
-    if arg.len() >= 2 && arg.starts_with('"') && arg.ends_with('"') {
-        let inner = &arg[1..arg.len() - 1];
-        if !inner.contains('"') {
-            return arg.to_string();
-        }
-    }
+    // execfox2 O3: no already-quoted shortcut. Every arg reaching
+    // this funnel via push_external_args is DATA (an expanded word);
+    // a data arg whose bytes are `"a b"` must encode its quotes
+    // (`"\"a b\""`) so CommandLineToArgvW in the child returns the
+    // quotes intact. The old verbatim shortcut conflated the
+    // encoding layer with the data layer and stripped data quotes
+    // (probe-quoted-data.txt: child received `a b`). One quoting
+    // owner (execute_cmd.c:6126 shell_execve hands the expanded
+    // word list verbatim; on Windows this encoder is that list's
+    // lossless spelling).
     let mut quoted = String::with_capacity(arg.len() + 2);
     quoted.push('"');
     let mut backslashes = 0usize;
@@ -2222,6 +2226,37 @@ fn windows_quoted_wildcard_arg(arg: &str) -> String {
     }
     quoted.push('"');
     quoted
+}
+
+/// execfox2 O16: the single batch-delegation quarantine predicate.
+/// A `.bat`/`.cmd` program reaches execution only via cmd.exe
+/// (`cmd /D /C <program> <args...>`), and cmd's parser is a second
+/// expansion owner — `%VAR%` expands, `&`/`|` split, `^` escapes —
+/// with no quoting that round-trips those bytes through a `/C`
+/// batch invocation. Returns the first argument cmd would
+/// reinterpret. Mirrors external_inner::batch_cmd_arg_violation
+/// (foreground/env polite-126 guards); keep the two in sync or
+/// dedup onto this one.
+#[cfg(windows)]
+pub(crate) fn batch_cmd_arg_violation(program: &Path, args: &[String]) -> Option<String> {
+    let is_batch = program
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd"));
+    if !is_batch {
+        return None;
+    }
+    let last = args.len().saturating_sub(1);
+    for (index, arg) in args.iter().enumerate() {
+        let metachar = arg.contains(['%', '^', '&', '|', '<', '>', '"', '\n', '\r'])
+            || arg.starts_with(' ')
+            || arg.ends_with(' ')
+            || (index == last && arg.ends_with('\\'));
+        if metachar {
+            return Some(arg.clone());
+        }
+    }
+    None
 }
 
 pub fn external_command_for_named_program<S: BuildHasher>(
@@ -2457,6 +2492,18 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
     }
 
     if is_windows_batch_file(program) {
+        // execfox2 O16: never delegate metacharacter argv to cmd's
+        // second expansion owner — from ANY caller funnel (pipeline
+        // members and the exec builtin included), not just the
+        // foreground/env funnels external_inner guards. Direct
+        // spawn of the text batch file fails at CreateProcess
+        // (not a PE image): honest refusal, the batch never runs,
+        // and no cmd.exe is ever started for quarantined argv.
+        if batch_cmd_arg_violation(program, &native_args).is_some() {
+            let mut command = Command::new(cmd_compatible_windows_path(program));
+            push_external_args(&mut command, &native_args);
+            return (command, false);
+        }
         let program = cmd_compatible_windows_path(program);
         let mut command = Command::new(windows_command_processor());
         command.arg("/D").arg("/C").arg(program);
@@ -3006,10 +3053,28 @@ pub(crate) fn shebang_interpreter_command<S: BuildHasher>(
     env_vars: &HashMap<String, String, S>,
 ) -> Option<(Command, bool)> {
     let (interpreter, leading) = foreign_shebang_interpreter(program, env_vars)?;
+    // execfox2 O5: lease the interpreter respawn as ShellWrap
+    // (cycle-checked) like shell_wrapped_command, so a shebang
+    // self-loop (script -> interpreter -> script) dies by cycle
+    // denial instead of depth-only multiplication. Deny -> None:
+    // the caller falls through to the shell wrap, then to an
+    // honest direct-spawn failure. Token rides the child env.
+    let lineage = env_vars
+        .get(crate::governor::GOV_TOKEN_ENV)
+        .and_then(|t| crate::governor::parse_token(t))
+        .unwrap_or_default();
+    let lease = crate::governor::admit(
+        crate::governor::SpawnKind::ShellWrap,
+        &program.to_string_lossy().into_owned(),
+        &lineage,
+    )
+    .ok()?;
     let mut command = Command::new(interpreter);
+    command.env(crate::governor::GOV_TOKEN_ENV, lease.token());
     command.args(&leading);
     command.arg(zero_word);
     push_external_args(&mut command, args);
+    crate::governor::mark_executed(&lease);
     Some((command, false))
 }
 

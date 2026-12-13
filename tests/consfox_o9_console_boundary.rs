@@ -113,7 +113,7 @@ fn out_file_redirect_is_pure_lf_and_stderr_file_too() {
     let out_arg = out_path.display().to_string().replace('\\', "/");
     let err_arg = err_path.display().to_string().replace('\\', "/");
     let script = format!(
-        "echo hi > {out_arg}; printf 'a\\nb\\n' >> {out_arg}; echo oops 2>> {err_arg}"
+        "echo hi > {out_arg}; printf 'a\\nb\\n' >> {out_arg}; printf 'oops\\n' >&2 2>> {err_arg}"
     );
     let (_stdout, _stderr, rc) = run_c(&script, b"");
     assert_eq!(rc, 0);

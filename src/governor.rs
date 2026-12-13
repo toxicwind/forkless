@@ -306,6 +306,31 @@ impl DenyReason {
             DenyReason::StaleEpoch { .. } => "stale-epoch",
         }
     }
+
+    /// CUT-4 proof-carrying deny: the minimal portable counter-proof
+    /// a third party needs to re-verify this denial without the
+    /// live governor. Ledger lines carry it as `"proof"`; auditors
+    /// (and CUT-7 replay) consume it directly. Site-rich proofs
+    /// (hashes, heads) are appended at the emit sites.
+    pub fn proof(&self) -> String {
+        match self {
+            DenyReason::Cycle { kind, image } => {
+                format!("cycle:{kind}:img#{:x}", image_hash(image))
+            }
+            DenyReason::DepthCap { kind, depth, cap } => {
+                format!("depth:{depth}>=cap:{cap}:{kind}")
+            }
+            DenyReason::BudgetExhausted { kind } => format!("bucket:empty:{kind}"),
+            DenyReason::Disabled => "disabled:env".to_string(),
+            DenyReason::LineageDivergence { kind } => format!("head-mismatch:{kind}"),
+            DenyReason::Internal => "internal:reentry".to_string(),
+            DenyReason::StaleEpoch {
+                lane,
+                epoch,
+                current,
+            } => format!("epoch:{epoch}!=current:{current}:{lane}"),
+        }
+    }
 }
 
 /// Three-valued admission verdict (M1, 2026-12-13 mutation after
@@ -347,6 +372,10 @@ pub struct Lease {
     /// squawk lease drill (stale alice epoch=1 refused after bob's
     /// recover to epoch=2).
     pub lane_epoch: Option<(String, u64)>,
+    /// CUT-10 inherited pacemaker obligation: deficit observed at
+    /// an upstream Waiting, carried down the lineage. In-process
+    /// stack lineages only (v1 token carries no debt field).
+    pub debt: u64,
     ancestors: Vec<u64>,
     ancestor_images: Vec<String>,
 }
@@ -403,6 +432,9 @@ pub struct Lineage {
     pub head_hash: u64,
     pub ancestors: Vec<u64>,
     pub ancestor_images: Vec<String>,
+    /// CUT-10 obligation inherited from the parent lease (0 for
+    /// token-parsed lineages in v1 — debt is stack-local).
+    pub debt: u64,
 }
 
 fn fnv1a(bytes: &[u8], mut hash: u64) -> u64 {
@@ -458,6 +490,7 @@ fn stack_lineage() -> Option<Lineage> {
                 head_hash: top.event_hash,
                 ancestors,
                 ancestor_images,
+                debt: top.debt,
             }
         })
     })
@@ -517,6 +550,7 @@ pub fn parse_token(token: &str) -> Option<Lineage> {
         head_hash,
         ancestors,
         ancestor_images,
+        debt: 0,
     })
 }
 
@@ -621,6 +655,18 @@ pub struct Governor {
     /// expensive ancestor-image scan. Script-producer kinds are
     /// seeded (64,64) — their prior says the scan always pays.
     scan_stats: [(u64, u64); 5],
+    /// CUT-3 waiting-market escrow: donated execution credit,
+    /// spendable against pacemaker deficits (market-clear).
+    escrow_tokens: u64,
+    /// Total escrow ever credited (donation double-spend guard:
+    /// credit is capped by executed spawns minus prior donations).
+    escrow_credited: u64,
+    /// CUT-10: deficit from the most recent Waiting verdict;
+    /// consumed by the next Ready lease as inherited debt.
+    last_deficit: u64,
+    /// CUT-6 reputation: executed-history per image (+2 per
+    /// executed lease). Images below 3 stay probationary-shallow.
+    image_rep: HashMap<String, u64>,
 }
 
 impl Default for Governor {
@@ -648,6 +694,10 @@ impl Default for Governor {
             // HookLookup, EnoexecReentry. ShellWrap/EnoexecReentry
             // are Script producers — seeded always-scan priors.
             scan_stats: [(0, 0), (0, 0), (64, 64), (0, 0), (64, 64)],
+            escrow_tokens: 0,
+            escrow_credited: 0,
+            last_deficit: 0,
+            image_rep: HashMap::new(),
         }
     }
 }
@@ -709,7 +759,18 @@ fn pacemaker_try(st: &mut Governor, weight: u64) -> Result<(), u64> {
         st.bucket_tokens -= weight as i64;
         Ok(())
     } else {
-        Err((weight as i64 - st.bucket_tokens).max(0) as u64)
+        let deficit = (weight as i64 - st.bucket_tokens).max(0) as u64;
+        // CUT-3 waiting-market: escrowed execution credit clears
+        // the deficit (market-clear) without widening any bound.
+        if deficit > 0 && st.escrow_tokens >= deficit {
+            st.escrow_tokens -= deficit;
+            st.bucket_tokens = 0;
+            ledger_append(&format!(
+                "{{\"event\":\"market-clear\",\"kind\":\"escrow\",\"tokens\":{deficit}}}"
+            ));
+            return Ok(());
+        }
+        Err(deficit)
     }
 }
 
@@ -914,9 +975,11 @@ fn lane_fence(
     st.denied_stale_epoch += 1;
     let cur = current.unwrap_or(0);
     ledger_append(&format!(
-        "{{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
+        "{{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{},\"proof\":\"epoch:{}!=current:{}\"}}",
         kind.as_str(),
         lane.replace('\\', "\\\\").replace('"', "\\\""),
+        epoch,
+        cur,
         epoch,
         cur
     ));
@@ -1113,6 +1176,7 @@ pub fn hedge_commit(id: u64, winner: HedgeWinner) -> Result<u64, HedgeCommitErro
             };
             if winner == HedgeWinner::Fallback {
                 if let Err(deficit) = pacemaker_try(st, kind.weight()) {
+                    st.last_deficit = deficit;
                     return Err(HedgeCommitError::Waiting {
                         id,
                         retry_after_ms: retry_after_ms(deficit),
@@ -1186,8 +1250,9 @@ fn admit_inner_verdict_charged(
         if kind == SpawnKind::External {
             // Pacemaker-only path (embedder opt-out): plain external
             // spawns keep rate shaping; lineage accounting is off.
-            if let Err(deficit) = pacemaker_try(st, kind.weight()) {
+            if let Err(deficit) = pacemaker_try(st, kind.weight() + parent.debt.min(4)) {
                 st.denied_budget += 1;
+                st.last_deficit = deficit;
                 let wait = retry_after_ms(deficit);
                 ledger_append(&format!(
                     "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{},\"disabled\":true}}",
@@ -1206,6 +1271,7 @@ fn admit_inner_verdict_charged(
             st.propagated += 1;
             let producer = ProducerClass::for_spawn(kind, image);
             st.last_producer = Some(producer);
+            let debt = parent.debt + std::mem::take(&mut st.last_deficit);
             return AdmitVerdict::Ready(Lease {
                 seq,
                 kind,
@@ -1214,13 +1280,14 @@ fn admit_inner_verdict_charged(
                 depth: parent.depth + 1,
                 event_hash: hash,
                 lane_epoch: lane_epoch.clone(),
+                debt,
                 ancestors: parent.ancestors.clone(),
                 ancestor_images: parent.ancestor_images.clone(),
             });
         }
         st.denied_budget += 1;
         ledger_append(&format!(
-            "{{\"event\":\"deny\",\"reason\":\"disabled\",\"kind\":\"{}\" }}",
+            "{{\"event\":\"deny\",\"reason\":\"disabled\",\"kind\":\"{}\",\"proof\":\"disabled:env\" }}",
             kind.as_str()
         ));
         return AdmitVerdict::Forbidden(DenyReason::Disabled);
@@ -1229,8 +1296,10 @@ fn admit_inner_verdict_charged(
     if depth > kind.depth_cap() {
         st.denied_depth += 1;
         ledger_append(&format!(
-            "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"{}\",\"depth\":{},\"cap\":{}}}",
+            "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"{}\",\"depth\":{},\"cap\":{},\"proof\":\"depth:{}>=cap:{}\"}}",
             kind.as_str(),
+            depth,
+            kind.depth_cap(),
             depth,
             kind.depth_cap()
         ));
@@ -1253,9 +1322,11 @@ fn admit_inner_verdict_charged(
             && parent.head_hash != top.event_hash
         {
             ledger_append(&format!(
-                "{{\"event\":\"deny\",\"reason\":\"lineage-divergence\",\"kind\":\"{}\",\"depth\":{}}}",
+                "{{\"event\":\"deny\",\"reason\":\"lineage-divergence\",\"kind\":\"{}\",\"depth\":{},\"proof\":\"stack:{:x}!=parent:{:x}\"}}",
                 kind.as_str(),
-                depth
+                depth,
+                top.event_hash,
+                parent.head_hash
             ));
             return AdmitVerdict::Forbidden(DenyReason::LineageDivergence {
                 kind: kind.as_str(),
@@ -1288,10 +1359,11 @@ fn admit_inner_verdict_charged(
         if is_cycle {
             st.denied_cycle += 1;
             ledger_append(&format!(
-                "{{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{}}}",
+                "{{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{},\"proof\":\"ancestor:img#{:x}\"}}",
                 kind.as_str(),
                 image.replace('\\', "\\\\").replace('"', "\\\""),
-                depth
+                depth,
+                this_image_hash
             ));
             quarantine_deny(st, kind, Some(image), "cycle", depth);
             return AdmitVerdict::Forbidden(DenyReason::Cycle {
@@ -1300,9 +1372,27 @@ fn admit_inner_verdict_charged(
             });
         }
     }
+    // CUT-6 reputation quarantine: an image with <3 executed
+    // reputation stays at depth <= 3 (cycle denies above win
+    // first). Deep + unproven is the born-dangerous shape; shallow
+    // executions earn deep admission.
+    let rep = st.image_rep.get(image).copied().unwrap_or(0);
+    if rep < 3 && depth > 3 {
+        st.denied_depth += 1;
+        ledger_append(&format!(
+            "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"probation\",\"depth\":{},\"cap\":3,\"proof\":\"probation:rep<3 depth>3\"}}",
+            depth
+        ));
+        return AdmitVerdict::Forbidden(DenyReason::DepthCap {
+            kind: "probation",
+            depth,
+            cap: 3,
+        });
+    }
     if charge {
-        if let Err(deficit) = pacemaker_try(st, kind.weight()) {
+        if let Err(deficit) = pacemaker_try(st, kind.weight() + parent.debt.min(4)) {
             st.denied_budget += 1;
+            st.last_deficit = deficit;
             let wait = retry_after_ms(deficit);
             ledger_append(&format!(
                 "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{}}}",
@@ -1347,6 +1437,7 @@ fn admit_inner_verdict_charged(
         depth,
         hash
     ));
+    let debt = parent.debt + std::mem::take(&mut st.last_deficit);
     AdmitVerdict::Ready(Lease {
         seq,
         kind,
@@ -1355,6 +1446,7 @@ fn admit_inner_verdict_charged(
         depth,
         event_hash: hash,
         lane_epoch,
+        debt,
         ancestors,
         ancestor_images,
     })
@@ -1362,6 +1454,33 @@ fn admit_inner_verdict_charged(
 
 /// Phase 3: record that a propagated lease actually executed.
 /// Idempotent per lease seq (double-mark is a no-op).
+/// CUT-8 negative-space governance: record a DECLINED spawn (a
+/// choke point that looked and chose not to spawn). Absences become
+/// auditable evidence — the dog that didn't bark is now in the
+/// ledger beside the dogs that did. Append-only; no counters move.
+pub fn record_decline(kind: SpawnKind, reason: &str) {
+    ledger_append(&format!(
+        "{{\"event\":\"declined\",\"kind\":\"{}\",\"reason\":\"{}\"}}",
+        kind.as_str(),
+        reason.replace('\\', "\\\\").replace('"', "\\\"")
+    ));
+}
+
+/// CUT-3 waiting-market: bank execution credit into escrow.
+/// Credit is capped by executed spawns minus prior donations
+/// (no minting from nothing); returns the amount credited.
+/// Escrow clears pacemaker deficits at admission (market-clear).
+pub fn donate_tokens(n: u64) -> u64 {
+    with_governor(|st| {
+        let headroom = st.executed.saturating_sub(st.escrow_credited);
+        let credit = n.min(headroom);
+        st.escrow_credited += credit;
+        st.escrow_tokens += credit;
+        credit
+    })
+    .unwrap_or(0)
+}
+
 pub fn mark_executed(lease: &Lease) {
     // Fail-closed skip on re-entry: executed-phase accounting is
     // observability, never worth a panic (O14).
@@ -1372,6 +1491,8 @@ fn mark_executed_inner(st: &mut Governor, lease: &Lease) {
     let already = !st.present.insert((lease.seq, lease.event_hash));
     if !already {
         st.executed += 1;
+        // CUT-6 reputation: executed history per image (+2/lease).
+        *st.image_rep.entry(lease.image.clone()).or_insert(0) += 2;
         ledger_append(&format!(
             "{{\"event\":\"executed\",\"seq\":{},\"kind\":\"{}\"}}",
             lease.seq,
@@ -1451,6 +1572,144 @@ pub fn gossip_digest_at(path: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
+/// CUT-2 ledger consensus head: FNV-1a-64 chain over ledger lines
+/// (offset basis + per-line fold incl. LF). Append-only ledgers
+/// share prefix heads; any tamper, reorder, or truncation diverges
+/// the head — causal-fork detection across agents without a daemon.
+/// LF-canonical: CRLF line endings fold identically to LF.
+fn fnv1a_update(mut h: u64, bytes: &[u8]) -> u64 {
+    for &b in bytes {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x1000_0000_01b3);
+    }
+    h
+}
+
+pub fn ledger_head_at(path: &std::path::Path) -> (u64, String) {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return (0, "cbf29ce484222325".to_string());
+    };
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut lines = 0u64;
+    for line in text.lines() {
+        h = fnv1a_update(h, line.as_bytes());
+        h = fnv1a_update(h, b"\n");
+        lines += 1;
+    }
+    (lines, format!("{h:016x}"))
+}
+
+/// CUT-2 gossip line for the ledger head: post beside axiom
+/// candidates; two agents whose heads differ at equal line counts
+/// have forked causal histories (investigate before trusting
+/// either ledger's denies).
+pub fn consensus_digest_at(path: &std::path::Path) -> String {
+    let (lines, head) = ledger_head_at(path);
+    format!("GOVERNOR-GOSSIP ledger-head lines={lines} head={head}")
+}
+
+fn kind_from_name(s: &str) -> Option<SpawnKind> {
+    match s {
+        "external" => Some(SpawnKind::External),
+        "internal-stage" => Some(SpawnKind::InternalStage),
+        "shell-wrap" => Some(SpawnKind::ShellWrap),
+        "hook-lookup" => Some(SpawnKind::HookLookup),
+        "enoexec-reentry" => Some(SpawnKind::EnoexecReentry),
+        _ => None,
+    }
+}
+
+/// CUT-7 causal replay: re-simulate recorded denies under CURRENT
+/// policy and report drift (denies today's axioms would not have
+/// denied). Replayable predicate today: depth-cap (recorded depth
+/// vs current per-kind cap). Drift lines are the policy-regression
+/// corpus: a cap change that silently un-denies history shows up
+/// here first. Returns (drift lines, denies replayed).
+pub fn replay_ledger_at(path: &std::path::Path) -> (Vec<String>, u64) {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return (Vec::new(), 0);
+    };
+    let mut drift = Vec::new();
+    let mut replayed = 0u64;
+    for line in text.lines() {
+        if !line.contains("\"event\":\"deny\"") {
+            continue;
+        }
+        replayed += 1;
+        let Some(reason) = line
+            .split("\"reason\":\"")
+            .nth(1)
+            .and_then(|r| r.split('"').next())
+        else {
+            continue;
+        };
+        if reason != "depth-cap" {
+            continue;
+        }
+        let kind_s = line
+            .split("\"kind\":\"")
+            .nth(1)
+            .and_then(|r| r.split('"').next())
+            .unwrap_or("");
+        let depth: Option<usize> = line
+            .split("\"depth\":")
+            .nth(1)
+            .and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|d| d.parse().ok());
+        if let (Some(kind), Some(depth)) = (kind_from_name(kind_s), depth) {
+            let cap = kind.depth_cap();
+            if depth <= cap {
+                drift.push(format!(
+                    "REPLAY-DRIFT depth-cap kind={kind_s} recorded_depth={depth} current_cap={cap}"
+                ));
+            }
+        }
+    }
+    (drift, replayed)
+}
+
+const KIND_ORDER: [SpawnKind; 5] = [
+    SpawnKind::External,
+    SpawnKind::InternalStage,
+    SpawnKind::ShellWrap,
+    SpawnKind::HookLookup,
+    SpawnKind::EnoexecReentry,
+];
+
+/// CUT-5 gossip bandit brain: per-kind scan-yield snapshot as
+/// gossip lines. One agent's exploration pays for the fleet when
+/// captains merge digests via [`merge_remote_scan_stats`].
+pub fn scan_stats_digest() -> Vec<String> {
+    let snap = with_governor(|st| st.scan_stats).unwrap_or_default();
+    KIND_ORDER
+        .iter()
+        .zip(snap.iter())
+        .map(|(k, (scans, hits))| {
+            format!(
+                "BANDIT-GOSSIP kind={} scans={} hits={}",
+                k.as_str(),
+                scans,
+                hits
+            )
+        })
+        .collect()
+}
+
+/// CUT-5 merge: fold a remote agent's bandit evidence (kind name,
+/// scans, hits) into local stats — collective explore/exploit.
+/// Unknown kind names are ignored (forward-compatible gossip).
+pub fn merge_remote_scan_stats(entries: &[(&str, u64, u64)]) {
+    let _ = with_governor(|st| {
+        for (name, scans, hits) in entries {
+            if let Some(kind) = kind_from_name(name) {
+                let slot = &mut st.scan_stats[kind_index(kind)];
+                slot.0 += scans;
+                slot.1 += hits;
+            }
+        }
+    });
+}
+
 /// Test-only reset of the process governor state.
 #[cfg(test)]
 pub fn reset_for_test() {
@@ -1519,6 +1778,7 @@ mod tests {
         let parent = Lineage {
             depth: 1,
             head_hash: 0,
+            debt: 0,
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
         };
@@ -1538,6 +1798,7 @@ mod tests {
         let clean = Lineage {
             depth: 1,
             head_hash: 0,
+            debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
         };
@@ -1663,6 +1924,243 @@ mod tests {
     }
 
     #[test]
+    fn deny_proofs_are_portable_counterproofs() {
+        // CUT-4: every deny reason renders a self-contained proof a
+        // third party can re-verify without the live governor.
+        assert!(DenyReason::Cycle {
+            kind: "shell-wrap",
+            image: "victim".into(),
+        }
+        .proof()
+        .starts_with("cycle:shell-wrap:img#"));
+        assert_eq!(
+            DenyReason::DepthCap {
+                kind: "hook-lookup",
+                depth: 2,
+                cap: 1,
+            }
+            .proof(),
+            "depth:2>=cap:1:hook-lookup"
+        );
+        assert_eq!(
+            DenyReason::StaleEpoch {
+                lane: "q-lane".into(),
+                epoch: 1,
+                current: 2,
+            }
+            .proof(),
+            "epoch:1!=current:2:q-lane"
+        );
+        assert_eq!(
+            DenyReason::LineageDivergence { kind: "external" }.proof(),
+            "head-mismatch:external"
+        );
+        assert_eq!(DenyReason::Disabled.proof(), "disabled:env");
+        assert_eq!(DenyReason::Internal.proof(), "internal:reentry");
+    }
+
+    #[test]
+    fn ledger_head_detects_tamper_and_gossips() {
+        // CUT-2: identical ledgers agree on the head; a single
+        // tampered byte diverges it (causal-fork detection).
+        let p1 = std::env::temp_dir().join("forkless-head-a-20261213.jsonl");
+        let p2 = std::env::temp_dir().join("forkless-head-b-20261213.jsonl");
+        let body = "{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+                    {\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"external\"}\n";
+        std::fs::write(&p1, body).unwrap();
+        std::fs::write(&p2, body).unwrap();
+        let (n1, h1) = ledger_head_at(&p1);
+        let (n2, h2) = ledger_head_at(&p2);
+        assert_eq!(n1, 2);
+        assert_eq!(h1, h2, "identical ledgers must agree on the head");
+        assert!(consensus_digest_at(&p1).contains(&format!("lines=2 head={h1}")));
+        // Tamper one byte in the copy: head must diverge.
+        std::fs::write(&p2, body.replacen("\"cycle\"", "\"cycXe\"", 1)).unwrap();
+        let (_, h2t) = ledger_head_at(&p2);
+        assert_ne!(h1, h2t, "tampered ledger must diverge");
+        // CRLF variant folds to the same head (LF doctrine).
+        std::fs::write(&p2, body.replace('\n', "\r\n")).unwrap();
+        let (_, h2c) = ledger_head_at(&p2);
+        assert_eq!(h1, h2c, "CRLF and LF ledgers share the head");
+        let _ = std::fs::remove_file(&p1);
+        let _ = std::fs::remove_file(&p2);
+    }
+
+    #[test]
+    fn replay_flags_policy_drift_and_heldout_keys_predict() {
+        // CUT-7: recorded depth-cap denies re-simulated under
+        // current caps. hook-lookup depth=2 still exceeds cap=1
+        // (stable, silent); external depth=5 sits under today's
+        // hard cap (drift — current policy would have admitted).
+        let path = std::env::temp_dir().join("forkless-replay-20261213.jsonl");
+        std::fs::write(
+            &path,
+            "{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"hook-lookup\",\"depth\":2,\"cap\":1}\n\
+             {\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"external\",\"depth\":5,\"cap\":99}\n",
+        )
+        .unwrap();
+        let (drift, replayed) = replay_ledger_at(&path);
+        assert_eq!(replayed, 2);
+        assert_eq!(drift.len(), 1);
+        assert!(drift[0].contains("kind=external"), "{}", drift[0]);
+        let _ = std::fs::remove_file(&path);
+        // Held-out shape: axiom keys mined from ledger-half A
+        // predict ledger-half B (B introduces no unseen keys).
+        let pa = std::env::temp_dir().join("forkless-heldout-a-20261213.jsonl");
+        let pb = std::env::temp_dir().join("forkless-heldout-b-20261213.jsonl");
+        std::fs::write(
+            &pa,
+            "{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+             {\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+             {\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"hook-lookup\"}\n\
+             {\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"external\"}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &pb,
+            "{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+             {\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"internal-stage\"}\n",
+        )
+        .unwrap();
+        let keys_a: Vec<String> = audit_ledger_at(&pa).into_iter().map(|(k, _)| k).collect();
+        let keys_b: Vec<String> = audit_ledger_at(&pb).into_iter().map(|(k, _)| k).collect();
+        assert!(
+            keys_b.iter().all(|k| keys_a.contains(k)),
+            "held-out keys {keys_b:?} not predicted by {keys_a:?}"
+        );
+        let _ = std::fs::remove_file(&pa);
+        let _ = std::fs::remove_file(&pb);
+    }
+
+    #[test]
+    fn gossip_bandit_merge_flips_local_decision() {
+        // CUT-5: remote evidence merged locally turns the expensive
+        // scan back ON for a kind whose local yield was zero.
+        reset_for_test();
+        let clean = Lineage {
+            depth: 1,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+        };
+        for i in 0..64 {
+            let img = format!("clean-{i}");
+            assert!(matches!(
+                admit_verdict(SpawnKind::InternalStage, &img, &clean),
+                AdmitVerdict::Ready(_)
+            ));
+        }
+        let parent = Lineage {
+            depth: 1,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: vec!["victim-image".to_string()],
+        };
+        // Local bandit exhausted: scan off, victim admits.
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
+            AdmitVerdict::Ready(_)
+        ));
+        merge_remote_scan_stats(&[("internal-stage", 16, 16), ("bogus-kind", 9, 9)]);
+        let digest = scan_stats_digest();
+        assert!(
+            digest
+                .iter()
+                .any(|l| l == "BANDIT-GOSSIP kind=internal-stage scans=80 hits=16"),
+            "{digest:?}"
+        );
+        // Merged yield 16/80 >= 1/16: scan back on, victim denied.
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
+            AdmitVerdict::Forbidden(DenyReason::Cycle { .. })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn escrow_market_clears_waiting_deficit() {
+        // CUT-3: donated execution credit clears a pacemaker
+        // deficit (market-clear); drained escrow reverts to Waiting.
+        // Donation is capped by executed work (no minting).
+        reset_for_test();
+        let root = Lineage::default();
+        let done = admit(SpawnKind::External, "worker", &root).unwrap();
+        mark_executed(&done);
+        assert_eq!(donate_tokens(5), 1, "credit capped by executed count");
+        assert_eq!(donate_tokens(5), 0, "no double-spend of same work");
+        freeze_budget_exhausted_for_test();
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "buyer", &root),
+            AdmitVerdict::Ready(_)
+        ));
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "buyer-2", &root),
+            AdmitVerdict::Waiting { .. }
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn waiting_deficit_inherits_as_lineage_debt() {
+        // CUT-10: a Waiting deficit is remembered; the next Ready
+        // lease inherits it, and descendants pay a surcharge
+        // (min(debt,4)) on their pacemaker charge.
+        reset_for_test();
+        freeze_budget_exhausted_for_test();
+        let root = Lineage::default();
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "waiter", &root),
+            AdmitVerdict::Waiting { .. }
+        ));
+        let _ = with_governor(|st| {
+            st.bucket_frozen = false;
+            st.bucket_tokens = 10;
+        });
+        let lease = admit(SpawnKind::External, "debtor", &root).unwrap();
+        assert_eq!(lease.debt, 1, "first Ready inherits the deficit");
+        push_current(lease);
+        let child = admit(SpawnKind::External, "debtor-child", &current_lineage()).unwrap();
+        assert_eq!(child.debt, 1, "debt persists down the stack lineage");
+        let tokens = with_governor(|st| st.bucket_tokens).unwrap_or(0);
+        assert_eq!(tokens, 7, "1 (debtor) + 2 (child incl. surcharge) charged");
+        pop_current();
+        reset_for_test();
+    }
+
+    #[test]
+    fn probation_quarantine_earns_deep_admission() {
+        // CUT-6: unproven images stay shallow (depth <= 3);
+        // executed reputation at shallow depth earns deep admission.
+        reset_for_test();
+        let deep = Lineage {
+            depth: 3,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+        };
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "fresh-img", &deep),
+            AdmitVerdict::Forbidden(DenyReason::DepthCap {
+                kind: "probation",
+                ..
+            })
+        ));
+        let root = Lineage::default();
+        for _ in 0..2 {
+            let l = admit(SpawnKind::External, "fresh-img", &root).unwrap();
+            mark_executed(&l);
+        }
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "fresh-img", &deep),
+            AdmitVerdict::Ready(_)
+        ));
+        reset_for_test();
+    }
+
+    #[test]
     fn gossip_digest_renders_axiom_candidates() {
         let path = std::env::temp_dir().join("forkless-gossip-test-20261213.jsonl");
         std::fs::write(
@@ -1693,6 +2191,7 @@ mod tests {
         let forged = Lineage {
             depth: 1,
             head_hash: 0xDEAD_BEEF,
+            debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
         };
@@ -2028,7 +2527,9 @@ mod tests {
             .map(|rd| {
                 rd.filter_map(|e| e.ok())
                     .filter(|e| {
-                        e.file_name().to_string_lossy().ends_with("stale-epoch.json")
+                        e.file_name()
+                            .to_string_lossy()
+                            .ends_with("stale-epoch.json")
                     })
                     .collect()
             })

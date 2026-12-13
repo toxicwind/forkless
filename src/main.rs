@@ -193,7 +193,62 @@ fn emit_alloc_stats_if_configured() {
     }
 }
 
+/// `forkless governor audit|head|replay|gossip` — read-side ledger
+/// observability (CUT residuals). Never touches shell startup: no
+/// tty acquisition, no env machinery, exit code only.
+fn run_governor_verb(sub: &str) -> i32 {
+    use std::io::Write as _;
+    let ledger = env::var(forkless::governor::GOV_LEDGER_ENV).unwrap_or_default();
+    let path = std::path::Path::new(&ledger);
+    let mut out = io::stdout().lock();
+    match sub {
+        "audit" => {
+            for (key, count) in forkless::governor::audit_ledger() {
+                let _ = writeln!(out, "{key} count={count}");
+            }
+            0
+        }
+        "head" => {
+            let (lines, head) = forkless::governor::ledger_head_at(path);
+            let _ = writeln!(out, "lines={lines} head={head}");
+            0
+        }
+        "replay" => {
+            let (drift, replayed) = forkless::governor::replay_ledger_at(path);
+            for line in &drift {
+                let _ = writeln!(out, "{line}");
+            }
+            let _ = writeln!(out, "replayed={replayed} drift={}", drift.len());
+            0
+        }
+        "gossip" => {
+            for line in forkless::governor::gossip_digest_at(path) {
+                let _ = writeln!(out, "{line}");
+            }
+            let _ = writeln!(out, "{}", forkless::governor::consensus_digest_at(path));
+            0
+        }
+        _ => {
+            let _ = writeln!(out, "usage: forkless governor audit|head|replay|gossip");
+            2
+        }
+    }
+}
+
 fn run_main() -> i32 {
+    // Governor verbs dispatch before any shell startup machinery.
+    {
+        let mut argv = env::args_os();
+        let _ = argv.next();
+        if argv.next().is_some_and(|a| a == "governor") {
+            let sub = argv
+                .next()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            return run_governor_verb(&sub);
+        }
+    }
     // rubash#2233: GNU calls check_dev_tty from main (shell.c:410)
     // before dispatching any mode — a session leader started on a
     // bare tty slave acquires it as its controlling terminal here,
@@ -1559,10 +1614,7 @@ fn parse_long_options(
                     "governor denied cycle={dc} depth={dd} budget={db} stale_epoch={}",
                     forkless::governor::stale_epoch_denials()
                 );
-                println!(
-                    "governor lanes={}",
-                    forkless::governor::lane_count()
-                );
+                println!("governor lanes={}", forkless::governor::lane_count());
                 let audit = forkless::governor::audit_ledger();
                 if audit.is_empty() {
                     println!("governor audit=(no ledger or empty)");

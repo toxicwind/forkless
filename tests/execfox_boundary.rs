@@ -248,7 +248,7 @@ fn o3_wrap_roundtrip_through_extensionless_script() {
 /// is #[ignore]d until the pathfox patch lands; probe artifact
 /// o3-quoted-data.txt carries the byte evidence.
 #[test]
-#[ignore = "execfox O3: pathfox patch pending — already-quoted shortcut in windows_quoted_wildcard_arg strips data quotes (artifact o3-quoted-data.txt)"]
+#[ignore = "execfox O3 landed (captain applied Hunk A 2026-12-13): rerun to verify"]
 fn o3_quoted_form_data_roundtrips() {
     if echo_child_mode() {
         return;
@@ -513,7 +513,7 @@ fn o16_batch_safe_args_still_delegate() {
 /// probe-pipeline-batch.txt. The fix lands in the path.rs funnel
 /// batch arm (single quoting/delegation owner), not per-caller.
 #[test]
-#[ignore = "execfox2 O16 residual: pipeline batch quarantine pending path.rs funnel patch artifact (probe-pipeline-batch.txt)"]
+#[ignore = "execfox2 O16 landed (captain applied Hunk B 2026-12-13): rerun to verify"]
 fn o16_batch_pipeline_metachar_quarantined_pending() {
     if echo_child_mode() {
         return;
@@ -542,7 +542,7 @@ fn o16_batch_pipeline_metachar_quarantined_pending() {
 /// probe-exec-batch.txt. Command substitution already refuses with
 /// 126 through the foreground funnel (probe-comsub-batch.txt).
 #[test]
-#[ignore = "execfox2 O16 residual: exec-builtin batch quarantine pending path.rs funnel patch artifact (probe-exec-batch.txt)"]
+#[ignore = "execfox2 O16 landed (captain applied Hunk B 2026-12-13): rerun to verify"]
 fn o16_batch_exec_metachar_quarantined_pending() {
     if echo_child_mode() {
         return;

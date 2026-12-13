@@ -2096,9 +2096,9 @@ impl Executor {
                 // and a failed tree child does not stop its siblings
                 // (rubash#3635). The Err is already reported.
                 let result = if source.is_dir() {
-                    cp_copy_tree(&source, &target, 0, preserve, &mut link_map, &mut stderr)
+                    cp_copy_tree(&source, &target, 0, preserve, &mut link_map, remove_dest, &mut stderr)
                 } else {
-                    cp_copy_file(&source, &target, preserve, &mut link_map, &mut stderr)
+                    cp_copy_file(&source, &target, preserve, &mut link_map, remove_dest, &mut stderr)
                 };
                 match result {
                     Ok(_) => {
@@ -5262,7 +5262,11 @@ impl CpNode {
     /// leave the destination carrying those bits. A Plain pair
     /// keeps fs::copy itself; any pair involving an At root streams
     /// through the two handles.
-    pub(in crate::executor) fn copy_bytes_to(&self, target: &CpNode) -> io::Result<()> {
+    pub(in crate::executor) fn copy_bytes_to(
+        &self,
+        target: &CpNode,
+        allow_aside: bool,
+    ) -> io::Result<()> {
         if self.is_plain() && target.is_plain() {
             let source_path = self.eff_path();
             let target_path = target.eff_path();
@@ -5278,7 +5282,11 @@ impl CpNode {
                 // held deny-delete), the original busy error stands
                 // and the caller diagnoses it honestly. Never a
                 // silent loop, never an unlink of the dest first.
-                Err(error) if error.raw_os_error() == Some(32) => {
+                // Gated on `allow_aside` (cp -f / --remove-destination,
+                // GNU coreutils copy.c remove-destination unlink-first
+                // semantics): a plain cp onto a locked dest surfaces
+                // the busy error, it does not replace-by-rename.
+                Err(error) if allow_aside && error.raw_os_error() == Some(32) => {
                     self.copy_aside_retry(&source_path, &target_path, error)
                 }
                 Err(error) => Err(error),
@@ -5568,6 +5576,7 @@ fn cp_copy_file(
     target: &CpNode,
     preserve: CpPreserve,
     link_map: &mut CpLinkMap,
+    allow_aside: bool,
     stderr: &mut Vec<u8>,
 ) -> io::Result<()> {
     // copy.c copy_internal's overwrite gate: a non-directory source
@@ -5617,7 +5626,7 @@ fn cp_copy_file(
                     cp_diagnosed()
                 });
             }
-            let copied = source.copy_bytes_to(target).map_err(|error| {
+            let copied = source.copy_bytes_to(target, allow_aside).map_err(|error| {
                 let _ = writeln!(
                     stderr,
                     "cp: cannot create regular file '{}': {}",
@@ -5632,7 +5641,7 @@ fn cp_copy_file(
             return copied;
         }
     }
-    source.copy_bytes_to(target).map_err(|error| {
+    source.copy_bytes_to(target, allow_aside).map_err(|error| {
         let _ = writeln!(
             stderr,
             "cp: cannot create regular file '{}': {}",
@@ -5660,6 +5669,7 @@ fn cp_copy_tree(
     depth: usize,
     preserve: CpPreserve,
     link_map: &mut CpLinkMap,
+    allow_aside: bool,
     stderr: &mut Vec<u8>,
 ) -> io::Result<()> {
     if depth > 40 {
@@ -5684,7 +5694,9 @@ fn cp_copy_tree(
     };
     if metadata.is_symlink {
         return match source.resolve_link() {
-            Ok(resolved) => cp_copy_tree(&resolved, target, depth + 1, preserve, link_map, stderr),
+            Ok(resolved) => {
+                cp_copy_tree(&resolved, target, depth + 1, preserve, link_map, allow_aside, stderr)
+            }
             Err(error) => {
                 let _ = writeln!(
                     stderr,
@@ -5751,6 +5763,7 @@ fn cp_copy_tree(
                 depth + 1,
                 preserve,
                 link_map,
+                allow_aside,
                 stderr,
             )
             .is_err()
@@ -5766,7 +5779,7 @@ fn cp_copy_tree(
         cp_apply_preserved_attributes(source, target, preserve);
         return if ok { Ok(()) } else { Err(cp_diagnosed()) };
     }
-    cp_copy_file(source, target, preserve, link_map, stderr)?;
+    cp_copy_file(source, target, preserve, link_map, allow_aside, stderr)?;
     if preserve.mode || preserve.times {
         cp_apply_preserved(source, target, preserve.mode, preserve.times);
     }

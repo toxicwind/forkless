@@ -41,6 +41,11 @@ fn is_windows_system_import(name: &str) -> bool {
                 | "oleaut32.dll"
                 | "shlwapi.dll"
                 | "ws2_32.dll"
+                // IP Helper: std's adapter enumeration (GetAdaptersAddresses)
+                // links iphlpapi once net surface code is reachable — a
+                // Windows system DLL of the same class as ws2_32, admitted
+                // explicitly (2026-12-13 iphlpapi census).
+                | "iphlpapi.dll"
                 | "bcrypt.dll"
                 | "bcryptprimitives.dll"
                 | "ncrypt.dll"

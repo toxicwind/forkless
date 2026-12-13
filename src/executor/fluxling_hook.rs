@@ -132,10 +132,31 @@ PY\n"
                 &lineage,
             ) {
                 crate::governor::AdmitVerdict::Ready(lease) => lease,
-                _ => return Vec::new(),
+                crate::governor::AdmitVerdict::Waiting { .. } => {
+                    // CUT-8 negative space: the declined lookup is
+                    // auditable absence evidence, not silence.
+                    crate::governor::record_decline(
+                        crate::governor::SpawnKind::HookLookup,
+                        "waiting",
+                    );
+                    return Vec::new();
+                }
+                crate::governor::AdmitVerdict::Forbidden(reason) => {
+                    crate::governor::record_decline(
+                        crate::governor::SpawnKind::HookLookup,
+                        reason.as_str(),
+                    );
+                    return Vec::new();
+                }
             }
         }
-        crate::governor::AdmitVerdict::Forbidden(_) => return Vec::new(),
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::governor::record_decline(
+                crate::governor::SpawnKind::HookLookup,
+                reason.as_str(),
+            );
+            return Vec::new();
+        }
     };
     cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
     cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", lease.depth().to_string());
