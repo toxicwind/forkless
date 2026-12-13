@@ -1,7 +1,46 @@
 use super::*;
 use crate::executor::ast_exec::is_closed_output_io_error;
 use crate::executor::markers::DATA_DOLLAR_STR;
+use std::cell::Cell;
 use std::hash::BuildHasher;
+
+thread_local! {
+    /// In-process direct-script nesting depth (2026-12-13 fork-bomb
+    /// incident): GNU's ENOEXEC/THIS_SH re-entry sits behind a fork per
+    /// level (execute_cmd.c:6237-6260), but the in-process emulation
+    /// (`execute_direct_shell_script`) nests Executor clones on one call
+    /// stack with no bound — a self-invoking script (`"$0"` calling
+    /// itself) recursed forever in ONE process (observed: single
+    /// forkless.exe spinning, threads=2, no children). This counter is
+    /// liveness signal only (spawn authority is
+    /// `executor::lineage::admit_spawn`): effective depth = env base
+    /// written by ancestor wraps + this thread's in-process nesting.
+    static DIRECT_SCRIPT_DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+struct DirectScriptDepthGuard;
+
+impl DirectScriptDepthGuard {
+    fn enter() -> Self {
+        DIRECT_SCRIPT_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        Self
+    }
+}
+
+impl Drop for DirectScriptDepthGuard {
+    fn drop(&mut self) {
+        DIRECT_SCRIPT_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
+    }
+}
+
+fn direct_script_depth_exceeded() -> bool {
+    let env_base: usize = std::env::var(crate::executor::path::SCRIPT_WRAP_DEPTH_ENV)
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    let local = DIRECT_SCRIPT_DEPTH.with(|depth| depth.get());
+    env_base + local >= crate::executor::path::SCRIPT_WRAP_DEPTH_MAX
+}
 
 impl Executor {
     /// Emits an emulated external command's bare stdout write-error
@@ -550,7 +589,44 @@ impl Executor {
         let Some(script) = self.enoexec_script_spelling(cmd, program) else {
             return Ok(());
         };
-        self.execute_direct_shell_script(cmd, &script, program, true, false)
+        // Governor admission (mutated plan): in-process re-entry has
+        // no child process to bound — the causal chain IS the bound.
+        // A script that (transitively) ENOEXEC-invokes itself repeats
+        // its image in the ancestor chain and is denied here instead
+        // of recursing until heap/stack exhaustion (the 2026-12-13
+        // `"$0"` selfcall incident: one pid, 4.2 GB, no new process).
+        let lineage = crate::governor::current_lineage();
+        let image = program.to_string_lossy().into_owned();
+        match crate::governor::admit(
+            crate::governor::SpawnKind::EnoexecReentry,
+            &image,
+            &lineage,
+        ) {
+            Ok(lease) => {
+                crate::governor::mark_executed(&lease);
+                crate::governor::push_current(lease.clone());
+                // Propagate lineage into the re-entered shell's env
+                // so nested re-entries extend the same causal chain.
+                self.shell_state
+                    .env_vars
+                    .insert(crate::governor::GOV_TOKEN_ENV.to_string(), lease.token());
+            }
+            Err(reason) => {
+                let msg = format!(
+                    "{}: {}: governor denied ENOEXEC re-entry ({})\n",
+                    script,
+                    program.display(),
+                    reason.as_str()
+                );
+                let _ = self.write_default_stderr(msg.as_bytes());
+                return Err(ExecuteError::ExitCode(127));
+            }
+        }
+        let result = self.execute_direct_shell_script(cmd, &script, program, true, false);
+        // Pop the in-process lineage lease in all outcomes (admit may
+        // have succeeded; if it denied we returned above already).
+        crate::governor::pop_current();
+        result
     }
 
     /// The script name an ENOEXEC child shell is entered with: the
@@ -637,6 +713,30 @@ impl Executor {
         exec_model_entry: bool,
         contain_child_signals: bool,
     ) -> Result<(), ExecuteError> {
+        // Circuit breaker (see DIRECT_SCRIPT_DEPTH): refuse re-entry past
+        // the shared wrap-depth cap with an honest 126 instead of nesting
+        // Executor clones without bound. GNU bounds this by process
+        // creation (execute_cmd.c:6237-6260 forked-child re-entry); the
+        // in-process emulation must bound it by count.
+        if direct_script_depth_exceeded() {
+            let mut stderr = Vec::new();
+            let _ = writeln!(
+                &mut stderr,
+                "{script}: script recursion depth exceeded (forkless circuit breaker)"
+            );
+            self.finish_external_error(cmd, &stderr, 126)?;
+            return Ok(());
+        }
+        if !crate::executor::lineage::admit_spawn("direct") {
+            let mut stderr = Vec::new();
+            let _ = writeln!(
+                &mut stderr,
+                "{script}: lineage spawn budget exhausted (forkless circuit breaker)"
+            );
+            self.finish_external_error(cmd, &stderr, 126)?;
+            return Ok(());
+        }
+        let _depth_guard = DirectScriptDepthGuard::enter();
         // rubash#2236: capture the parent's job-notice text for this
         // command before the child env replaces the parent's — if the
         // child dies by an untrapped signal, the parent queues the

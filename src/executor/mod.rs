@@ -4,6 +4,7 @@
 
 pub(crate) mod arithmetic;
 pub(crate) mod glob;
+pub(crate) mod lineage;
 pub(crate) mod path;
 pub(crate) mod runtime_parse_cache;
 pub(crate) mod strmatch;
@@ -50,6 +51,7 @@ mod command_words;
 mod compound_exec;
 pub(crate) use compound_exec::test_rubash_binary_from_current_exe;
 pub(crate) use compound_exec::test_rubash_binary_from_env;
+pub use lineage::ensure_lineage_job;
 mod copy_source;
 mod history_exec;
 mod inherited_stdin;
@@ -148,7 +150,10 @@ mod sudo_builtin;
 #[cfg(windows)]
 mod tput_emulation;
 
-pub(crate) use shell_options::{write_stderr_bytes, write_stdout_bytes, GlobalStdout};
+pub(crate) use shell_options::{
+    set_stdin_mirror, stdout_capture_active, take_stdin_mirror, write_global_stderr,
+    write_global_stdout, write_stderr_bytes, write_stdout_bytes, GlobalStdout,
+};
 
 /// Writer that sends output through the Win32 `WriteFile` stdout path,
 /// matching the executor's `write_default_stdout` sink. Used by builtins

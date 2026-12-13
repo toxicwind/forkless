@@ -225,6 +225,12 @@ fn run_main() -> i32 {
     // instead of running them synchronously on the exiting thread.
     forkless::builtins::exec::enable_detached_procsub_finish();
 
+    // 2026-12-13 fork-bomb mutation: this process roots a lineage Job
+    // Object (OS-enforced active-process ceiling) so a self-spawning
+    // script chain (forkless → rsh → forkless …) hits a kernel bound
+    // instead of multiplying without limit. See executor::lineage.
+    forkless::executor::ensure_lineage_job();
+
     // rubash#590: the bash.exe shim (src/bin/bash.rs) erases Windows argv[0]
     // when it re-execs this engine, so the invocation face travels in
     // NIU_INVOKED_AS (rubash#504 forwarded the sh/ash faces for the POSIX

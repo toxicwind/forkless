@@ -320,11 +320,10 @@ impl Executor {
                     // the dispatch applies the list again, and a
                     // probe-created file would corrupt that second
                     // application (see pregate_redirect_open_check).
-                    let pregate_failed = cmd
-                        .words
-                        .first()
-                        .is_some_and(|word| is_shell_builtin_name(word))
-                        && self.pregate_redirect_open_check(cmd)?;
+                    let pregate_failed = cmd.words.first().is_some_and(|word| {
+                        is_shell_builtin_name(word)
+                            || crate::builtins::face_spec::by_name(word).is_some()
+                    }) && self.pregate_redirect_open_check(cmd)?;
                     let result = if pregate_failed {
                         builtin_pregate_failed = true;
                         if cmd.words.first().map(String::as_str) == Some("exec") {

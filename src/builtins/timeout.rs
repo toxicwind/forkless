@@ -34,9 +34,15 @@ pub fn parse(args: &[String]) -> Result<Opts, (i32, String)> {
         match a.as_str() {
             "-k" | "--kill-after" => {
                 let Some(v) = args.get(i + 1) else {
-                    return Err((125, "timeout: option '--kill-after' requires an argument\n".into()));
+                    return Err((
+                        125,
+                        "timeout: option '--kill-after' requires an argument\n".into(),
+                    ));
                 };
-                kill_after = Some(parse_dur(v).ok_or_else(|| (125, format!("timeout: invalid time interval '{v}'\n")))?);
+                kill_after = Some(
+                    parse_dur(v)
+                        .ok_or_else(|| (125, format!("timeout: invalid time interval '{v}'\n")))?,
+                );
                 i += 2;
             }
             "-s" | "--signal" => {
@@ -54,8 +60,16 @@ pub fn parse(args: &[String]) -> Result<Opts, (i32, String)> {
                 i += 1;
             }
             "--foreground" => i += 1,
-            "--help" => return Err((0, "Usage: timeout [-k K] [-s SIG] [-v] [--preserve-status] DURATION COMMAND...\n".into())),
-            "--version" => return Err((0, "forkless timeout (LLM-labelled GNU-compatible)\n".into())),
+            "--help" => {
+                return Err((
+                    0,
+                    "Usage: timeout [-k K] [-s SIG] [-v] [--preserve-status] DURATION COMMAND...\n"
+                        .into(),
+                ))
+            }
+            "--version" => {
+                return Err((0, "forkless timeout (LLM-labelled GNU-compatible)\n".into()))
+            }
             _ if a.starts_with("-") && a != "-" => {
                 return Err((125, format!("timeout: unknown option '{a}'\n")));
             }
@@ -65,7 +79,8 @@ pub fn parse(args: &[String]) -> Result<Opts, (i32, String)> {
     let Some(dur_s) = args.get(i) else {
         return Err((125, "timeout: missing operand\n".into()));
     };
-    let dur = parse_dur(dur_s).ok_or_else(|| (125, format!("timeout: invalid time interval '{dur_s}'\n")))?;
+    let dur = parse_dur(dur_s)
+        .ok_or_else(|| (125, format!("timeout: invalid time interval '{dur_s}'\n")))?;
     Ok(Opts {
         kill_after,
         verbose,
@@ -91,11 +106,21 @@ pub fn parse_dur(s: &str) -> Option<Duration> {
 /// shell's own streams). Returns the GNU timeout exit contract.
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("timeout").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("timeout").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("timeout").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("timeout").unwrap()
+            )
+        );
         return 0;
     }
     let opts = match parse(args) {
@@ -104,15 +129,15 @@ pub fn execute(args: &[String]) -> i32 {
             // Help/version (rc 0) goes to STDOUT (GNU convention, house
             // pattern from uname); usage errors stay on stderr.
             if code == 0 {
-                print!("{msg}");
+                { let s = format!("{msg}"); crate::builtins::face_out::out_str(&s); };
             } else {
-                eprint!("{msg}");
+                crate::builtins::face_out::err_str(&format!("{msg}"));
             }
             return code;
         }
     };
     if opts.cmd.is_empty() {
-        eprint!("timeout: missing command\n");
+        crate::builtins::face_out::err_str(&format!("timeout: missing command\n"));
         return 125;
     }
     // Spawn the child THROUGH this forkless binary so shell faces
@@ -126,7 +151,10 @@ pub fn execute(args: &[String]) -> i32 {
             .map(|a| {
                 if a.is_empty() {
                     "''".to_string()
-                } else if a.chars().any(|c| c.is_whitespace() || matches!(c, '\'' | '"' | '\\' | '$' | '`')) {
+                } else if a
+                    .chars()
+                    .any(|c| c.is_whitespace() || matches!(c, '\'' | '"' | '\\' | '$' | '`'))
+                {
                     format!("'{}'", a.replace('\'', "'\\''"))
                 } else {
                     a.clone()
@@ -138,20 +166,107 @@ pub fn execute(args: &[String]) -> i32 {
         c.arg("-c").arg(joined);
         c
     };
+    // Mirror stdin (pipeline/comsub string carrier staged in env by the
+    // executor) must feed the child: Stdio::inherit() reads the process
+    // stdin, which is empty in those contexts, silently starving the
+    // command (2026-12-13 pipeline-timeout shape-matrix failure).
+    let staged_mirror = crate::executor::take_stdin_mirror();
+    let mirror_input: Option<Vec<u8>> = staged_mirror.clone().filter(|b| !b.is_empty()).or_else(|| std::env::var(crate::executor::FUNCTION_STDIN)
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            let off: usize = std::env::var(crate::executor::FUNCTION_STDIN_OFFSET)
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            s.as_bytes().get(off..).unwrap_or(&[]).to_vec()
+        }));
+    // When a capture/mirror context is active, child stdio must be
+    // pumped through face_out: the in-memory capture cannot be
+    // inherited by a subprocess, so inherited stdio would escape the
+    // capture entirely (2026-12-13 capture-timeout shape failure).
+    let pump_stdio = staged_mirror.is_some()
+        || mirror_input.is_some()
+        || crate::executor::stdout_capture_active();
     let mut child = match child_cmd
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
+        .stdin(if mirror_input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
+        .stdout(if pump_stdio { Stdio::piped() } else { Stdio::inherit() })
+        .stderr(if pump_stdio { Stdio::piped() } else { Stdio::inherit() })
         .spawn()
     {
         Ok(c) => c,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            eprint!("timeout: failed to run command '{}': No such file or directory\n", opts.cmd[0]);
+            eprint!(
+                "timeout: failed to run command '{}': No such file or directory\n",
+                opts.cmd[0]
+            );
             return 127;
         }
         Err(e) => {
-            eprint!("timeout: failed to run command '{}': {e}\n", opts.cmd[0]);
+            crate::builtins::face_out::err_str(&format!("timeout: failed to run command '{}': {e}\n", opts.cmd[0]));
             return 126;
+        }
+    };
+    if let Some(bytes) = &mirror_input {
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(bytes);
+            // drop closes the pipe so the reader sees EOF after payload
+        }
+    }
+    // Pump child stdout/stderr through channel reader threads into
+    // THIS thread, which forwards into the capture-aware writers:
+    // the capture is thread-local, so helper threads writing directly
+    // would escape comsub/pipeline capture (2026-12-13 shape failure).
+    let (pump_tx, pump_rx) = std::sync::mpsc::channel::<(bool, Vec<u8>)>();
+    let mut pump_join: Vec<std::thread::JoinHandle<()>> = Vec::new();
+    if pump_stdio {
+        if let Some(mut so) = child.stdout.take() {
+            let tx = pump_tx.clone();
+            pump_join.push(std::thread::spawn(move || {
+                use std::io::Read;
+                let mut buf = [0u8; 8192];
+                loop {
+                    match so.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            let _ = tx.send((true, buf[..n].to_vec()));
+                        }
+                    }
+                }
+            }));
+        }
+        if let Some(mut se) = child.stderr.take() {
+            let tx = pump_tx.clone();
+            pump_join.push(std::thread::spawn(move || {
+                use std::io::Read;
+                let mut buf = [0u8; 8192];
+                loop {
+                    match se.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            let _ = tx.send((false, buf[..n].to_vec()));
+                        }
+                    }
+                }
+            }));
+        }
+    }
+    let mut drain_pumps = |rx: &std::sync::mpsc::Receiver<(bool, Vec<u8>)>| {
+        loop {
+            match rx.try_recv() {
+                Ok((true, bytes)) => {
+                    let _ = crate::executor::write_global_stdout(&bytes);
+                }
+                Ok((false, bytes)) => {
+                    let _ = crate::executor::write_global_stderr(&bytes);
+                }
+                Err(_) => break,
+            }
         }
     };
     let start = Instant::now();
@@ -163,29 +278,49 @@ pub fn execute(args: &[String]) -> i32 {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                return status
-                    .code()
-                    .unwrap_or_else(|| if opts.preserve { status.code().unwrap_or(0) } else { 128 });
+                for h in pump_join {
+                    let _ = h.join();
+                }
+                drain_pumps(&pump_rx);
+                return status.code().unwrap_or_else(|| {
+                    if opts.preserve {
+                        status.code().unwrap_or(0)
+                    } else {
+                        128
+                    }
+                });
             }
             Ok(None) => {
                 if let Some(d) = deadline {
                     if Instant::now() >= d {
                         let _ = child.kill();
                         let _ = child.wait();
+                        for h in pump_join {
+                            let _ = h.join();
+                        }
+                        drain_pumps(&pump_rx);
                         let used = start.elapsed().as_secs_f64();
-                        eprintln!(
+                        crate::builtins::face_out::err_line(&format!(
                             "[forkless timeout: killed after {used:.1} s (SIGTERM); output above is complete as captured]"
-                        );
+                        ));
                         if opts.verbose {
-                            eprintln!("timeout: sending signal SIGTERM to command {}", opts.cmd[0]);
+                            crate::builtins::face_out::err_line(&format!(
+                                "timeout: sending signal SIGTERM to command {}",
+                                opts.cmd[0]
+                            ));
                         }
                         return 124;
                     }
                 }
+                drain_pumps(&pump_rx);
                 std::thread::sleep(Duration::from_millis(5));
             }
             Err(e) => {
-                eprint!("timeout: wait failed: {e}\n");
+                for h in pump_join {
+                    let _ = h.join();
+                }
+                drain_pumps(&pump_rx);
+                crate::builtins::face_out::err_str(&format!("timeout: wait failed: {e}\n"));
                 return 125;
             }
         }
@@ -198,7 +333,14 @@ mod tests {
 
     #[test]
     fn parses_units_and_opts() {
-        let o = parse(&["-k".into(), "2".into(), "5s".into(), "echo".into(), "hi".into()]).unwrap();
+        let o = parse(&[
+            "-k".into(),
+            "2".into(),
+            "5s".into(),
+            "echo".into(),
+            "hi".into(),
+        ])
+        .unwrap();
         assert_eq!(o.kill_after, Some(Duration::from_secs(2)));
         assert_eq!(o.dur, Duration::from_secs(5));
         assert_eq!(o.cmd, vec!["echo".to_string(), "hi".to_string()]);
@@ -211,6 +353,9 @@ mod tests {
 
     #[test]
     fn missing_command_is_127_face() {
-        assert_eq!(execute(&["1".into(), "definitely-not-a-real-cmd-xyz".into()]), 127);
+        assert_eq!(
+            execute(&["1".into(), "definitely-not-a-real-cmd-xyz".into()]),
+            127
+        );
     }
 }

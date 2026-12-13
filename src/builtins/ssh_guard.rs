@@ -49,7 +49,10 @@ pub fn reroute_args(args: &[String]) -> Option<Vec<String>> {
         if a.starts_with('-') && a.len() > 1 {
             // value-taking options: bail to passthrough (deliberate shape)
             let opt = &a[1..2];
-            if matches!(opt, "o" | "p" | "i" | "l" | "F" | "J" | "W" | "L" | "R" | "D" | "b" | "c" | "e" | "m") {
+            if matches!(
+                opt,
+                "o" | "p" | "i" | "l" | "F" | "J" | "W" | "L" | "R" | "D" | "b" | "c" | "e" | "m"
+            ) {
                 return None;
             }
             i += 1;
@@ -96,7 +99,10 @@ fn resolve_rsh() -> Option<std::path::PathBuf> {
     // through this very binary (`forkless <rsh-path>`), same pattern as
     // fluxling_hook. Existence check on ~/.local/bin/rsh.
     let home = std::env::var("HOME").unwrap_or_default();
-    let p = std::path::PathBuf::from(home).join(".local").join("bin").join("rsh");
+    let p = std::path::PathBuf::from(home)
+        .join(".local")
+        .join("bin")
+        .join("rsh");
     p.exists().then_some(p)
 }
 
@@ -115,15 +121,24 @@ mod tests {
 
     #[test]
     fn foreign_host_passes_through() {
-        let a: Vec<String> = ["example.com", "ls"].iter().map(|s| s.to_string()).collect();
+        let a: Vec<String> = ["example.com", "ls"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(reroute_args(&a), None);
     }
 
     #[test]
     fn deliberate_options_pass_through() {
-        let a: Vec<String> = ["-p", "2222", "pens", "ls"].iter().map(|s| s.to_string()).collect();
+        let a: Vec<String> = ["-p", "2222", "pens", "ls"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(reroute_args(&a), None);
-        let a: Vec<String> = ["-o", "BatchMode=yes", "pens", "ls"].iter().map(|s| s.to_string()).collect();
+        let a: Vec<String> = ["-o", "BatchMode=yes", "pens", "ls"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(reroute_args(&a), None);
     }
 }

@@ -12,21 +12,98 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const CORE: &[&str] = &[
-    "chmod", "chgrp", "chown", "chroot", "cmp", "dd", "dir", "dircolors", "env", "expand",
-    "groups", "id", "kill", "link", "logname", "mkfifo", "mknod", "nice", "numfmt", "pathchk",
-    "pinky", "printenv", "readlink", "realpath", "runcon", "shred", "sort", "stdbuf", "stty",
-    "sync", "test", "true", "false", "unlink", "users", "vdir", "who", "whoami", "yes",
-    "base32", "base64", "basename", "cat", "cksum", "comm", "csplit", "cut", "date", "dirname",
-    "du", "echo", "expr", "factor", "fold", "head", "install", "join", "ln", "md5sum", "nl",
-    "od", "paste", "pr", "ptx", "pwd", "rm", "rmdir", "seq", "sha1sum", "sha224sum",
-    "sha256sum", "sha384sum", "sha512sum", "sleep", "split", "stat", "sum", "tac", "tail",
-    "tee", "touch", "tr", "truncate", "tsort", "uniq", "wc",
+    "chmod",
+    "chgrp",
+    "chown",
+    "chroot",
+    "cmp",
+    "dd",
+    "dir",
+    "dircolors",
+    "env",
+    "expand",
+    "groups",
+    "id",
+    "kill",
+    "link",
+    "logname",
+    "mkfifo",
+    "mknod",
+    "nice",
+    "numfmt",
+    "pathchk",
+    "pinky",
+    "printenv",
+    "readlink",
+    "realpath",
+    "runcon",
+    "shred",
+    "sort",
+    "stdbuf",
+    "stty",
+    "sync",
+    "test",
+    "true",
+    "false",
+    "unlink",
+    "users",
+    "vdir",
+    "who",
+    "whoami",
+    "yes",
+    "base32",
+    "base64",
+    "basename",
+    "cat",
+    "cksum",
+    "comm",
+    "csplit",
+    "cut",
+    "date",
+    "dirname",
+    "du",
+    "echo",
+    "expr",
+    "factor",
+    "fold",
+    "head",
+    "install",
+    "join",
+    "ln",
+    "md5sum",
+    "nl",
+    "od",
+    "paste",
+    "pr",
+    "ptx",
+    "pwd",
+    "rm",
+    "rmdir",
+    "seq",
+    "sha1sum",
+    "sha224sum",
+    "sha256sum",
+    "sha384sum",
+    "sha512sum",
+    "sleep",
+    "split",
+    "stat",
+    "sum",
+    "tac",
+    "tail",
+    "tee",
+    "touch",
+    "tr",
+    "truncate",
+    "tsort",
+    "uniq",
+    "wc",
 ];
 
 const AGENT: &[&str] = &[
-    "diff", "diff3", "patch", "sed", "awk", "gawk", "tar", "gzip", "bzip2", "bunzip2",
-    "bzcat", "file", "ldd", "xxd", "jq", "rsync", "iconv", "which", "tty", "hostid", "locale",
-    "less", "cygpath", "getconf", "find", "xargs", "mktemp", "df",
+    "diff", "diff3", "patch", "sed", "awk", "gawk", "tar", "gzip", "bzip2", "bunzip2", "bzcat",
+    "file", "ldd", "xxd", "jq", "rsync", "iconv", "which", "tty", "hostid", "locale", "less",
+    "cygpath", "getconf", "find", "xargs", "mktemp", "df",
 ];
 
 fn env_or(key: &str, default: &str) -> String {
@@ -35,17 +112,23 @@ fn env_or(key: &str, default: &str) -> String {
 
 pub fn execute(args: &[String]) -> i32 {
     if args.first().map(|s| s.as_str()) != Some("install") {
-        eprintln!("Usage: userland install [--root DIR] [--donor DIR]");
+        crate::builtins::face_out::err_line(&format!("Usage: userland install [--root DIR] [--donor DIR]"));
         return 125;
     }
-    let mut root = PathBuf::from(env_or("FORKLESS_USERLAND_ROOT", r"C:\Program Files\coreutils\bin"));
-    let mut donor = PathBuf::from(env_or("FORKLESS_DONOR_BIN", r"C:\Program Files\Git\usr\bin"));
+    let mut root = PathBuf::from(env_or(
+        "FORKLESS_USERLAND_ROOT",
+        r"C:\Program Files\coreutils\bin",
+    ));
+    let mut donor = PathBuf::from(env_or(
+        "FORKLESS_DONOR_BIN",
+        r"C:\Program Files\Git\usr\bin",
+    ));
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--root" => {
                 let Some(v) = args.get(i + 1) else {
-                    eprintln!("userland: --root requires an argument");
+                    crate::builtins::face_out::err_line(&format!("userland: --root requires an argument"));
                     return 125;
                 };
                 root = PathBuf::from(v);
@@ -53,20 +136,20 @@ pub fn execute(args: &[String]) -> i32 {
             }
             "--donor" => {
                 let Some(v) = args.get(i + 1) else {
-                    eprintln!("userland: --donor requires an argument");
+                    crate::builtins::face_out::err_line(&format!("userland: --donor requires an argument"));
                     return 125;
                 };
                 donor = PathBuf::from(v);
                 i += 2;
             }
             other => {
-                eprintln!("userland: unknown argument '{other}'");
+                crate::builtins::face_out::err_line(&format!("userland: unknown argument '{other}'"));
                 return 125;
             }
         }
     }
     if let Err(e) = std::fs::create_dir_all(&root) {
-        eprintln!("userland: cannot create root {}: {e}", root.display());
+        crate::builtins::face_out::err_line(&format!("userland: cannot create root {}: {e}", root.display()));
         return 1;
     }
     // Runtime DLLs first (owned runtime for the copied exes).
@@ -82,9 +165,9 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
     }
-    println!("DLLs copied: {ndll}");
+    { let s = format!("DLLs copied: {ndll}"); crate::builtins::face_out::out_line(&s); };
     if !donor.exists() {
-        eprintln!("userland: donor not found: {}", donor.display());
+        crate::builtins::face_out::err_line(&format!("userland: donor not found: {}", donor.display()));
         return 1;
     }
     let mut copied: Vec<&str> = Vec::new();
@@ -103,11 +186,28 @@ pub fn execute(args: &[String]) -> i32 {
             absent.push(name);
         }
     }
-    println!("copied: {}", if copied.is_empty() { "(none — nothing newly installed)".into() } else { copied.join(" ") });
-    println!("already present: {} ({})", present.len(), present.join(" "));
-    println!("not in donor: {}", if absent.is_empty() { "(none)".into() } else { absent.join(" ") });
+    println!(
+        "copied: {}",
+        if copied.is_empty() {
+            "(none — nothing newly installed)".into()
+        } else {
+            copied.join(" ")
+        }
+    );
+    { let s = format!("already present: {} ({})", present.len(), present.join(" ")); crate::builtins::face_out::out_line(&s); };
+    println!(
+        "not in donor: {}",
+        if absent.is_empty() {
+            "(none)".into()
+        } else {
+            absent.join(" ")
+        }
+    );
     if copied.is_empty() && present.is_empty() {
-        eprintln!("userland: NOTHING installed and nothing present — donor {} yielded zero binaries", donor.display());
+        eprintln!(
+            "userland: NOTHING installed and nothing present — donor {} yielded zero binaries",
+            donor.display()
+        );
         return 1;
     }
     // Smoke-verify ALL present binaries (kept copies included), not only
@@ -124,11 +224,14 @@ pub fn execute(args: &[String]) -> i32 {
             .unwrap_or(false);
         if !ok {
             bad += 1;
-            eprintln!("userland: smoke FAILED for {name}");
+            crate::builtins::face_out::err_line(&format!("userland: smoke FAILED for {name}"));
         }
     }
     let _ = Path::new("");
-    println!("smoke failures: {bad} (verified {} present+copied)", copied.len() + present.len());
+    println!(
+        "smoke failures: {bad} (verified {} present+copied)",
+        copied.len() + present.len()
+    );
     if bad > 0 || !absent.is_empty() {
         1
     } else {

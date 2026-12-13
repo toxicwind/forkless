@@ -9,14 +9,14 @@ use crate::builtins::face_spec::FACES;
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("doctor — probe every forkless face claim live (FaceSpec registry)");
-        println!("Examples:");
-        println!("  doctor");
-        println!("Exit codes: 0, 1");
+        { let s = format!("doctor — probe every forkless face claim live (FaceSpec registry)"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Examples:"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("  doctor"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Exit codes: 0, 1"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        println!("forkless doctor (executable FaceSpec probes)");
+        { let s = format!("forkless doctor (executable FaceSpec probes)"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     let mut failures = 0;
@@ -24,10 +24,10 @@ pub fn execute(args: &[String]) -> i32 {
     let mut check = |name: &str, ok: bool, detail: &str| {
         cells += 1;
         if ok {
-            println!("PASS {name}");
+            { let s = format!("PASS {name}"); crate::builtins::face_out::out_line(&s); };
         } else {
             failures += 1;
-            println!("FAIL {name}: {detail}");
+            { let s = format!("FAIL {name}: {detail}"); crate::builtins::face_out::out_line(&s); };
         }
     };
     for spec in FACES {
@@ -188,10 +188,10 @@ pub fn execute(args: &[String]) -> i32 {
         "guard incorrectly set in parent (probes must set it per-child only)",
     );
     if failures == 0 {
-        println!("doctor: {} cells, all hold", cells);
+        { let s = format!("doctor: {} cells, all hold", cells); crate::builtins::face_out::out_line(&s); };
         0
     } else {
-        println!("doctor: {} of {} cells FAIL", failures, cells);
+        { let s = format!("doctor: {} of {} cells FAIL", failures, cells); crate::builtins::face_out::out_line(&s); };
         1
     }
 }

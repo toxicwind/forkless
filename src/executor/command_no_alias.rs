@@ -125,6 +125,10 @@ impl Executor {
                 self.exit_code = crate::builtins::pkill::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(CmdPrimarySlot::KillAll) => {
+                self.exit_code = crate::builtins::killall::execute(&cmd.words[1..]);
+                Ok(())
+            }
             Some(CmdPrimarySlot::PsTree) => {
                 self.exit_code = crate::builtins::pstree::execute(&cmd.words[1..]);
                 Ok(())
@@ -137,30 +141,35 @@ impl Executor {
                 self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
                 Ok(())
             }
-            Some(CmdPrimarySlot::Timeout) => {
-                self.exit_code = crate::builtins::timeout::execute(&cmd.words[1..]);
-                Ok(())
-            }
+            Some(CmdPrimarySlot::Timeout) => self.execute_status_builtin(cmd, |s, c| {
+                s.execute_face_command(c, || crate::builtins::timeout::execute(&c.words[1..]))
+            }),
             Some(CmdPrimarySlot::Nohup) => {
-                self.exit_code = crate::builtins::nohup::execute(&cmd.words[1..]);
+                self.exit_code = self.execute_face_command(cmd, || {
+                    crate::builtins::nohup::execute(&cmd.words[1..])
+                })?;
                 Ok(())
             }
             Some(CmdPrimarySlot::Setsid) => {
-                self.exit_code = crate::builtins::setsid::execute(&cmd.words[1..]);
+                self.exit_code = self.execute_face_command(cmd, || {
+                    crate::builtins::setsid::execute(&cmd.words[1..])
+                })?;
                 Ok(())
             }
             Some(CmdPrimarySlot::Head) => {
                 if crate::builtins::head::can_builtin(&cmd.words[1..]) {
-                    self.exit_code = crate::builtins::head::execute(&cmd.words[1..]);
-                    Ok(())
+                    self.execute_status_builtin(cmd, |s, c| {
+                        s.execute_face_command(c, || crate::builtins::head::execute(&c.words[1..]))
+                    })
                 } else {
                     self.execute_external(cmd)
                 }
             }
             Some(CmdPrimarySlot::Tail) => {
                 if crate::builtins::tail::can_execute(&cmd.words[1..]) {
-                    self.exit_code = crate::builtins::tail::execute(&cmd.words[1..]);
-                    Ok(())
+                    self.execute_status_builtin(cmd, |s, c| {
+                        s.execute_face_command(c, || crate::builtins::tail::execute(&c.words[1..]))
+                    })
                 } else {
                     self.execute_external(cmd)
                 }

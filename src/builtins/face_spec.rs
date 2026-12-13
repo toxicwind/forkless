@@ -111,6 +111,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &[],
     },
     FaceSpec {
+        name: "killall",
+        version: "forkless killall (native Windows enumeration)",
+        purpose: "Signal processes by EXACT comm-name match (psmisc semantics; -r for ERE, -e exact-long, -I case-insensitive); default TERM, -<sig>/-s select, signal 0 probes, -v reports on stderr, -q quiet, -w wait-until-gone, -i interactive prompt, -u owner restrict, -l lists signals; exit 0 all delivered / 1 any miss or usage error.",
+        examples: &["killall sleep", "killall -9 -e myapp", "killall -l", "killall -v -w myapp"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1],
+        stands_down_forms: &["-o/-y older/younger-than (no process start time in the ps snapshot)", "-g process-group (no pgid in the ps snapshot)", "-n namespace (no Windows analogue)", "-Z SELinux context (no Windows analogue)"],
+    },
+    FaceSpec {
         name: "pstree",
         version: "forkless pstree (native Windows enumeration)",
         purpose: "Render the process tree from the ps snapshot (orphan roots, identical-leaf compaction, -p pids, -a arguments, -n numeric sort, PID subtree; no-such pid exits 0 silent).",
@@ -188,6 +197,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 12);
+        assert_eq!(FACES.len(), 13);
     }
 }

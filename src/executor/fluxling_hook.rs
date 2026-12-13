@@ -37,6 +37,13 @@ fn hook_depth() -> u32 {
 }
 
 pub fn enabled() -> bool {
+    // Governor lineage supersedes the legacy depth env: a hook-lookup
+    // lease at depth >= 1 in the causal chain means we are already
+    // inside a hook-spawned shell. Depth env kept as compat floor
+    // for parents spawned by pre-governor binaries.
+    if crate::governor::current_lineage().depth >= 1 {
+        return false;
+    }
     if hook_depth() >= 1 {
         return false;
     }
@@ -97,17 +104,29 @@ PY\n"
         }
         None => Command::new("rsh"),
     };
-    // Re-entry guard: the spawned inner shell must never re-trigger
-    // this hook (see hook_depth). Depth 0 parent -> 1 child; the
-    // child's enabled() then returns false and failures inside it
-    // take the plain 127 path.
-    cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", (hook_depth() + 1).to_string());
+    // Governor lease (mutated plan): the hook spawn propagates a
+    // causal lineage token; admission denies chaining outright
+    // (HookLookup depth cap 1 + cycle check), so the inner shell's
+    // own failed lookups take the plain 127 path. Legacy depth env
+    // written alongside for pre-governor parent/child pairs.
+    let lineage = crate::governor::current_lineage();
+    let lease = match crate::governor::admit(
+        crate::governor::SpawnKind::HookLookup,
+        "rsh-suggest",
+        &lineage,
+    ) {
+        Ok(lease) => lease,
+        Err(_) => return Vec::new(),
+    };
+    cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", lease.depth().to_string());
     let out = cmd
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .and_then(|mut child| {
+            crate::governor::mark_executed(&lease);
             use std::io::Write;
             if let Some(mut stdin) = child.stdin.take() {
                 let _ = stdin.write_all(script.as_bytes());

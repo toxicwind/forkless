@@ -9,7 +9,9 @@
 use crate::builtins::head::{can_builtin, parse};
 
 pub fn can_execute(args: &[String]) -> bool {
-    if args.iter().any(|a| a.starts_with("-f") || a.starts_with("-F") || a == "--follow" || a.starts_with("--follow")) {
+    if args.iter().any(|a| {
+        a.starts_with("-f") || a.starts_with("-F") || a == "--follow" || a.starts_with("--follow")
+    }) {
         return false;
     }
     can_builtin(args)
@@ -17,30 +19,40 @@ pub fn can_execute(args: &[String]) -> bool {
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("tail").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("tail").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("tail").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("tail").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--help") {
-        println!("Usage: tail [OPTION]... [FILE]...");
-        println!("Print the last 10 lines of each FILE to standard output.");
-        println!("With no FILE, or when FILE is -, read standard input.");
-        println!("  -n, --lines=[-]NUM   output the last NUM lines instead of the last 10");
-        println!("  -f, --follow[=NAME]  output appended data as the file grows (external)");
-        println!("      --help     display this help and exit");
-        println!("      --version  output version information and exit");
-        println!("Forkless note: Reflex labelled-cut face (marker first, then last N lines).");
+        { let s = format!("Usage: tail [OPTION]... [FILE]..."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Print the last 10 lines of each FILE to standard output."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("With no FILE, or when FILE is -, read standard input."); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("  -n, --lines=[-]NUM   output the last NUM lines instead of the last 10"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("  -f, --follow[=NAME]  output appended data as the file grows (external)"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("      --help     display this help and exit"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("      --version  output version information and exit"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Forkless note: Reflex labelled-cut face (marker first, then last N lines)."); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        println!("forkless tail (Reflex labelled-cut face)");
+        { let s = format!("forkless tail (Reflex labelled-cut face)"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     let Some(opts) = parse(args) else {
-        eprintln!("tail: unsupported form (byte count, multiple files, follow, or bad option)");
+        crate::builtins::face_out::err_line(&format!("tail: unsupported form (byte count, multiple files, follow, or bad option)"));
         return 1;
     };
     // Reuse head's streaming runner in tail mode via the shared module:
@@ -53,7 +65,7 @@ pub fn execute(args: &[String]) -> i32 {
         Some(f) if f != "-" => match File::open(f) {
             Ok(fh) => Box::new(BufReader::new(fh)),
             Err(e) => {
-                eprintln!("tail: cannot open '{}' for reading: {e}", f);
+                crate::builtins::face_out::err_line(&format!("tail: cannot open '{}' for reading: {e}", f));
                 return 1;
             }
         },
@@ -78,15 +90,19 @@ pub fn execute(args: &[String]) -> i32 {
                 }
             }
             Err(e) => {
-                eprintln!("tail: read error: {e}");
+                crate::builtins::face_out::err_line(&format!("tail: read error: {e}"));
                 return 1;
             }
         }
     }
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
+    let mut out = crate::builtins::face_out::FaceOut;
     if total > opts.n {
-        let _ = write!(out, "[reflex: {} of {} lines omitted]\n", total - opts.n, total);
+        let _ = write!(
+            out,
+            "[reflex: {} of {} lines omitted]\n",
+            total - opts.n,
+            total
+        );
     }
     for l in &kept {
         let _ = out.write_all(l.as_bytes());
@@ -105,7 +121,10 @@ mod tests {
         let src: Vec<String> = (1..=25).map(|i| format!("line {i}\n")).collect();
         let (kept, marker) = cut(&src, 3, true);
         assert_eq!(kept, vec!["line 23\n", "line 24\n", "line 25\n"]);
-        assert_eq!(marker.as_deref(), Some("[reflex: 22 of 25 lines omitted]\n"));
+        assert_eq!(
+            marker.as_deref(),
+            Some("[reflex: 22 of 25 lines omitted]\n")
+        );
     }
 
     #[test]

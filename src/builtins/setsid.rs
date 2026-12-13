@@ -9,11 +9,21 @@ use std::process::{Command, Stdio};
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("setsid").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("setsid").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("setsid").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("setsid").unwrap()
+            )
+        );
         return 0;
     }
     // Parse ONLY leading setsid flags; everything after the command name
@@ -22,27 +32,37 @@ pub fn execute(args: &[String]) -> i32 {
     let mut i = 0usize;
     while i < args.len() {
         match args[i].as_str() {
-            "-w" | "--wait" => { wait = true; i += 1; }
-            "-f" | "--fork" => { i += 1; } // detached face already forks-equivalent
-            "-c" | "--ctty" => { i += 2; } // consumes its argument; no ctty on Windows face
-            "--" => { i += 1; break; }
+            "-w" | "--wait" => {
+                wait = true;
+                i += 1;
+            }
+            "-f" | "--fork" => {
+                i += 1;
+            } // detached face already forks-equivalent
+            "-c" | "--ctty" => {
+                i += 2;
+            } // consumes its argument; no ctty on Windows face
+            "--" => {
+                i += 1;
+                break;
+            }
             "-h" | "--help" => {
-                println!("Usage: setsid [options] <program> [arguments...]");
-                println!("Run a program in a new session.");
-                println!("  -w, --wait     wait for the execution of the program to end1");
-                println!("  -f, --fork     always fork (no-op: detached face)");
-                println!("  -c, --ctty     set the controlling terminal (no-op on Windows)");
-                println!("  -h, --help     display this help and exit");
-                println!("  -V, --version  output version information and exit");
+                { let s = format!("Usage: setsid [options] <program> [arguments...]"); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("Run a program in a new session."); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("  -w, --wait     wait for the execution of the program to end1"); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("  -f, --fork     always fork (no-op: detached face)"); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("  -c, --ctty     set the controlling terminal (no-op on Windows)"); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("  -h, --help     display this help and exit"); crate::builtins::face_out::out_line(&s); };
+                { let s = format!("  -V, --version  output version information and exit"); crate::builtins::face_out::out_line(&s); };
                 return 0;
             }
             "-V" | "--version" => {
-                println!("forkless setsid (LLM-labelled GNU-compatible)");
+                { let s = format!("forkless setsid (LLM-labelled GNU-compatible)"); crate::builtins::face_out::out_line(&s); };
                 return 0;
             }
             other if other.starts_with('-') && other.len() > 1 => {
-                eprintln!("setsid: unrecognized option '{other}'");
-                eprintln!("Try 'setsid --help' for more information.");
+                crate::builtins::face_out::err_line(&format!("setsid: unrecognized option '{other}'"));
+                crate::builtins::face_out::err_line(&format!("Try 'setsid --help' for more information."));
                 return 125;
             }
             _ => break,
@@ -50,8 +70,8 @@ pub fn execute(args: &[String]) -> i32 {
     }
     let cmd: Vec<&String> = args[i..].iter().collect();
     let Some((prog, rest)) = cmd.split_first() else {
-        eprintln!("setsid: missing command operand");
-        eprintln!("Try 'setsid --help' for more information.");
+        crate::builtins::face_out::err_line(&format!("setsid: missing command operand"));
+        crate::builtins::face_out::err_line(&format!("Try 'setsid --help' for more information."));
         return 125;
     };
     let mut c = Command::new(prog.as_str());
@@ -63,7 +83,7 @@ pub fn execute(args: &[String]) -> i32 {
     }
     match c.spawn() {
         Ok(mut child) => {
-            eprintln!("[forkless setsid: pid={}]", child.id());
+            crate::builtins::face_out::err_line(&format!("[forkless setsid: pid={}]", child.id()));
             if wait {
                 match child.wait() {
                     Ok(s) => s.code().unwrap_or(0),
@@ -74,11 +94,11 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("setsid: failed to run command '{prog}': No such file or directory");
+            crate::builtins::face_out::err_line(&format!("setsid: failed to run command '{prog}': No such file or directory"));
             127
         }
         Err(e) => {
-            eprintln!("setsid: failed to run command '{prog}': {e}");
+            crate::builtins::face_out::err_line(&format!("setsid: failed to run command '{prog}': {e}"));
             126
         }
     }

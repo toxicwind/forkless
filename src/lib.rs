@@ -14,6 +14,7 @@ pub mod console_readline;
 pub(crate) mod debugger;
 pub mod executor;
 pub mod expand;
+pub mod governor;
 #[cfg(any(test, debug_assertions))]
 pub mod fault_injection;
 #[cfg(not(any(test, debug_assertions)))]

@@ -2781,6 +2781,26 @@ pub fn script_zero_word(program: &Path, command_name: Option<&str>) -> String {
 /// shell takes as its script name ($0). Returns `None` when no shell
 /// processor is available and the caller must fall through to a direct
 /// spawn.
+/// Advisory depth signal for shell-wrap nesting (2026-12-13 fork-bomb
+/// incident; demoted 2026-12-13 mutation — see `executor::lineage`):
+/// spawn AUTHORITY is the lineage admission (Job Object ceiling +
+/// effect-metered active/window counts), not this env counter, which a
+/// script can strip and which cannot see breadth fan-out. This counter
+/// remains only as a cheap nesting signal shared with the in-process
+/// direct-script guard.
+/// on Windows `find_shell` answers None, so every shell script runs under a
+/// respawned copy of this binary (`current_shell_processor`). A script that
+/// (transitively) invokes itself — e.g. forkless → `rsh` script → forkless →
+/// `rsh` … under test parallelism — multiplies processes without bound
+/// (observed chain: 228+ identical `forkless.exe …\rsh` processes). Each wrap
+/// therefore increments `FORKLESS_SCRIPT_WRAP_DEPTH` in the child env; at the
+/// cap this returns None and the caller falls through to a direct spawn,
+/// which fails honestly for a text script instead of multiplying. Legitimate
+/// script-in-script nesting is 1–3 deep; 8 leaves headroom for test suites
+/// that nest wrappers (cargo test → shell → script → script).
+pub(crate) const SCRIPT_WRAP_DEPTH_ENV: &str = "FORKLESS_SCRIPT_WRAP_DEPTH";
+pub(crate) const SCRIPT_WRAP_DEPTH_MAX: usize = 8;
+
 pub fn shell_wrapped_command<S: BuildHasher>(
     program: &Path,
     zero_word: &str,
@@ -2790,16 +2810,55 @@ pub fn shell_wrapped_command<S: BuildHasher>(
     if !should_run_with_shell(program) {
         return None;
     }
+    let legacy_depth: usize = env_vars
+        .get(SCRIPT_WRAP_DEPTH_ENV)
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    // Governor lineage (mutated plan): the token in the shell env is
+    // the causal chain; legacy counter remains as compat floor for
+    // children of pre-governor parents. Effective depth is whichever
+    // authority claims more — a child cannot lower its depth by
+    // editing the legacy env alone.
+    let lineage = env_vars
+        .get(crate::governor::GOV_TOKEN_ENV)
+        .and_then(|t| crate::governor::parse_token(t))
+        .unwrap_or_default();
+    let depth = legacy_depth.max(lineage.depth);
+    if depth >= SCRIPT_WRAP_DEPTH_MAX {
+        return None;
+    }
+    if !crate::executor::lineage::admit_spawn("wrap") {
+        return None;
+    }
+    // Admission: cycle check catches wrap loops the counter misses
+    // (a->b->a alternation under the cap). Deny = fall through to
+    // direct spawn, exactly the incumbent cap behavior.
+    let image = program.to_string_lossy().into_owned();
+    let lease = match crate::governor::admit(
+        crate::governor::SpawnKind::ShellWrap,
+        &image,
+        &lineage,
+    ) {
+        Ok(lease) => lease,
+        Err(_) => return None,
+    };
+    let next_depth = lease.depth().to_string();
     if let Some(shell) = find_shell(env_vars) {
         let mut command = Command::new(shell);
         command.arg(zero_word);
+        command.env(SCRIPT_WRAP_DEPTH_ENV, &next_depth);
+        command.env(crate::governor::GOV_TOKEN_ENV, lease.token());
         push_external_args(&mut command, args);
+        crate::governor::mark_executed(&lease);
         return Some((command, true));
     }
     if let Some(shell) = current_shell_processor() {
         let mut command = Command::new(shell);
         command.arg(zero_word);
+        command.env(SCRIPT_WRAP_DEPTH_ENV, &next_depth);
+        command.env(crate::governor::GOV_TOKEN_ENV, lease.token());
         push_external_args(&mut command, args);
+        crate::governor::mark_executed(&lease);
         return Some((command, true));
     }
     None
@@ -5590,6 +5649,38 @@ mod tests {
             shell_path_to_windows("/dev/null", &env),
             PathBuf::from("NUL")
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shell_wrap_depth_circuit_breaker() {
+        // 2026-12-13 fork-bomb incident: each shell wrap increments
+        // FORKLESS_SCRIPT_WRAP_DEPTH in the child env; at the cap the wrap
+        // refuses (None) so a self-invoking script chain fails honestly
+        // instead of multiplying forkless processes without bound.
+        let dir = std::env::temp_dir().join(format!("forkless-wrap-depth-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("temp dir");
+        let program = dir.join("probe-script");
+        fs::write(&program, "echo hi\n").expect("probe script");
+        let mut env: HashMap<String, String> = HashMap::new();
+        let (cmd, _) = shell_wrapped_command(&program, "probe-script", &[], &env)
+            .expect("depth 0 wraps");
+        let child_depth = cmd
+            .get_envs()
+            .find(|(key, _)| *key == SCRIPT_WRAP_DEPTH_ENV)
+            .and_then(|(_, value)| value)
+            .and_then(|value| value.to_str())
+            .map(str::to_string);
+        assert_eq!(child_depth.as_deref(), Some("1"));
+        env.insert(
+            SCRIPT_WRAP_DEPTH_ENV.to_string(),
+            SCRIPT_WRAP_DEPTH_MAX.to_string(),
+        );
+        assert!(
+            shell_wrapped_command(&program, "probe-script", &[], &env).is_none(),
+            "depth at cap refuses the wrap"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]

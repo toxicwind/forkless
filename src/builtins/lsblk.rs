@@ -9,40 +9,62 @@
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("lsblk").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("lsblk").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("lsblk").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("lsblk").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version") {
-        println!("forkless lsblk (native Windows enumeration)");
+        { let s = format!("forkless lsblk (native Windows enumeration)"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("Usage: lsblk [-o COLUMNS] [DEVICE...]");
-        println!("Columns: NAME SIZE TYPE FSTYPE LABEL MOUNTPOINTS");
+        { let s = format!("Usage: lsblk [-o COLUMNS] [DEVICE...]"); crate::builtins::face_out::out_line(&s); };
+        { let s = format!("Columns: NAME SIZE TYPE FSTYPE LABEL MOUNTPOINTS"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     // Parse -o COLUMNS (comma list, subset validated GNU-style).
-    let mut cols: Vec<String> = vec!["NAME".into(), "SIZE".into(), "TYPE".into(), "FSTYPE".into(), "LABEL".into()];
+    let mut cols: Vec<String> = vec![
+        "NAME".into(),
+        "SIZE".into(),
+        "TYPE".into(),
+        "FSTYPE".into(),
+        "LABEL".into(),
+    ];
     let mut i = 0;
     let mut devices: Vec<String> = Vec::new();
     while i < args.len() {
         let a = &args[i];
         if a == "-o" {
             let Some(v) = args.get(i + 1) else {
-                eprintln!("lsblk: option requires an argument -- 'o'");
+                crate::builtins::face_out::err_line(&format!("lsblk: option requires an argument -- 'o'"));
                 return 1;
             };
-            cols = v.split(',').map(|s| s.trim().to_ascii_uppercase()).collect();
+            cols = v
+                .split(',')
+                .map(|s| s.trim().to_ascii_uppercase())
+                .collect();
             i += 2;
         } else if let Some(v) = a.strip_prefix("-o") {
-            cols = v.split(',').map(|s| s.trim().to_ascii_uppercase()).collect();
+            cols = v
+                .split(',')
+                .map(|s| s.trim().to_ascii_uppercase())
+                .collect();
             i += 1;
         } else if a.starts_with('-') {
-            eprintln!("lsblk: unknown option '{a}'");
+            crate::builtins::face_out::err_line(&format!("lsblk: unknown option '{a}'"));
             return 1;
         } else {
             devices.push(a.clone());
@@ -50,14 +72,17 @@ pub fn execute(args: &[String]) -> i32 {
         }
     }
     for c in &cols {
-        if !matches!(c.as_str(), "NAME" | "SIZE" | "TYPE" | "FSTYPE" | "LABEL" | "MOUNTPOINTS" | "UUID") {
-            eprintln!("lsblk: unknown column: {c}");
+        if !matches!(
+            c.as_str(),
+            "NAME" | "SIZE" | "TYPE" | "FSTYPE" | "LABEL" | "MOUNTPOINTS" | "UUID"
+        ) {
+            crate::builtins::face_out::err_line(&format!("lsblk: unknown column: {c}"));
             return 1;
         }
     }
     let rows = enumerate();
     if rows.is_empty() {
-        eprintln!("lsblk: no block devices enumerated");
+        crate::builtins::face_out::err_line(&format!("lsblk: no block devices enumerated"));
         return 1;
     }
     // Device operands normalize: `C`, `C:`, `C:\`, `C:/` all mean drive C:.
@@ -70,13 +95,13 @@ pub fn execute(args: &[String]) -> i32 {
     for w in &wanted {
         let hit = rows.iter().any(|(name, ..)| norm_dev(name) == *w);
         if !hit {
-            eprintln!("lsblk: unknown device: {w}");
+            crate::builtins::face_out::err_line(&format!("lsblk: unknown device: {w}"));
             return 1;
         }
     }
     let filter = move |name: &str| wanted.is_empty() || wanted.iter().any(|w| norm_dev(name) == *w);
     // Header
-    println!("{}", cols.join("  "));
+    { let s = format!("{}", cols.join("  ")); crate::builtins::face_out::out_line(&s); };
     for (name, size, typ, fstype, label, mount, uuid) in &rows {
         if !filter(name) {
             continue;
@@ -94,7 +119,7 @@ pub fn execute(args: &[String]) -> i32 {
                 _ => String::new(),
             })
             .collect();
-        println!("{}", vals.join("  "));
+        { let s = format!("{}", vals.join("  ")); crate::builtins::face_out::out_line(&s); };
     }
     0
 }
@@ -119,7 +144,10 @@ fn drive_type(letter: u8) -> u32 {
     extern "system" {
         fn GetDriveTypeW(lp_root_path_name: *const u16) -> u32;
     }
-    let root: Vec<u16> = format!("{}:\\\\", letter as char).encode_utf16().chain(std::iter::once(0)).collect();
+    let root: Vec<u16> = format!("{}:\\\\", letter as char)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
     unsafe { GetDriveTypeW(root.as_ptr()) }
 }
 
@@ -137,7 +165,10 @@ fn volume_label(letter: u8) -> (String, String, String) {
             n_file_system_name_size: u32,
         ) -> i32;
     }
-    let root: Vec<u16> = format!("{}:\\\\", letter as char).encode_utf16().chain(std::iter::once(0)).collect();
+    let root: Vec<u16> = format!("{}:\\\\", letter as char)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
     let mut name_buf = vec![0u16; 262];
     let mut fs_buf = vec![0u16; 64];
     let mut serial: u32 = 0;
@@ -160,7 +191,11 @@ fn volume_label(letter: u8) -> (String, String, String) {
         let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
         String::from_utf16_lossy(&buf[..end])
     };
-    (dec(&name_buf), dec(&fs_buf), format!("{:04X}-{:04X}", serial >> 16, serial & 0xFFFF))
+    (
+        dec(&name_buf),
+        dec(&fs_buf),
+        format!("{:04X}-{:04X}", serial >> 16, serial & 0xFFFF),
+    )
 }
 
 fn enumerate() -> Vec<(String, String, String, String, String, String, String)> {
@@ -169,7 +204,9 @@ fn enumerate() -> Vec<(String, String, String, String, String, String, String)> 
     {
         for letter in b'A'..=b'Z' {
             let root = format!("{}:\\", letter as char);
-            let Ok(md) = std::fs::metadata(&root) else { continue };
+            let Ok(md) = std::fs::metadata(&root) else {
+                continue;
+            };
             let _ = md;
             let dt = drive_type(letter);
             if dt == 0 || dt == 1 {
@@ -197,7 +234,15 @@ fn enumerate() -> Vec<(String, String, String, String, String, String, String)> 
     }
     #[cfg(not(windows))]
     {
-        rows.push(("sda".into(), String::new(), "disk".into(), String::new(), String::new(), String::new(), String::new()));
+        rows.push((
+            "sda".into(),
+            String::new(),
+            "disk".into(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ));
     }
     rows
 }
@@ -214,9 +259,8 @@ fn free_space(root: &str) -> Option<u64> {
     }
     let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
     let (mut total, mut free) = (0u64, 0u64);
-    let ok = unsafe {
-        GetDiskFreeSpaceExW(wide.as_ptr(), std::ptr::null_mut(), &mut total, &mut free)
-    };
+    let ok =
+        unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), std::ptr::null_mut(), &mut total, &mut free) };
     (ok != 0 && total > 0).then_some(total)
 }
 

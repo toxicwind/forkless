@@ -14,32 +14,46 @@ use std::process::{Command, Stdio};
 
 pub fn execute(args: &[String]) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{}", crate::builtins::face_spec::help_text(crate::builtins::face_spec::by_name("nohup").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::help_text(
+                crate::builtins::face_spec::by_name("nohup").unwrap()
+            )
+        );
         return 0;
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        print!("{}", crate::builtins::face_spec::version_text(crate::builtins::face_spec::by_name("nohup").unwrap()));
+        print!(
+            "{}",
+            crate::builtins::face_spec::version_text(
+                crate::builtins::face_spec::by_name("nohup").unwrap()
+            )
+        );
         return 0;
     }
     let foreground = args.iter().any(|a| a == "--foreground");
     let cmd: Vec<&String> = args.iter().filter(|a| *a != "--foreground").collect();
     let Some((prog, rest)) = cmd.split_first() else {
-        eprintln!("Usage: nohup [--foreground] COMMAND [ARG]...");
+        crate::builtins::face_out::err_line(&format!("Usage: nohup [--foreground] COMMAND [ARG]..."));
         return 125;
     };
     if *prog == "--help" {
-        println!("Usage: nohup [--foreground] COMMAND [ARG]...");
+        { let s = format!("Usage: nohup [--foreground] COMMAND [ARG]..."); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     if *prog == "--version" {
-        println!("forkless nohup (LLM-labelled GNU-compatible)");
+        { let s = format!("forkless nohup (LLM-labelled GNU-compatible)"); crate::builtins::face_out::out_line(&s); };
         return 0;
     }
     let to_file = !foreground && std::io::stdout().is_terminal();
     let mut c = Command::new(prog.as_str());
     c.args(rest.iter().map(|s| s.as_str()));
     if to_file {
-        match OpenOptions::new().create(true).append(true).open("nohup.out") {
+        match OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("nohup.out")
+        {
             Ok(f) => {
                 match f.try_clone() {
                     Ok(f2) => {
@@ -62,7 +76,7 @@ pub fn execute(args: &[String]) -> i32 {
     }
     match c.spawn() {
         Ok(mut child) => {
-            eprintln!("[forkless nohup: pid={}]", child.id());
+            crate::builtins::face_out::err_line(&format!("[forkless nohup: pid={}]", child.id()));
             if foreground {
                 match child.wait() {
                     Ok(s) => s.code().unwrap_or(0),
@@ -73,11 +87,11 @@ pub fn execute(args: &[String]) -> i32 {
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("nohup: failed to run command '{prog}': No such file or directory");
+            crate::builtins::face_out::err_line(&format!("nohup: failed to run command '{prog}': No such file or directory"));
             127
         }
         Err(e) => {
-            eprintln!("nohup: failed to run command '{prog}': {e}");
+            crate::builtins::face_out::err_line(&format!("nohup: failed to run command '{prog}': {e}"));
             126
         }
     }

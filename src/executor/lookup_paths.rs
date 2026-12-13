@@ -263,16 +263,19 @@ impl Executor {
     /// no `sudo` builtin, `command -v sudo` finds /usr/bin/sudo).
     #[cfg(windows)]
     pub(in crate::executor) fn routes_as_builtin(&self, name: &str) -> bool {
-        is_shell_builtin_name(name) || (name == "sudo" && self.elevation_handler.is_some())
+        is_shell_builtin_name(name)
+            || (name == "sudo" && self.elevation_handler.is_some())
+            || crate::builtins::face_spec::by_name(name).is_some()
     }
 
     /// Non-Windows routing: there is no host-capability `sudo` builtin off
     /// Windows (the elevation machinery is `#[cfg(windows)]` throughout),
-    /// so a name routes as a builtin iff the pure table says so.
+    /// so a name routes as a builtin iff the pure table (or the FaceSpec
+    /// emulated-external registry) says so.
     #[cfg(not(windows))]
     pub(in crate::executor) fn routes_as_builtin(&self, name: &str) -> bool {
         let _ = self;
-        is_shell_builtin_name(name)
+        is_shell_builtin_name(name) || crate::builtins::face_spec::by_name(name).is_some()
     }
 
     pub(in crate::executor) fn command_paths(&self, name: &str, force_path: bool) -> Vec<String> {

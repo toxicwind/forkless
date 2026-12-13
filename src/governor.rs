@@ -1,0 +1,635 @@
+//! Spawn governor — the agentic-runtime contract for every process this
+//! shell creates (mutated plan 2026-12-13; see
+//! docs/governor-mutation-2026-12-13.md).
+//!
+//! Why this exists (the 2008 shape it replaces): the previous guards
+//! were per-symptom env-var counters (FORKLESS_FLUXLING_HOOK_DEPTH,
+//! FORKLESS_SCRIPT_WRAP_DEPTH) — ambient, spoofable, resettable by any
+//! child, and blind to in-process re-entry. December-2026 agentic
+//! governance work converges on a different shape: typed bounded
+//! actions (arXiv:2612.11301), causally-linked event provenance
+//! (arXiv:2612.07772 Plasmod), claim leases (arXiv:2612.16914
+//! StackEvolve), and presence/propagation/execution as distinct,
+//! separately-metered phases (arXiv:2612.04649). This module is that
+//! shape at shell scale:
+//!
+//! - Every spawn funnel (external exec, internal pipeline stage,
+//!   shell-wrap respawn, suggestion-hook lookup, ENOEXEC in-process
+//!   re-entry) must first obtain a LEASE via [`admit`].
+//! - A lease carries a lineage token: depth + a hash chain of the
+//!   causal parent events. The token travels in the child env
+//!   (FORKLESS_GOV_TOKEN) — depth counters alone are deprecated.
+//! - Admission denies on: depth cap per budget class, causal CYCLE
+//!   (the same (kind, image) event repeating in the ancestor chain —
+//!   the signature of both the 228-deep fluxling self-spawn and the
+//!   `"$0"` in-process recursion), or pacemaker budget exhaustion.
+//! - Phases are metered separately: a request that is present but
+//!   never propagated, or propagated but never executed, is visible
+//!   in [`stats`] — execution without propagation is impossible by
+//!   construction (the lease is the only path to spawn).
+//! - The governor optionally appends every event as one JSON line to
+//!   FORKLESS_GOV_LEDGER (the swarm-visible heartbeat: tail it from
+//!   squawk/rig tooling; counts are the pacemaker's public face).
+//!
+//! The governor never kills. Reaping by recorded lease lineage is the
+//! operator/host's job; the governor's job is to make unbounded
+//! multiplication unrepresentable.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Lineage token env carried into every spawned child. Format:
+/// `v1:<depth>:<head-event-hash-hex>:<ancestor-hash-csv-u64>`
+/// (ancestor hashes, most-recent last, capped at [`CHAIN_CAP`]).
+pub const GOV_TOKEN_ENV: &str = "FORKLESS_GOV_TOKEN";
+/// Legacy depth envs (kept readable for mixed-version lineages during
+/// the mutation window; governor-issued tokens supersede them).
+pub const LEGACY_HOOK_DEPTH_ENV: &str = "FORKLESS_FLUXLING_HOOK_DEPTH";
+pub const LEGACY_WRAP_DEPTH_ENV: &str = "FORKLESS_SCRIPT_WRAP_DEPTH";
+/// Optional JSONL causal-event ledger path (swarm heartbeat surface).
+pub const GOV_LEDGER_ENV: &str = "FORKLESS_GOV_LEDGER";
+
+/// Ancestor hashes retained in the token chain.
+const CHAIN_CAP: usize = 8;
+/// Hard lineage depth ceiling for re-entry classes (matches the
+/// incumbent wrap cap; budget classes may lower it).
+const HARD_DEPTH_CAP: usize = 8;
+
+/// What is being spawned. Each funnel declares its class; classes
+/// carry different depth caps and pacemaker weights.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpawnKind {
+    /// A normal external command.
+    External,
+    /// An internal pipeline stage (the shell re-entered as a filter).
+    InternalStage,
+    /// Shell-script respawn through a shell processor (wrap path).
+    ShellWrap,
+    /// Suggestion-hook broker lookup (fluxling).
+    HookLookup,
+    /// ENOEXEC in-process re-entry as a fresh shell (same pid!).
+    EnoexecReentry,
+}
+
+impl SpawnKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpawnKind::External => "external",
+            SpawnKind::InternalStage => "internal-stage",
+            SpawnKind::ShellWrap => "shell-wrap",
+            SpawnKind::HookLookup => "hook-lookup",
+            SpawnKind::EnoexecReentry => "enoexec-reentry",
+        }
+    }
+    /// Depth ceiling for this class (lineage depth of the child).
+    fn depth_cap(self) -> usize {
+        match self {
+            // The hook may never chain: parent lookup -> child is the
+            // whole legitimate shape (the 228-chain was depth 228).
+            SpawnKind::HookLookup => 1,
+            // In-process re-entry: a script may legitimately be run by
+            // an ENOEXEC shell which itself ENOEXECs a nested script
+            // once or twice; self-recursion repeats the image and is
+            // caught as a cycle long before the cap.
+            SpawnKind::EnoexecReentry => 4,
+            SpawnKind::ShellWrap => HARD_DEPTH_CAP,
+            SpawnKind::External | SpawnKind::InternalStage => HARD_DEPTH_CAP,
+        }
+    }
+    /// Pacemaker weight (spawn tokens consumed per admission).
+    fn weight(self) -> u64 {
+        match self {
+            SpawnKind::HookLookup => 4,
+            SpawnKind::EnoexecReentry => 2,
+            SpawnKind::ShellWrap | SpawnKind::InternalStage => 2,
+            SpawnKind::External => 1,
+        }
+    }
+    /// Re-entry classes participate in cycle detection (same image
+    /// repeating in the ancestor chain = self-spawn signature).
+    fn cycle_checked(self) -> bool {
+        matches!(
+            self,
+            SpawnKind::HookLookup
+                | SpawnKind::ShellWrap
+                | SpawnKind::EnoexecReentry
+                | SpawnKind::InternalStage
+        )
+    }
+}
+
+/// Why an admission was refused. Typed, never a bare string: callers
+/// render it, the swarm ledger records it verbatim.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DenyReason {
+    /// Causal cycle: (kind, image) already an ancestor event.
+    Cycle { kind: &'static str, image: String },
+    /// Lineage depth would exceed the class cap.
+    DepthCap {
+        kind: &'static str,
+        depth: usize,
+        cap: usize,
+    },
+    /// Pacemaker token bucket empty (swarm-wide spawn-rate shaping).
+    BudgetExhausted { kind: &'static str },
+    /// Governor disabled by FORKLESS_NO_GOVERNOR (escape hatch for
+    /// embedders; the env is read once, deliberately — a child cannot
+    /// toggle its own governor mid-lineage by editing its env copy
+    /// after first admission... it CAN, which is why this is an
+    /// embedder opt-out, not a runtime control).
+    Disabled,
+}
+
+impl DenyReason {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            DenyReason::Cycle { .. } => "cycle",
+            DenyReason::DepthCap { .. } => "depth-cap",
+            DenyReason::BudgetExhausted { .. } => "budget-exhausted",
+            DenyReason::Disabled => "disabled",
+        }
+    }
+}
+
+/// A granted spawn lease. The child's lineage token is
+/// `lease.token()`; event hash chains every admission to its causal
+/// parent (Plasmod-shaped: events, not counters).
+#[derive(Debug, Clone)]
+pub struct Lease {
+    pub seq: u64,
+    pub kind: SpawnKind,
+    pub image: String,
+    pub depth: usize,
+    pub event_hash: u64,
+    ancestors: Vec<u64>,
+    ancestor_images: Vec<String>,
+}
+
+fn image_hash(image: &str) -> u64 {
+    fnv1a(image.as_bytes(), 0x9e37_79b9_7f4a_7c15)
+}
+
+impl Lease {
+    /// Token value for FORKLESS_GOV_TOKEN in the child env.
+    /// `v1:<depth>:<head>:<eventhash.imagehash,eventhash.imagehash,...>`
+    /// — image hashes let a descendant detect causal cycles
+    /// (a->b->a) across process boundaries without a shared registry.
+    pub fn token(&self) -> String {
+        let mut pairs: Vec<(u64, u64)> = self
+            .ancestors
+            .iter()
+            .cloned()
+            .zip(self.ancestor_images.iter().map(|i| image_hash(i)))
+            .collect();
+        pairs.push((self.event_hash, image_hash(&self.image)));
+        if pairs.len() > CHAIN_CAP {
+            pairs.drain(..pairs.len() - CHAIN_CAP);
+        }
+        let csv = pairs
+            .iter()
+            .map(|(h, ih)| format!("{h}.{ih}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!("v1:{}:{}:{}", self.depth, self.event_hash, csv)
+    }
+    /// Legacy-compatible depth (old binaries in the chain read the
+    /// depth envs; the governor writes both during the window).
+    pub fn depth(&self) -> usize {
+        self.depth
+    }
+}
+
+/// Parsed lineage carried by an incoming token (ours or a legacy
+/// env depth from a mixed-version ancestor).
+#[derive(Debug, Clone, Default)]
+pub struct Lineage {
+    pub depth: usize,
+    pub head_hash: u64,
+    pub ancestors: Vec<u64>,
+    pub ancestor_images: Vec<String>,
+}
+
+fn fnv1a(bytes: &[u8], mut hash: u64) -> u64 {
+    const PRIME: u64 = 0x100_0000_01b3;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(PRIME);
+    }
+    hash
+}
+
+fn event_hash(parent_hash: u64, kind: SpawnKind, image: &str, seq: u64) -> u64 {
+    let mut h = fnv1a(b"forkless-gov-v1", 0xcbf2_9ce4_8422_2325);
+    h = fnv1a(&parent_hash.to_le_bytes(), h);
+    h = fnv1a(kind.as_str().as_bytes(), h);
+    h = fnv1a(image.as_bytes(), h);
+    fnv1a(&seq.to_le_bytes(), h)
+}
+
+thread_local! {
+    /// In-process lineage stack: ENOEXEC re-entry never crosses a
+    /// process boundary, so the env token alone cannot advance the
+    /// chain (the shell env map and the process env diverge). The
+    /// stack top is the live parent for the next admission.
+    static LINEAGE_STACK: std::cell::RefCell<Vec<Lease>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Push a lease as the live in-process parent (ENOEXEC re-entry).
+pub fn push_current(lease: Lease) {
+    LINEAGE_STACK.with(|s| s.borrow_mut().push(lease));
+}
+
+/// Pop the live in-process parent after re-entry completes.
+pub fn pop_current() {
+    LINEAGE_STACK.with(|s| {
+        s.borrow_mut().pop();
+    });
+}
+
+fn stack_lineage() -> Option<Lineage> {
+    LINEAGE_STACK.with(|s| {
+        let stack = s.borrow();
+        stack.last().map(|top| {
+            let mut ancestors = top.ancestors.clone();
+            ancestors.push(top.event_hash);
+            let mut ancestor_images = top.ancestor_images.clone();
+            ancestor_images.push(top.image.clone());
+            Lineage {
+                depth: top.depth,
+                head_hash: top.event_hash,
+                ancestors,
+                ancestor_images,
+            }
+        })
+    })
+}
+
+/// Read the current process lineage: in-process stack first (live
+/// re-entry chain), governor token env second, legacy depth envs as
+/// a compat floor.
+pub fn current_lineage() -> Lineage {
+    if let Some(lin) = stack_lineage() {
+        return lin;
+    }
+    if let Ok(token) = std::env::var(GOV_TOKEN_ENV) {
+        if let Some(lin) = parse_token(&token) {
+            return lin;
+        }
+    }
+    let legacy = [LEGACY_HOOK_DEPTH_ENV, LEGACY_WRAP_DEPTH_ENV]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .filter_map(|v| v.trim().parse::<usize>().ok())
+        .max()
+        .unwrap_or(0);
+    Lineage {
+        depth: legacy,
+        ..Lineage::default()
+    }
+}
+
+pub fn parse_token(token: &str) -> Option<Lineage> {
+    let mut it = token.splitn(4, ':');
+    if it.next()? != "v1" {
+        return None;
+    }
+    let depth: usize = it.next()?.parse().ok()?;
+    let head_hash: u64 = it.next()?.parse().ok()?;
+    let csv = it.next().unwrap_or("");
+    let mut ancestors: Vec<u64> = Vec::new();
+    let mut ancestor_images: Vec<String> = Vec::new();
+    if !csv.is_empty() {
+        for entry in csv.split(',') {
+            // v1 pair form `eventhash.imagehash`; bare hash (legacy
+            // intra-window tokens) keeps the hash, image unknown.
+            if let Some((h, ih)) = entry.split_once('.') {
+                if let (Ok(hv), Ok(ihv)) = (h.parse::<u64>(), ih.parse::<u64>()) {
+                    ancestors.push(hv);
+                    ancestor_images.push(format!("#{ihv}"));
+                }
+            } else if let Ok(hv) = entry.parse::<u64>() {
+                ancestors.push(hv);
+            }
+        }
+    }
+    Some(Lineage {
+        depth,
+        head_hash,
+        ancestors,
+        ancestor_images,
+    })
+}
+
+#[derive(Debug, Default)]
+struct State {
+    seq: u64,
+    // (seq, event_hash) -> executed marker. Keyed by the pair, never
+    // seq alone: seq is only unique within one governor lifetime, so
+    // a bare-seq key collides across resets (the phases-test race
+    // that exposed this — a sibling lease's executed-mark suppressed
+    // an unrelated lease's count).
+    present: HashMap<(u64, u64), i64>,
+    requested: u64,
+    propagated: u64,
+    executed: u64,
+    denied_cycle: u64,
+    denied_depth: u64,
+    denied_budget: u64,
+    // Ancestor image chain for THIS process (event hash -> image), so
+    // cycle detection works in-process without env traffic.
+    images_by_hash: HashMap<u64, String>,
+    // Pacemaker: simple leaky bucket (tokens, last refill ms).
+    bucket_tokens: i64,
+    bucket_last_ms: u64,
+}
+
+fn state() -> std::sync::MutexGuard<'static, State> {
+    static STATE: std::sync::OnceLock<Mutex<State>> = std::sync::OnceLock::new();
+    let m = STATE.get_or_init(|| {
+        Mutex::new(State {
+            bucket_tokens: BUCKET_CAPACITY,
+            ..State::default()
+        })
+    });
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Pacemaker parameters: burst + sustained rate across ALL classes in
+/// this process lineage (the swarm daemon phase-2 makes the bucket
+/// host-wide; in-process is the honest slice-1 shape).
+const BUCKET_CAPACITY: i64 = 256;
+const BUCKET_REFILL_PER_SEC: i64 = 64;
+
+fn pacemaker_admit(st: &mut State, weight: u64) -> bool {
+    let now = now_ms();
+    if st.bucket_last_ms == 0 {
+        st.bucket_tokens = BUCKET_CAPACITY;
+        st.bucket_last_ms = now;
+    }
+    let elapsed_ms = now.saturating_sub(st.bucket_last_ms);
+    if elapsed_ms > 0 {
+        let refill = (elapsed_ms as i64 * BUCKET_REFILL_PER_SEC) / 1000;
+        if refill > 0 {
+            st.bucket_tokens = (st.bucket_tokens + refill).min(BUCKET_CAPACITY);
+            st.bucket_last_ms = now;
+        }
+    }
+    if st.bucket_tokens >= weight as i64 {
+        st.bucket_tokens -= weight as i64;
+        true
+    } else {
+        false
+    }
+}
+
+fn ledger_append(line: &str) {
+    if let Ok(path) = std::env::var(GOV_LEDGER_ENV) {
+        if !path.is_empty() {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                let _ = writeln!(f, "{line}");
+            }
+        }
+    }
+}
+
+fn governor_disabled() -> bool {
+    std::env::var_os("FORKLESS_NO_GOVERNOR").is_some()
+}
+
+/// Phase 1+2 admission: record presence, propagate (or deny) a lease
+/// for spawning `image` of `kind` under `parent` lineage. On success
+/// the caller MUST set the child env from the lease (`token()` plus
+/// the legacy depth env for the compat window) and call
+/// [`mark_executed`] once the child actually exists (spawn succeeded
+/// or in-process re-entry begins) — execution without propagation is
+/// unrepresentable because there is no other admission path.
+pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
+    let mut st = state();
+    st.requested += 1;
+    if governor_disabled() {
+        st.denied_budget += 1;
+        ledger_append(&format!(
+            "{{\"event\":\"deny\",\"reason\":\"disabled\",\"kind\":\"{}\" }}",
+            kind.as_str()
+        ));
+        return Err(DenyReason::Disabled);
+    }
+    let depth = parent.depth + 1;
+    if depth > kind.depth_cap() {
+        st.denied_depth += 1;
+        ledger_append(&format!(
+            "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"{}\",\"depth\":{},\"cap\":{}}}",
+            kind.as_str(),
+            depth,
+            kind.depth_cap()
+        ));
+        return Err(DenyReason::DepthCap {
+            kind: kind.as_str(),
+            depth,
+            cap: kind.depth_cap(),
+        });
+    }
+    if kind.cycle_checked() {
+        // Ancestors by hash (env token) + this process's registry.
+        let mut ancestor_hashes: Vec<u64> = parent.ancestors.clone();
+        if parent.head_hash != 0 {
+            ancestor_hashes.push(parent.head_hash);
+        }
+        let this_image_hash = image_hash(image);
+        let is_cycle = ancestor_hashes
+            .iter()
+            .any(|h| st.images_by_hash.get(h).is_some_and(|img| img == image))
+            || parent
+                .ancestor_images
+                .iter()
+                .any(|img| img == image || img == &format!("#{this_image_hash}"));
+        if is_cycle {
+            st.denied_cycle += 1;
+            ledger_append(&format!(
+                "{{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{}}}",
+                kind.as_str(),
+                image.replace('\\', "\\\\").replace('"', "\\\""),
+                depth
+            ));
+            return Err(DenyReason::Cycle {
+                kind: kind.as_str(),
+                image: image.to_string(),
+            });
+        }
+    }
+    if !pacemaker_admit(&mut st, kind.weight()) {
+        st.denied_budget += 1;
+        ledger_append(&format!(
+            "{{\"event\":\"deny\",\"reason\":\"budget-exhausted\",\"kind\":\"{}\"}}",
+            kind.as_str()
+        ));
+        return Err(DenyReason::BudgetExhausted {
+            kind: kind.as_str(),
+        });
+    }
+    st.seq += 1;
+    let seq = st.seq;
+    let hash = event_hash(parent.head_hash, kind, image, seq);
+    st.images_by_hash.insert(hash, image.to_string());
+    st.propagated += 1;
+    let mut ancestors = parent.ancestors.clone();
+    if parent.head_hash != 0 {
+        ancestors.push(parent.head_hash);
+    }
+    let mut ancestor_images = parent.ancestor_images.clone();
+    ancestor_images.push(image.to_string());
+    if ancestors.len() > CHAIN_CAP {
+        ancestors.drain(..ancestors.len() - CHAIN_CAP);
+    }
+    if ancestor_images.len() > CHAIN_CAP {
+        ancestor_images.drain(..ancestor_images.len() - CHAIN_CAP);
+    }
+    ledger_append(&format!(
+        "{{\"event\":\"lease\",\"seq\":{},\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{},\"hash\":{}}}",
+        seq,
+        kind.as_str(),
+        image.replace('\\', "\\\\").replace('"', "\\\""),
+        depth,
+        hash
+    ));
+    Ok(Lease {
+        seq,
+        kind,
+        image: image.to_string(),
+        depth,
+        event_hash: hash,
+        ancestors,
+        ancestor_images,
+    })
+}
+
+/// Phase 3: record that a propagated lease actually executed.
+/// Idempotent per lease seq (double-mark is a no-op).
+pub fn mark_executed(lease: &Lease) {
+    let mut st = state();
+    let already = st.present.insert((lease.seq, lease.event_hash), 1).is_some();
+    if !already {
+        st.executed += 1;
+        ledger_append(&format!(
+            "{{\"event\":\"executed\",\"seq\":{},\"kind\":\"{}\"}}",
+            lease.seq,
+            lease.kind.as_str()
+        ));
+    }
+}
+
+/// Phase counters for status surfaces (`forkless governor` verb,
+/// swarm heartbeat readers). (requested, propagated, executed,
+/// denied_cycle, denied_depth, denied_budget)
+pub fn stats() -> (u64, u64, u64, u64, u64, u64) {
+    let st = state();
+    (
+        st.requested,
+        st.propagated,
+        st.executed,
+        st.denied_cycle,
+        st.denied_depth,
+        st.denied_budget,
+    )
+}
+
+/// Test-only reset of the process governor state.
+#[cfg(test)]
+pub fn reset_for_test() {
+    let mut st = state();
+    *st = State::default();
+    st.bucket_tokens = BUCKET_CAPACITY;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The governor is process-global by design (one lineage ledger
+    // per shell process); unit tests must therefore serialize —
+    // parallel resets/admissions interleaving is a harness concern,
+    // not product behavior. The lock makes that explicit instead of
+    // hiding it behind delta assertions.
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        static SERIAL: Mutex<()> = Mutex::new(());
+        SERIAL.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    #[test]
+    fn lease_token_roundtrips_and_extends_chain() {
+        let _serial = serial();
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::ShellWrap, "script-a", &root).unwrap();
+        mark_executed(&a);
+        assert_eq!(a.depth, 1);
+        let parsed = parse_token(&a.token()).unwrap();
+        assert_eq!(parsed.depth, 1);
+        assert_eq!(parsed.head_hash, a.event_hash);
+        let b = admit(SpawnKind::ShellWrap, "script-b", &parsed).unwrap();
+        assert_eq!(b.depth, 2);
+        assert!(b.ancestors.contains(&a.event_hash));
+    }
+
+    #[test]
+    fn cycle_in_ancestor_chain_is_denied() {
+        let _serial = serial();
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::EnoexecReentry, "selfcall", &root).unwrap();
+        let pa = parse_token(&a.token()).unwrap();
+        // Same image again under its own lease: the `"$0"` recursion.
+        let denied = admit(SpawnKind::EnoexecReentry, "selfcall", &pa);
+        assert!(
+            matches!(denied, Err(DenyReason::Cycle { .. })),
+            "{denied:?}"
+        );
+        // A different image under the same parent is fine.
+        assert!(admit(SpawnKind::EnoexecReentry, "other", &pa).is_ok());
+    }
+
+    #[test]
+    fn depth_cap_denies_hook_chaining() {
+        let _serial = serial();
+        reset_for_test();
+        let root = Lineage::default();
+        let a = admit(SpawnKind::HookLookup, "rsh", &root).unwrap();
+        let pa = parse_token(&a.token()).unwrap();
+        // Hook cap is 1: the inner shell's lookup must never re-propagate.
+        let denied = admit(SpawnKind::HookLookup, "rsh", &pa);
+        assert!(
+            matches!(denied, Err(DenyReason::DepthCap { .. })),
+            "{denied:?}"
+        );
+    }
+
+    #[test]
+    fn phases_are_metered_separately() {
+        let _serial = serial();
+        // Delta-based: sibling tests share the process governor.
+        reset_for_test();
+        let root = Lineage::default();
+        let (r0, p0, e0, _, _, _) = stats();
+        let a = admit(SpawnKind::External, "ls", &root).unwrap();
+        let (req, prop, exec, _, _, _) = stats();
+        assert_eq!((req - r0, prop - p0, exec - e0), (1, 1, 0));
+        mark_executed(&a);
+        mark_executed(&a); // idempotent
+        let (req, prop, exec, _, _, _) = stats();
+        assert_eq!((req - r0, prop - p0, exec - e0), (1, 1, 1));
+    }
+}

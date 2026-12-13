@@ -4368,6 +4368,65 @@ impl Executor {
         None
     }
 
+    /// Stage this command's stdin text for an emulated-external face
+    /// (timeout/nohup/setsid) and run `f`, restoring the previous
+    /// mirror after. The face's child spawn drains the mirror via
+    /// `take_stdin_mirror` instead of inheriting the empty process
+    /// stdin under pipeline/comsub string carriers (2026-12-13).
+    pub(in crate::executor) fn execute_face_with_mirror<R>(
+        &mut self,
+        cmd: &CommandNode,
+        f: impl FnOnce() -> R,
+    ) -> R {
+        let staged = self
+            .stdin_string_for_command(cmd)
+            .map(|s| crate::executor::substitution_metadata::shell_text_to_raw_bytes(&s))
+            .or(Some(Vec::new())); // sentinel: dispatch engaged (pump child stdio even with no stdin text)
+        let prev = set_stdin_mirror(staged);
+        let result = f();
+        let _ = set_stdin_mirror(prev);
+        result
+    }
+
+    /// Run an emulated-external face under its command's redirects.
+    /// GNU applies do_redirections before the command body
+    /// (execute_cmd.c:5606 execute_builtin_or_function; externals in the
+    /// forked child) — the redirect pregate in execute_prepared_command
+    /// opens the targets first (faces included), and when the command
+    /// carries any redirect the face's captured stdout/stderr route
+    /// through the same buffered-builtin walk every shell builtin uses,
+    /// so `2>file` creates and receives diagnostics instead of bypassing
+    /// them to the process stderr (2026-12-13). Without redirects the
+    /// face streams live exactly as before.
+    pub(in crate::executor) fn execute_face_command(
+        &mut self,
+        cmd: &CommandNode,
+        f: impl FnOnce() -> i32,
+    ) -> Result<i32, ExecuteError> {
+        let has_redirect = cmd.redirect_out.is_some()
+            || cmd.append.is_some()
+            || cmd.redirect_err.is_some()
+            || cmd.redirect_err_append.is_some()
+            || !cmd.redirects.is_empty();
+        if !has_redirect {
+            return Ok(self.execute_face_with_mirror(cmd, f));
+        }
+        let prev_out = begin_stdout_capture();
+        let prev_err = begin_stderr_capture();
+        let status = self.execute_face_with_mirror(cmd, f);
+        let out = take_stdout_capture();
+        restore_stdout_capture(prev_out);
+        let err = take_stderr_capture();
+        restore_stderr_capture(prev_err);
+        self.last_builtin_write_failed.set(false);
+        self.write_buffered_builtin_output(cmd, &out, &err)?;
+        Ok(if self.last_builtin_write_failed.get() {
+            1
+        } else {
+            status
+        })
+    }
+
     pub(in crate::executor) fn stdin_string_for_command(
         &self,
         cmd: &CommandNode,
@@ -5116,6 +5175,27 @@ pub(crate) fn write_global_stdout(output: &[u8]) -> io::Result<()> {
     write_stdout_bytes(output)
 }
 
+/// Global stderr write for faces. There is no thread-local stderr
+/// capture frame (stderr capture lives on the Executor's fd table,
+/// consulted by builtin dispatch — faces run inside that dispatch, so
+/// fd-bound `2>` targets were already applied by the caller where the
+/// machinery supports them). Falls back to process stderr, matching
+/// eprintln! destinations without the instant-capture bypass that
+/// println!/eprintln! have on stdout.
+pub(crate) fn write_global_stderr(output: &[u8]) -> io::Result<()> {
+    let captured = STDERR_CAPTURE.with(|capture| {
+        capture
+            .borrow_mut()
+            .as_mut()
+            .map(|buffer| buffer.extend_from_slice(output))
+            .is_some()
+    });
+    if captured {
+        return Ok(());
+    }
+    write_stderr_bytes(output)
+}
+
 /// A `std::io::Write` adapter over the global capture-aware stdout.
 pub(crate) struct GlobalStdout;
 
@@ -5131,6 +5211,13 @@ impl std::io::Write for GlobalStdout {
 }
 
 thread_local! {
+    /// Face stdin mirror: the current command's staged stdin text
+    /// (pipeline string carrier / FUNCTION_STDIN mirror), set by
+    /// dispatch around emulated-external faces (timeout/nohup/setsid)
+    /// whose in-process spawns would otherwise inherit the empty
+    /// process stdin. Consumed (taken) by the face on first spawn.
+    static STDIN_MIRROR: std::cell::RefCell<Option<Vec<u8>>> =
+        const { std::cell::RefCell::new(None) };
     static STDOUT_CAPTURE: std::cell::RefCell<Option<Vec<u8>>> =
         const { std::cell::RefCell::new(None) };
     /// Outer capture buffers parked by nested `begin_stdout_capture`
@@ -5139,6 +5226,15 @@ thread_local! {
     /// even while a nested command substitution owns the active slot
     /// (rubash#223).
     static STDOUT_CAPTURE_PARKED: std::cell::RefCell<Vec<Vec<u8>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Stderr twin of STDOUT_CAPTURE, opened by execute_face_command when
+    /// a face command carries fd-1/fd-2 redirects: the face's diagnostics
+    /// are captured here, then routed through the buffered-builtin
+    /// redirect walk exactly once (2026-12-13 shape-matrix cell
+    /// stderr_redirect_creates_err_file).
+    static STDERR_CAPTURE: std::cell::RefCell<Option<Vec<u8>>> =
+        const { std::cell::RefCell::new(None) };
+    static STDERR_CAPTURE_PARKED: std::cell::RefCell<Vec<Vec<u8>>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// niubash#345: the shell-side pipeline producer's fd-1 destination,
     /// attached to the capture FRAME that `run_shell_writer_pipeline` opened
@@ -5241,6 +5337,20 @@ pub(in crate::executor) fn active_capture_stream() -> Option<crate::fd::HANDLE> 
 /// (inner pipeline stages, substitutions) keeps capturing.
 pub(in crate::executor) fn set_capture_stream(stream: Option<crate::fd::HANDLE>) {
     STDOUT_CAPTURE_STREAM.with(|slot| *slot.borrow_mut() = stream);
+}
+
+/// Stage the current command's stdin text for emulated-external faces
+/// (timeout/nohup/setsid) whose child spawns would otherwise inherit
+/// the empty process stdin under pipeline/comsub string carriers.
+/// Returns the previously staged bytes (restore token for nesting).
+pub(crate) fn set_stdin_mirror(bytes: Option<Vec<u8>>) -> Option<Vec<u8>> {
+    STDIN_MIRROR.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), bytes))
+}
+
+/// Take (consume) the staged stdin mirror, if any. One-shot: the
+/// first face spawn in this command scope owns the bytes.
+pub(crate) fn take_stdin_mirror() -> Option<Vec<u8>> {
+    STDIN_MIRROR.with(|slot| slot.borrow_mut().take())
 }
 
 /// rubash#4445: byte capacity of the pipe a dead-pipe capture frame
@@ -5402,7 +5512,7 @@ pub(in crate::executor) fn retire_background_capture_writer(pid: u32) -> Vec<u8>
     })
 }
 
-pub(in crate::executor) fn stdout_capture_active() -> bool {
+pub(crate) fn stdout_capture_active() -> bool {
     STDOUT_CAPTURE.with(|capture| capture.borrow().is_some())
 }
 
@@ -6008,6 +6118,37 @@ pub(in crate::executor) fn restore_stdout_capture(previous: Option<Vec<u8>>) {
         .with(|parked| parked.borrow_mut().pop())
         .flatten();
     STDOUT_CAPTURE_BUDGET.with(|slot| *slot.borrow_mut() = enclosing_budget);
+}
+
+/// Stderr twin of begin_stdout_capture (no background/parked-stream state:
+/// stderr has no pipeline producer frame to park).
+pub(in crate::executor) fn begin_stderr_capture() -> Option<Vec<u8>> {
+    let previous = STDERR_CAPTURE.with(|capture| {
+        let previous = capture.borrow_mut().take();
+        *capture.borrow_mut() = Some(Vec::new());
+        previous
+    });
+    STDERR_CAPTURE_PARKED.with(|parked| {
+        parked
+            .borrow_mut()
+            .push(previous.clone().unwrap_or_default());
+    });
+    previous
+}
+
+pub(in crate::executor) fn take_stderr_capture() -> Vec<u8> {
+    STDERR_CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default())
+}
+
+pub(in crate::executor) fn restore_stderr_capture(previous: Option<Vec<u8>>) {
+    let parked = STDERR_CAPTURE_PARKED.with(|parked| parked.borrow_mut().pop());
+    let merged = match (previous, parked) {
+        (Some(previous), Some(parked)) if parked.len() >= previous.len() => Some(parked),
+        (previous, _) => previous,
+    };
+    STDERR_CAPTURE.with(|capture| {
+        *capture.borrow_mut() = merged;
+    });
 }
 
 /// Runs `body` under a fresh thread-local stdout capture and returns the
