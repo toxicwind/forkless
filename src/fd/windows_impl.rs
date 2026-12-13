@@ -394,6 +394,11 @@ unsafe fn sys_terminate_process(h: HANDLE, code: DWORD) -> BOOL {
     windows_sys::Win32::System::Threading::TerminateProcess(sys_handle(h), code)
 }
 
+#[inline]
+unsafe fn sys_terminate_job_object(h: HANDLE, code: DWORD) -> BOOL {
+    windows_sys::Win32::System::JobObjects::TerminateJobObject(sys_handle(h), code)
+}
+
 fn to_wide(s: &str) -> Vec<u16> {
     OsStr::new(s)
         .encode_wide()
@@ -2000,6 +2005,7 @@ pub fn open_null_device_inheritable() -> std::io::Result<HANDLE> {
 
 const EXTENDED_STARTUPINFO_PRESENT: DWORD = 0x0008_0000;
 const PROC_THREAD_ATTRIBUTE_HANDLE_LIST: usize = 0x0002_0002;
+const PROC_THREAD_ATTRIBUTE_JOB_LIST: usize = 0x0002_0006;
 const STARTF_USESTDHANDLES: DWORD = 0x0000_0100;
 const CREATE_UNICODE_ENVIRONMENT: DWORD = 0x0000_0400;
 
@@ -2128,12 +2134,24 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
         handles.push(h);
     }
 
+    // SEEDJOB step 3: one pooled job for this spawn, assigned atomically
+    // at CreateProcessW via PROC_THREAD_ATTRIBUTE_JOB_LIST below (same
+    // STARTUPINFOEXW attribute list as HANDLE_LIST), so membership
+    // precedes any user code and grandchildren inherit it. `None`
+    // (pool creation failed) keeps the pre-SEEDJOB single-attribute list.
+    let mut job = crate::fd::job_pool::acquire();
+    let attr_count: DWORD = if job.is_some() { 2 } else { 1 };
+
     // Raw attribute list — the HANDLE_LIST value must be a bare HANDLE[]
     // buffer (passing a Vec's address would serialize ptr/len/cap).
     let mut attr_size: usize = 0;
     unsafe {
-        let _ =
-            sys_initialize_proc_thread_attribute_list(std::ptr::null_mut(), 1, 0, &mut attr_size);
+        let _ = sys_initialize_proc_thread_attribute_list(
+            std::ptr::null_mut(),
+            attr_count,
+            0,
+            &mut attr_size,
+        );
     }
     let attr_buf = unsafe {
         std::alloc::alloc(std::alloc::Layout::from_size_align(attr_size.max(1), 16).unwrap())
@@ -2144,8 +2162,9 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             "attr list",
         ));
     }
-    if unsafe { sys_initialize_proc_thread_attribute_list(attr_buf as _, 1, 0, &mut attr_size) }
-        == 0
+    if unsafe {
+        sys_initialize_proc_thread_attribute_list(attr_buf as _, attr_count, 0, &mut attr_size)
+    } == 0
     {
         unsafe {
             std::alloc::dealloc(
@@ -2177,6 +2196,31 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
         return Err(std::io::Error::last_os_error());
     }
 
+    if let Some(job_handle) = job.as_ref() {
+        use std::os::windows::io::AsRawHandle;
+        let mut job_handles: [HANDLE; 1] = [job_handle.as_raw_handle() as HANDLE];
+        let job_list_ok = unsafe {
+            sys_update_proc_thread_attribute(
+                attr_buf as _,
+                0,
+                PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                job_handles.as_mut_ptr() as _,
+                std::mem::size_of::<HANDLE>() * job_handles.len(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        } != 0;
+        if !job_list_ok {
+            // JOB_LIST unsupported on this host (ERROR_NOT_SUPPORTED 50,
+            // live-proven 2026-12-13): keep the job handle so the
+            // suspended-create + AssignProcessToJobObject fallback below
+            // can still assign it. Clearing here (previous behavior)
+            // silently degraded every spawn to jobless.
+            let e = std::io::Error::last_os_error();
+            eprintln!("[seedjob] PROC_THREAD_ATTRIBUTE_JOB_LIST update failed: {e} (raw={:?}); falling back to suspended AssignProcessToJobObject", e.raw_os_error());
+        }
+    }
+
     let mut si = STARTUPINFOEXW::default();
     // STARTUPINFOEXW callers pass cb = sizeof(STARTUPINFOEXW) (the
     // documented UpdateProcThreadAttribute pattern), not the plain header.
@@ -2190,6 +2234,16 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
     let cwd_w = spec.cwd.as_ref().map(|cwd| to_wide(&cwd.to_string_lossy()));
     let mut pi = PROCESS_INFORMATION::default();
     let orphan_flags = crate::executor::path::orphan_console_creation_flags();
+    // SEEDJOB fallback (2026-12-13 live proof): PROC_THREAD_ATTRIBUTE_JOB_LIST
+    // returns ERROR_NOT_SUPPORTED (50) on this host (parent already in a
+    // job / nested-job restriction). When a job is held, create SUSPENDED,
+    // AssignProcessToJobObject, then ResumeThread — membership precedes
+    // user code except for the thread-start window, closed by suspension.
+    let create_suspended = job.is_some();
+    let create_flags = EXTENDED_STARTUPINFO_PRESENT
+        | CREATE_UNICODE_ENVIRONMENT
+        | orphan_flags
+        | if create_suspended { 0x0000_0004 /* CREATE_SUSPENDED */ } else { 0 };
     let ok = unsafe {
         sys_create_process_w(
             program_w.as_ptr(),
@@ -2197,7 +2251,7 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             std::ptr::null(),
             std::ptr::null(),
             1,
-            EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | orphan_flags,
+            create_flags,
             env_block.as_ptr() as _,
             cwd_w.as_ref().map_or(std::ptr::null(), |cwd| cwd.as_ptr()),
             &si,
@@ -2214,6 +2268,29 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
     if ok == 0 {
         return Err(std::io::Error::last_os_error());
     }
+    if create_suspended {
+        // Assign to the pooled job BEFORE first user code runs, then resume.
+        let assigned = match job.as_ref() {
+            Some(jh) => {
+                use std::os::windows::io::AsRawHandle;
+                unsafe {
+                    windows_sys::Win32::System::JobObjects::AssignProcessToJobObject(
+                        jh.as_raw_handle() as _,
+                        pi.hProcess,
+                    ) != 0
+                }
+            }
+            None => false,
+        };
+        if !assigned {
+            let e = std::io::Error::last_os_error();
+            eprintln!("[seedjob] AssignProcessToJobObject failed: {e} (raw={:?}); degrading to jobless spawn", e.raw_os_error());
+            job = None;
+        }
+        unsafe {
+            windows_sys::Win32::System::Threading::ResumeThread(pi.hThread);
+        }
+    }
     crate::executor::path::adopt_orphan_console(pi.dwProcessId);
     unsafe {
         close_handle_raw(local_handle(pi.hThread));
@@ -2228,6 +2305,7 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
         inner: SpawnedChildInner::Whitelisted {
             process: owned,
             pid: pi.dwProcessId,
+            job,
         },
     })
 }
@@ -2246,6 +2324,10 @@ enum SpawnedChildInner {
     Whitelisted {
         process: std::os::windows::io::OwnedHandle,
         pid: u32,
+        /// SEEDJOB step 3: this spawn's pooled job, released to the pool
+        /// when a reap (`try_wait`/`wait`) observes the exit. Dropped
+        /// unreaped, the handle closes the job (KILL_ON_JOB_CLOSE).
+        job: Option<std::os::windows::io::OwnedHandle>,
     },
 }
 
@@ -2293,23 +2375,37 @@ impl SpawnedChild {
         }
     }
 
+    fn release_job(job: &mut Option<std::os::windows::io::OwnedHandle>) {
+        if let Some(job) = job.take() {
+            crate::fd::job_pool::release(job);
+        }
+    }
+
     pub fn try_wait(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
         match &mut self.inner {
             SpawnedChildInner::Std(child) => child.try_wait(),
-            SpawnedChildInner::Whitelisted { process, .. } => Self::whitelisted_status(process, 0),
+            SpawnedChildInner::Whitelisted { process, job, .. } => {
+                let status = Self::whitelisted_status(process, 0);
+                if matches!(status, Ok(Some(_))) {
+                    Self::release_job(job);
+                }
+                status
+            }
         }
     }
 
     pub fn wait(&mut self) -> std::io::Result<std::process::ExitStatus> {
         match &mut self.inner {
             SpawnedChildInner::Std(child) => child.wait(),
-            SpawnedChildInner::Whitelisted { process, .. } => {
-                Ok(
-                    Self::whitelisted_status(process, 0xFFFF_FFFF)?.unwrap_or_else(|| {
-                        use std::os::windows::process::ExitStatusExt;
-                        std::process::ExitStatus::from_raw(1)
-                    }),
-                )
+            SpawnedChildInner::Whitelisted { process, job, .. } => {
+                let status = Self::whitelisted_status(process, 0xFFFF_FFFF)?;
+                if status.is_some() {
+                    Self::release_job(job);
+                }
+                Ok(status.unwrap_or_else(|| {
+                    use std::os::windows::process::ExitStatusExt;
+                    std::process::ExitStatus::from_raw(1)
+                }))
             }
         }
     }
@@ -2317,8 +2413,17 @@ impl SpawnedChild {
     pub fn kill(&mut self) -> std::io::Result<()> {
         match &mut self.inner {
             SpawnedChildInner::Std(child) => child.kill(),
-            SpawnedChildInner::Whitelisted { process, .. } => {
+            SpawnedChildInner::Whitelisted { process, job, .. } => {
                 use std::os::windows::io::AsRawHandle;
+                if let Some(job) = job.as_ref() {
+                    if unsafe { sys_terminate_job_object(job.as_raw_handle() as HANDLE, 1) }
+                        != 0
+                    {
+                        return Ok(());
+                    }
+                    // TerminateJobObject failed: fall through to the
+                    // single-process termination below.
+                }
                 let raw = process.as_raw_handle() as HANDLE;
                 if unsafe { sys_terminate_process(raw, 1) } == 0 {
                     return Err(std::io::Error::last_os_error());
@@ -2349,6 +2454,7 @@ impl SpawnedChild {
             inner: SpawnedChildInner::Whitelisted {
                 process: handle,
                 pid,
+                job: None,
             },
         }
     }
@@ -2696,6 +2802,176 @@ mod tests {
         let mut buf = [0u8; 16];
         let n = accepted.read(&mut buf).unwrap();
         assert_eq!(&buf[..n], b"ping");
+    }
+
+    /// SEEDJOB step 3: killing the whitelisted parent must reach its
+    /// grandchild. The parent and grandchild are recursive invocations
+    /// of this test binary (`current_exe`) keyed by `SEEDJOB_ROLE`:
+    /// the parent spawns the grandchild via std Command (which inherits
+    /// the parent's job membership), records its pid, then sleeps.
+    /// Pre-step3 `kill()` terminates only the parent process, so the
+    /// grandchild survives and this test fails.
+    #[test]
+    fn seedjob_spawn_tree_kill_reaches_grandchild() {
+        use std::time::{Duration, Instant};
+
+        fn pid_alive(pid: u32) -> bool {
+            use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess};
+            const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+            const STILL_ACTIVE: u32 = 259;
+            let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+            if h.is_null() {
+                return false;
+            }
+            let mut code: u32 = 0;
+            let ok = unsafe { GetExitCodeProcess(h, &mut code) };
+            unsafe {
+                windows_sys::Win32::Foundation::CloseHandle(h);
+            }
+            ok != 0 && code == STILL_ACTIVE
+        }
+
+        fn terminate_pid(pid: u32) {
+            use windows_sys::Win32::System::Threading::{
+                OpenProcess, TerminateProcess, WaitForSingleObject,
+            };
+            let h = unsafe { OpenProcess(0x0001, 0, pid) }; // PROCESS_TERMINATE
+            if !h.is_null() {
+                unsafe {
+                    TerminateProcess(h, 1);
+                    WaitForSingleObject(h, 2000);
+                    windows_sys::Win32::Foundation::CloseHandle(h);
+                }
+            }
+        }
+
+        let role = std::env::var("SEEDJOB_ROLE").unwrap_or_default();
+        if role == "grandchild" {
+            std::thread::sleep(Duration::from_secs(60));
+            return;
+        }
+        if role == "parent" {
+            let exe = std::env::current_exe().unwrap();
+            let mut cmd = std::process::Command::new(&exe);
+            cmd.args([
+                "--exact",
+                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild",
+                "--nocapture",
+            ])
+            .env("SEEDJOB_ROLE", "grandchild")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+            let grandchild = cmd.spawn().unwrap();
+            let pidfile = std::env::var_os("SEEDJOB_PIDFILE").unwrap();
+            std::fs::write(&pidfile, grandchild.id().to_string()).unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+            return;
+        }
+
+        let dir = std::env::temp_dir().join("fdtable-engine-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        let pidfile = dir.join(format!("seedjob-gc-{}.pid", std::process::id()));
+        let _ = std::fs::remove_file(&pidfile);
+        let exe = std::env::current_exe().unwrap();
+        let mut env: Vec<(String, String)> = std::env::vars_os()
+            .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+            .filter(|(k, _)| k != "SEEDJOB_ROLE" && k != "SEEDJOB_PIDFILE")
+            .collect();
+        env.push(("SEEDJOB_ROLE".to_string(), "parent".to_string()));
+        env.push((
+            "SEEDJOB_PIDFILE".to_string(),
+            pidfile.to_string_lossy().into_owned(),
+        ));
+        let null_in = open_null_device_inheritable().unwrap();
+        let null_out = open_null_device_inheritable().unwrap();
+        let null_err = open_null_device_inheritable().unwrap();
+        let mut child = spawn_whitelisted(&WhitelistedSpawn {
+            program: exe,
+            args: vec![
+                "--exact".to_string(),
+                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild"
+                    .to_string(),
+                "--nocapture".to_string(),
+            ],
+            env,
+            std_handles: [null_in, null_out, null_err],
+            extra_handles: Vec::new(),
+            cwd: None,
+            cwd_anchor_fd: None,
+            new_process_group: false,
+        })
+        .unwrap();
+        for h in [null_in, null_out, null_err] {
+            close_handle(h);
+        }
+
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let mut grandchild_pid: Option<u32> = None;
+        while Instant::now() < deadline {
+            if let Ok(contents) = std::fs::read_to_string(&pidfile) {
+                if let Ok(pid) = contents.trim().parse::<u32>() {
+                    grandchild_pid = Some(pid);
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let grandchild_pid =
+            grandchild_pid.expect("grandchild never wrote its pid (parent spawn failed?)");
+        assert!(
+            pid_alive(grandchild_pid),
+            "grandchild {grandchild_pid} should be alive before kill"
+        );
+
+        // Membership proof: grandchild must be in SOME job (ours) before kill.
+        {
+            use windows_sys::Win32::System::JobObjects::IsProcessInJob;
+            use windows_sys::Win32::System::Threading::OpenProcess;
+            let h = unsafe { OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid) };
+            assert!(!h.is_null(), "OpenProcess grandchild failed");
+            let mut in_job: BOOL = 0;
+            let ok = unsafe { IsProcessInJob(h, std::ptr::null_mut(), &mut in_job) };
+            unsafe {
+                windows_sys::Win32::Foundation::CloseHandle(h);
+            }
+            assert_ne!(
+                ok, 0,
+                "IsProcessInJob query failed for grandchild {grandchild_pid}"
+            );
+            // Child pid for parent membership too.
+            assert_eq!(
+                in_job, 1,
+                "SEEDJOB: grandchild {grandchild_pid} NOT in any job — JOB_LIST assignment failed or was degraded"
+            );
+        }
+
+        // Diagnostic: is the stored job handle valid + does TerminateJobObject succeed?
+        if let SpawnedChildInner::Whitelisted { job, .. } = &child.inner {
+            assert!(job.is_some(), "SEEDJOB: child carries NO job handle (acquire degraded or JOB_LIST update failed and cleared it)");
+            use std::os::windows::io::AsRawHandle;
+            let jh = job.as_ref().unwrap().as_raw_handle() as usize;
+            assert!(jh != 0 && jh != usize::MAX, "SEEDJOB: job handle invalid: {jh:x}");
+            eprintln!("SEEDJOB-DIAG job handle valid: {jh:x}");
+        } else {
+            panic!("SEEDJOB: child is not Whitelisted inner");
+        }
+        child.kill().unwrap();
+        let _ = child.wait();
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pid_alive(grandchild_pid) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let alive_after = pid_alive(grandchild_pid);
+        if alive_after {
+            terminate_pid(grandchild_pid); // RED-path cleanup only
+        }
+        let _ = std::fs::remove_file(&pidfile);
+        assert!(
+            !alive_after,
+            "grandchild {grandchild_pid} survived parent kill() (SEEDJOB step3 missing)"
+        );
     }
 }
 

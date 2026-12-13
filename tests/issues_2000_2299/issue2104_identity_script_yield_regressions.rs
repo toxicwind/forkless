@@ -1,13 +1,11 @@
 //! Regression pins for rubash#2104: the identity tools (`uname`,
 //! `arch`) are hidden in-process faces whose stand-down policy lives
-//! in the command registry (ScriptYield resolvable; Unchecked
-//! unresolvable since Lane BH). A PATH resolution landing on a
-//! script must run that script — GNU has no uname/arch builtin, and
-//! nvm's `get_arch` places a mock `uname` first on PATH — while a
-//! native-image resolution keeps the persona answer. An
-//! unresolvable name answers the persona face rc0 (Lane BH shape
-//! (a), persona #154; cross-platform pins in cli_tests.rs; the
-//! #1545 cat/sleep cells in issue1545's file are unchanged).
+//! in the command registry (ScriptYield/FailClosed). A PATH
+//! resolution landing on a script must run that script — GNU has no
+//! uname/arch builtin, and nvm's `get_arch` places a mock `uname`
+//! first on PATH — while a native-image resolution keeps the
+//! persona answer and an unresolvable name stays 127 (the #1545
+//! face, pinned in issue1545's file, not repeated here).
 //!
 //! Unix-only: the shadow shapes are `#!` scripts resolved through a
 //! `.` PATH element, the POSIX resolution surface the defect was

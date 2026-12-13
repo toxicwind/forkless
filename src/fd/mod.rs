@@ -16,6 +16,10 @@ pub(crate) mod windows_impl;
 #[cfg(windows)]
 pub use windows_impl::*;
 
+#[cfg(windows)]
+#[allow(dead_code)] // SEEDJOB pool: acquire/release from windows_impl spawns
+pub(crate) mod job_pool;
+
 #[cfg(unix)]
 pub(crate) mod unix;
 
