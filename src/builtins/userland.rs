@@ -26,7 +26,7 @@ const CORE: &[&str] = &[
 const AGENT: &[&str] = &[
     "diff", "diff3", "patch", "sed", "awk", "gawk", "tar", "gzip", "bzip2", "bunzip2",
     "bzcat", "file", "ldd", "xxd", "jq", "rsync", "iconv", "which", "tty", "hostid", "locale",
-    "less", "cygpath", "getconf",
+    "less", "cygpath", "getconf", "find", "xargs", "mktemp", "df",
 ];
 
 fn env_or(key: &str, default: &str) -> String {

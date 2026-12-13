@@ -8877,13 +8877,36 @@ impl Executor {
                 Ok(Some((String::new(), String::new(), code)))
             }
             Some(PipelineSlot::Tail) => {
+                // Pipeline tail consumes the stage INPUT (not process
+                // stdin): last N lines + Reflex marker first, mirroring
+                // the Head arm's spec.apply(input) fast path. File
+                // operands and -f/-c decline to the external stage.
                 let args = self.expand_pipeline_stage_arg_words(command, 1);
-                if crate::builtins::tail::can_execute(&args) {
-                    let code = crate::builtins::tail::execute(&args);
-                    Ok(Some((String::new(), String::new(), code)))
-                } else {
-                    Ok(None)
+                if !crate::builtins::tail::can_execute(&args) {
+                    return self.execute_external_pipeline_stage(
+                        command,
+                        input,
+                        stdin_inherit,
+                        Some(&mut stage_preopened),
+                    );
                 }
+                let n = crate::builtins::head::parse(&args).map(|o| o.n).unwrap_or(10);
+                let all: Vec<&str> = input.lines().collect();
+                let total = all.len();
+                let (kept, marker) = crate::builtins::head::cut(
+                    &all.iter().map(|s| format!("{s}\n")).collect::<Vec<_>>(),
+                    n,
+                    true,
+                );
+                let mut out = String::new();
+                if let Some(m) = &marker {
+                    out.push_str(m);
+                }
+                for l in &kept {
+                    out.push_str(l);
+                }
+                let _ = total;
+                Ok(Some((out, String::new(), 0)))
             }
             Some(PipelineSlot::TrueColon) => Ok(Some((String::new(), String::new(), 0))),
             Some(PipelineSlot::False) => Ok(Some((String::new(), String::new(), 1))),

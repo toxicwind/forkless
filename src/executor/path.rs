@@ -2381,7 +2381,25 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
                     return translated;
                 }
             }
-            if preserve_native_args || shell_wrapped {
+            if preserve_native_args {
+                // Native command processors own slash switches (`/C`), but
+                // the Git Bash `//c` idiom reaches cmd.exe as a UNC-shaped
+                // token it cannot parse, so it banners instead of running.
+                // Collapse exactly `//X` (single-letter switch) to `/x`
+                // here — the only consumer is cmd.exe's own flag grammar.
+                // UNC paths (`//server/share`) keep both slashes.
+                #[cfg(windows)]
+                {
+                    let n = arg.replace('\\', "/");
+                    if n.len() == 3
+                        && n.starts_with("//")
+                        && n.as_bytes()[2].is_ascii_alphabetic()
+                    {
+                        return format!("/{}", (n.as_bytes()[2] as char).to_ascii_lowercase());
+                    }
+                }
+                arg.clone()
+            } else if shell_wrapped {
                 arg.clone()
             } else if posix_aware {
                 #[cfg(windows)]
@@ -3736,6 +3754,14 @@ fn external_argument_path<S: BuildHasher>(
         let normalized = arg.replace('\\', "/");
         if !normalized.starts_with('/') {
             return arg.to_string();
+        }
+        // Git Bash idiom: `cmd //c ...` — a leading `//` followed by a
+        // single-letter switch collapses to `/X` for native children, so
+        // cmd.exe receives its /c flag instead of a UNC-shaped token it
+        // cannot parse (sill cmd-double-slash). `//server/share` UNC
+        // paths (two+ components) are untouched.
+        if normalized.starts_with("//") && normalized.len() == 3 && normalized.as_bytes()[2].is_ascii_alphabetic() {
+            return format!("/{}", (normalized.as_bytes()[2] as char).to_ascii_lowercase());
         }
 
         let drive_path = normalized.len() >= 3
