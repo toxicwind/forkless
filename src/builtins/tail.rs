@@ -6,7 +6,7 @@
 //! -f/-F (follow) and byte forms (-c) stand down to the external
 //! command (dispatch checks `can_builtin`).
 
-use crate::builtins::head::{can_builtin, cut, parse};
+use crate::builtins::head::{can_builtin, parse};
 
 pub fn can_execute(args: &[String]) -> bool {
     if args.iter().any(|a| a.starts_with("-f") || a.starts_with("-F") || a == "--follow" || a.starts_with("--follow")) {
