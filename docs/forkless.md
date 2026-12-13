@@ -120,3 +120,19 @@ shape), and `prepare_shell_env` / `build_session` over
 edge `forkless-host -> forkless` (gate self-test 7/7, live rc=0).
 Host crate tests 5/5. Interactive line editing remains
 host-implemented per the niubash model (not duplicated here).
+
+Integration triage (2026-12-13, full --tests run): lib suite green; the
+483-FAILED-line parallel run was environment noise, decomposed as:
+examples (10) = uninitialized third_party/bash submodule — fixed by
+`git submodule update --init` (now 10/10); c_stub sed cases (3) and
+carrier PUA cases (2) = LANG/LC_ALL locale + GNU PATH missing in runner
+env — pass with C.UTF-8 + Git usr/bin; cli_tests 466 passed / 17 failed,
+of which: version-hash (dirty tree at build time — passes clean),
+type -t cat (Git PATH prepend makes cat a real file; upstream pin assumes
+applet), pwsh (not installed), and 4 pre-existing upstream failures
+verified byte-identical on pristine rubash @8228d84:
+extensionless $0 absolutization, login -l -i stderr noise,
+dev/stdin operand in comsub, external write-error-on-closed-stdout
+status. Forkless console release: main() frees sole-attachment
+auto-allocated consoles on non-interactive launches (niubash#379/#451
+port) so GUI parents no longer flash a terminal (e3fbe342).
