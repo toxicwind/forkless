@@ -113,6 +113,10 @@ impl Executor {
                 self.exit_code = crate::builtins::lsblk::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(CmdPrimarySlot::Ps) => {
+                self.exit_code = crate::builtins::ps::execute(&cmd.words[1..]);
+                Ok(())
+            }
             Some(CmdPrimarySlot::Userland) => {
                 self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
                 Ok(())

@@ -272,6 +272,11 @@ impl Executor {
                 self.exit_code = crate::builtins::lsblk::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(PrimarySlot::Ps) => {
+                // FaceSpec-owned face: runs unconditionally (no PATH stand-down).
+                self.exit_code = crate::builtins::ps::execute(&cmd.words[1..]);
+                Ok(())
+            }
             Some(PrimarySlot::Doctor) => {
                 self.exit_code = crate::builtins::doctor::execute(&cmd.words[1..]);
                 Ok(())

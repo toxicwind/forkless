@@ -84,6 +84,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &[],
     },
     FaceSpec {
+        name: "ps",
+        version: "forkless ps (native Windows enumeration)",
+        purpose: "List processes with PID, PPID, and command name (Toolhelp snapshot; no USER/%CPU/%MEM columns).",
+        examples: &["ps", "ps -ef", "ps -o PID,PPID,COMMAND"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",

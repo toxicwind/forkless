@@ -32,6 +32,7 @@ pub mod lsblk;
 pub mod nohup;
 pub(crate) mod prefix;
 pub mod printf;
+pub mod ps;
 pub mod pushd;
 pub mod pwd;
 pub mod set;

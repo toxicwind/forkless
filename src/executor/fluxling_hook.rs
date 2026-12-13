@@ -49,7 +49,7 @@ import difflib\nfailed={failed:?}\n\
 cands=set()\n\
 import os, glob\n\
 for d in [os.path.expanduser('~/.local/bin'), '/home/toxic/pens/flux/product/fluxling']:\n    for p in glob.glob(d+'/*'):\n        cands.add(os.path.basename(p))\n\
-for c in 'head tail timeout nohup setsid lsblk userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
+for c in 'head tail timeout nohup setsid lsblk ps userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
 scored=[]\n\
 for c in cands:\n    r=difflib.SequenceMatcher(None, failed, c).ratio()\n    if r>0.6: scored.append((r,c))\n\
 scored.sort(reverse=True)\n\

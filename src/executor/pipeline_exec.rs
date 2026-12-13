@@ -8808,6 +8808,7 @@ impl Executor {
             Some(
                 PipelineSlot::Doctor
                 | PipelineSlot::Lsblk
+                | PipelineSlot::Ps
                 | PipelineSlot::Userland
                 | PipelineSlot::Timeout
                 | PipelineSlot::Nohup
