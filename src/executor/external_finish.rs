@@ -589,44 +589,10 @@ impl Executor {
         let Some(script) = self.enoexec_script_spelling(cmd, program) else {
             return Ok(());
         };
-        // Governor admission (mutated plan): in-process re-entry has
-        // no child process to bound — the causal chain IS the bound.
-        // A script that (transitively) ENOEXEC-invokes itself repeats
-        // its image in the ancestor chain and is denied here instead
-        // of recursing until heap/stack exhaustion (the 2026-12-13
-        // `"$0"` selfcall incident: one pid, 4.2 GB, no new process).
-        let lineage = crate::governor::current_lineage();
-        let image = program.to_string_lossy().into_owned();
-        match crate::governor::admit(
-            crate::governor::SpawnKind::EnoexecReentry,
-            &image,
-            &lineage,
-        ) {
-            Ok(lease) => {
-                crate::governor::mark_executed(&lease);
-                crate::governor::push_current(lease.clone());
-                // Propagate lineage into the re-entered shell's env
-                // so nested re-entries extend the same causal chain.
-                self.shell_state
-                    .env_vars
-                    .insert(crate::governor::GOV_TOKEN_ENV.to_string(), lease.token());
-            }
-            Err(reason) => {
-                let msg = format!(
-                    "{}: {}: governor denied ENOEXEC re-entry ({})\n",
-                    script,
-                    program.display(),
-                    reason.as_str()
-                );
-                let _ = self.write_default_stderr(msg.as_bytes());
-                return Err(ExecuteError::ExitCode(127));
-            }
-        }
-        let result = self.execute_direct_shell_script(cmd, &script, program, true, false);
-        // Pop the in-process lineage lease in all outcomes (admit may
-        // have succeeded; if it denied we returned above already).
-        crate::governor::pop_current();
-        result
+        // Governor admission lives at the execute_direct_shell_script
+        // choke point (single admission per re-entry level); this
+        // entry just forwards.
+        self.execute_direct_shell_script(cmd, &script, program, true, false)
     }
 
     /// The script name an ENOEXEC child shell is entered with: the
@@ -736,6 +702,38 @@ impl Executor {
             self.finish_external_error(cmd, &stderr, 126)?;
             return Ok(());
         }
+        // Governor admission (mutated plan 2026-12-13): the choke
+        // point for every direct/ENOEXEC script execution. The
+        // causal chain is the bound for in-process re-entry — a
+        // script repeating its own image in the ancestor chain is a
+        // cycle and is denied at level 2, long before the count
+        // breakers above (kept as backstops; convergence of the two
+        // governors is the captain's integration call).
+        let gov_lineage = crate::governor::current_lineage();
+        let gov_image = script_path.to_string_lossy().into_owned();
+        let gov_lease = match crate::governor::admit(
+            crate::governor::SpawnKind::EnoexecReentry,
+            &gov_image,
+            &gov_lineage,
+        ) {
+            Ok(lease) => lease,
+            Err(reason) => {
+                let mut stderr = Vec::new();
+                let _ = writeln!(
+                    &mut stderr,
+                    "{script}: governor denied script re-entry ({})",
+                    reason.as_str()
+                );
+                self.finish_external_error(cmd, &stderr, 126)?;
+                return Ok(());
+            }
+        };
+        crate::governor::mark_executed(&gov_lease);
+        crate::governor::push_current(gov_lease.clone());
+        let _gov_pop_guard = crate::governor::pop_guard();
+        self.shell_state
+            .env_vars
+            .insert(crate::governor::GOV_TOKEN_ENV.to_string(), gov_lease.token());
         let _depth_guard = DirectScriptDepthGuard::enter();
         // rubash#2236: capture the parent's job-notice text for this
         // command before the child env replaces the parent's — if the

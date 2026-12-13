@@ -37,7 +37,6 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Lineage token env carried into every spawned child. Format:
@@ -228,30 +227,33 @@ fn event_hash(parent_hash: u64, kind: SpawnKind, image: &str, seq: u64) -> u64 {
     fnv1a(&seq.to_le_bytes(), h)
 }
 
-thread_local! {
-    /// In-process lineage stack: ENOEXEC re-entry never crosses a
-    /// process boundary, so the env token alone cannot advance the
-    /// chain (the shell env map and the process env diverge). The
-    /// stack top is the live parent for the next admission.
-    static LINEAGE_STACK: std::cell::RefCell<Vec<Lease>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
 /// Push a lease as the live in-process parent (ENOEXEC re-entry).
 pub fn push_current(lease: Lease) {
-    LINEAGE_STACK.with(|s| s.borrow_mut().push(lease));
+    with_governor(|g| g.stack.push(lease));
 }
 
 /// Pop the live in-process parent after re-entry completes.
 pub fn pop_current() {
-    LINEAGE_STACK.with(|s| {
-        s.borrow_mut().pop();
+    with_governor(|g| {
+        g.stack.pop();
     });
 }
 
+/// RAII pop: bind beside a `push_current` at a choke point whose
+/// body has many return paths; drop restores the parent lineage.
+pub struct LineagePopGuard;
+impl Drop for LineagePopGuard {
+    fn drop(&mut self) {
+        pop_current();
+    }
+}
+pub fn pop_guard() -> LineagePopGuard {
+    LineagePopGuard
+}
+
 fn stack_lineage() -> Option<Lineage> {
-    LINEAGE_STACK.with(|s| {
-        let stack = s.borrow();
-        stack.last().map(|top| {
+    with_governor(|g| {
+        g.stack.last().map(|top| {
             let mut ancestors = top.ancestors.clone();
             ancestors.push(top.event_hash);
             let mut ancestor_images = top.ancestor_images.clone();
@@ -322,38 +324,72 @@ pub fn parse_token(token: &str) -> Option<Lineage> {
     })
 }
 
-#[derive(Debug, Default)]
-struct State {
+#[derive(Debug)]
+pub struct Governor {
     seq: u64,
-    // (seq, event_hash) -> executed marker. Keyed by the pair, never
-    // seq alone: seq is only unique within one governor lifetime, so
-    // a bare-seq key collides across resets (the phases-test race
-    // that exposed this — a sibling lease's executed-mark suppressed
-    // an unrelated lease's count).
-    present: HashMap<(u64, u64), i64>,
+    present: std::collections::HashSet<(u64, u64)>,
     requested: u64,
     propagated: u64,
     executed: u64,
     denied_cycle: u64,
     denied_depth: u64,
     denied_budget: u64,
-    // Ancestor image chain for THIS process (event hash -> image), so
-    // cycle detection works in-process without env traffic.
     images_by_hash: HashMap<u64, String>,
-    // Pacemaker: simple leaky bucket (tokens, last refill ms).
     bucket_tokens: i64,
     bucket_last_ms: u64,
+    /// Live in-process lineage stack (ENOEXEC re-entry chain).
+    stack: Vec<Lease>,
 }
 
-fn state() -> std::sync::MutexGuard<'static, State> {
-    static STATE: std::sync::OnceLock<Mutex<State>> = std::sync::OnceLock::new();
-    let m = STATE.get_or_init(|| {
-        Mutex::new(State {
+impl Default for Governor {
+    fn default() -> Self {
+        Governor {
+            seq: 0,
+            present: std::collections::HashSet::new(),
+            requested: 0,
+            propagated: 0,
+            executed: 0,
+            denied_cycle: 0,
+            denied_depth: 0,
+            denied_budget: 0,
+            images_by_hash: HashMap::new(),
             bucket_tokens: BUCKET_CAPACITY,
-            ..State::default()
-        })
-    });
-    m.lock().unwrap_or_else(|p| p.into_inner())
+            bucket_last_ms: 0,
+            stack: Vec::new(),
+        }
+    }
+}
+
+thread_local! {
+    /// The process governor. Lock-free by doctrine (forkless
+    /// deprecates lock-based coordination): one Governor per thread
+    /// behind a RefCell — shell execution is single-threaded per
+    /// executor, admissions never re-enter the governor, and the
+    /// swarm-wide bucket is a phase-2 daemon concern, not a lock.
+    /// Per-thread storage also isolates parallel unit tests without
+    /// any serialization lock.
+    static GOVERNOR: std::cell::RefCell<Governor> =
+        const { std::cell::RefCell::new(Governor {
+            seq: 0,
+            present: std::collections::HashSet::new(),
+            requested: 0,
+            propagated: 0,
+            executed: 0,
+            denied_cycle: 0,
+            denied_depth: 0,
+            denied_budget: 0,
+            images_by_hash: HashMap::new(),
+            bucket_tokens: BUCKET_CAPACITY,
+            bucket_last_ms: 0,
+            stack: Vec::new(),
+        }) };
+}
+
+fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> R {
+    GOVERNOR.with(|g| {
+        let mut guard = g.borrow_mut();
+        f(&mut guard)
+    })
 }
 
 fn now_ms() -> u64 {
@@ -369,7 +405,7 @@ fn now_ms() -> u64 {
 const BUCKET_CAPACITY: i64 = 256;
 const BUCKET_REFILL_PER_SEC: i64 = 64;
 
-fn pacemaker_admit(st: &mut State, weight: u64) -> bool {
+fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
     let now = now_ms();
     if st.bucket_last_ms == 0 {
         st.bucket_tokens = BUCKET_CAPACITY;
@@ -418,7 +454,10 @@ fn governor_disabled() -> bool {
 /// or in-process re-entry begins) — execution without propagation is
 /// unrepresentable because there is no other admission path.
 pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
-    let mut st = state();
+    with_governor(|st| admit_inner(st, kind, image, parent))
+}
+
+fn admit_inner(st: &mut Governor, kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
     st.requested += 1;
     if governor_disabled() {
         st.denied_budget += 1;
@@ -520,8 +559,11 @@ pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, De
 /// Phase 3: record that a propagated lease actually executed.
 /// Idempotent per lease seq (double-mark is a no-op).
 pub fn mark_executed(lease: &Lease) {
-    let mut st = state();
-    let already = st.present.insert((lease.seq, lease.event_hash), 1).is_some();
+    with_governor(|st| mark_executed_inner(st, lease))
+}
+
+fn mark_executed_inner(st: &mut Governor, lease: &Lease) {
+    let already = !st.present.insert((lease.seq, lease.event_hash));
     if !already {
         st.executed += 1;
         ledger_append(&format!(
@@ -536,42 +578,31 @@ pub fn mark_executed(lease: &Lease) {
 /// swarm heartbeat readers). (requested, propagated, executed,
 /// denied_cycle, denied_depth, denied_budget)
 pub fn stats() -> (u64, u64, u64, u64, u64, u64) {
-    let st = state();
-    (
-        st.requested,
-        st.propagated,
-        st.executed,
-        st.denied_cycle,
-        st.denied_depth,
-        st.denied_budget,
-    )
+    with_governor(|st| {
+        (
+            st.requested,
+            st.propagated,
+            st.executed,
+            st.denied_cycle,
+            st.denied_depth,
+            st.denied_budget,
+        )
+    })
 }
 
 /// Test-only reset of the process governor state.
 #[cfg(test)]
 pub fn reset_for_test() {
-    let mut st = state();
-    *st = State::default();
-    st.bucket_tokens = BUCKET_CAPACITY;
+    with_governor(|st| *st = Governor::default());
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // The governor is process-global by design (one lineage ledger
-    // per shell process); unit tests must therefore serialize —
-    // parallel resets/admissions interleaving is a harness concern,
-    // not product behavior. The lock makes that explicit instead of
-    // hiding it behind delta assertions.
-    fn serial() -> std::sync::MutexGuard<'static, ()> {
-        static SERIAL: Mutex<()> = Mutex::new(());
-        SERIAL.lock().unwrap_or_else(|p| p.into_inner())
-    }
 
     #[test]
     fn lease_token_roundtrips_and_extends_chain() {
-        let _serial = serial();
         reset_for_test();
         let root = Lineage::default();
         let a = admit(SpawnKind::ShellWrap, "script-a", &root).unwrap();
@@ -587,7 +618,6 @@ mod tests {
 
     #[test]
     fn cycle_in_ancestor_chain_is_denied() {
-        let _serial = serial();
         reset_for_test();
         let root = Lineage::default();
         let a = admit(SpawnKind::EnoexecReentry, "selfcall", &root).unwrap();
@@ -604,7 +634,6 @@ mod tests {
 
     #[test]
     fn depth_cap_denies_hook_chaining() {
-        let _serial = serial();
         reset_for_test();
         let root = Lineage::default();
         let a = admit(SpawnKind::HookLookup, "rsh", &root).unwrap();
@@ -619,17 +648,14 @@ mod tests {
 
     #[test]
     fn phases_are_metered_separately() {
-        let _serial = serial();
-        // Delta-based: sibling tests share the process governor.
         reset_for_test();
         let root = Lineage::default();
-        let (r0, p0, e0, _, _, _) = stats();
         let a = admit(SpawnKind::External, "ls", &root).unwrap();
         let (req, prop, exec, _, _, _) = stats();
-        assert_eq!((req - r0, prop - p0, exec - e0), (1, 1, 0));
+        assert_eq!((req, prop, exec), (1, 1, 0));
         mark_executed(&a);
         mark_executed(&a); // idempotent
         let (req, prop, exec, _, _, _) = stats();
-        assert_eq!((req - r0, prop - p0, exec - e0), (1, 1, 1));
+        assert_eq!((req, prop, exec), (1, 1, 1));
     }
 }
