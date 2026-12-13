@@ -1,3 +1,10 @@
+# LF everywhere (2026-12-13, badger): CRLF is teletype-era baggage —
+# Windows tools default to it, GNU/Linux/mimic-LF is this repo's law.
+# Wildcard-first policy: every text file is LF at rest and in the
+# working tree; `core.autocrlf` must never re-smudge checkout
+# (global: input; local: false). Binary/golden exceptions below
+# (later lines win) keep byte-exact payloads alone.
+* text=auto eol=lf
 tests/gnu-compat/upstream-rights/*.right -text
 tests/gnu-compat/GNU-TIMEOUT.txt -text
 
@@ -29,6 +36,9 @@ tests/regression/snapshots/** -text
 tests/regression/corpus/** -text
 LICENSE text eol=lf
 
-# cmd.exe launchers REQUIRE CRLF (labels/blocks mis-parse under LF-only).
-*.bat text eol=crlf
-*.cmd text eol=crlf
+
+# LF everywhere (2026-12-13): modern cmd.exe parses LF batches fine
+# (live-tested blocks/labels/goto). CRLF is typewriter heritage, not a
+# requirement. Substrate gate enforces single-direction LF.
+*.bat text eol=lf
+*.cmd text eol=lf

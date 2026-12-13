@@ -1,14 +1,6 @@
-# Editor-side Linux mimicry (2026-12-13): editors emit LF everywhere
-# except batch files, which cmd.exe parses correctly only with CRLF.
-# Enforcement lives in the substrate gate, not here: the
-# scripts/check-windows-hygiene.py gate + CI.
 root = true
 
 [*]
-charset = utf-8
 end_of_line = lf
 insert_final_newline = true
-trim_trailing_whitespace = true
-
-[*.{bat,cmd}]
-end_of_line = crlf
+charset = utf-8

@@ -5,9 +5,11 @@ Line endings are only the first Windows oddity. This gate audits TRACKED
 files (git ls-files) for the whole family that breaks Linux-mimicry or
 Windows execution:
 
-  1. CRLF in text files (LF is canonical; .bat/.cmd exempt — see 2).
-  2. LF-only .bat/.cmd (cmd.exe mis-parses LF-only batch, esp. labels
-     and parenthesized blocks) — reverse check. Test fixtures exempt.
+  1. CRLF in ANY text file incl. .bat/.cmd (LF is canonical everywhere;
+     modern cmd.exe parses LF batches fine — live-tested 2026-12-13
+     blocks/labels/goto. CRLF is typewriter heritage, not a requirement).
+  2. (retired) Bat-LF was flagged 13:xx same day on the old "cmd needs
+     CRLF" belief; disproven by live test, rule removed.
   3. Reserved device names (CON/PRN/AUX/NUL/COM1-9/LPT1-9, any ext).
   4. Trailing dot/space in file names (Win32 strips them silently).
   5. Colon in file names (ADS stream separator on Windows).
@@ -41,6 +43,10 @@ PINNED_PREFIXES = (
     "tests/gnu-compat/upstream-rights/",
 )
 FIXTURE_MARKERS = ("fixtures",)
+# Vendored upstream launchers whose blobs are byte-pinned CRLF by their
+# authors (Gradle wrapper). Exempt by exact path, LF rule still applies
+# to everything authored here.
+VENDORED_PINNED = ("gradlew.bat", "gradlew")
 
 
 def is_fixture(path_posix):
@@ -83,10 +89,13 @@ def audit(root, files):
             continue
         if b"\x00" in data:
             continue
+        if base in VENDORED_PINNED:
+            continue
         if ext in (".bat", ".cmd"):
-            if b"\r\n" not in data and b"\n" in data and not is_fixture(rel):
-                violations.append(f"bat-lf-only (cmd.exe needs CRLF): {rel}")
-                counts["bat_lf"] += 1
+            # LF everywhere incl. batch (live-tested): CRLF still violates.
+            if b"\r\n" in data and not is_fixture(rel):
+                violations.append(f"crlf: {rel}")
+                counts["crlf"] += 1
             continue
         if ext in BINARY_EXT:
             continue
@@ -115,7 +124,7 @@ def self_test():
         w("clean.rs", b"fn main() {}\n")
         w("bad.rs", b"fn main() {}\r\n")
         w("launch.cmd", b"@echo off\necho hi\n")
-        w("good.cmd", b"@echo off\r\necho hi\r\n")
+        w("good.cmd", b"@echo off\necho hi\n")
         w("CON.txt", b"x\n")
         w("trailing.", b"x\n")
         w("Code.rs", b"x\n")
@@ -126,11 +135,11 @@ def self_test():
                  "trailing.", "Code.rs", "code.rs", "fixtures/min.cmd",
                  "tests/regression/golden/pinned.rs"]
         v, c = audit(td, files)
-        expect = ["crlf: bad.rs", "bat-lf-only (cmd.exe needs CRLF): launch.cmd",
+        expect = ["crlf: bad.rs",
                   "reserved-name: CON.txt", "trailing-dot-space: trailing."]
         ok = all(any(e in x for x in v) for e in expect)
-        ok = ok and c["collision"] == 1 and c["bat_lf"] == 1
-        ok = ok and not any("pinned" in x or "fixtures/min" in x or "good.cmd" in x for x in v)
+        ok = ok and c["collision"] == 1 and c["bat_lf"] == 0
+        ok = ok and not any("pinned" in x or "fixtures/min" in x for x in v)
         print(f"self-test {'PASS' if ok else 'FAIL'} counts={c} violations={v}")
         return 0 if ok else 1
 
