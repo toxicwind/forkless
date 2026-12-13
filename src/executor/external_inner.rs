@@ -10,6 +10,94 @@ type FdPinVec = Vec<(std::os::unix::io::RawFd, u32)>;
 #[cfg(not(unix))]
 type FdPinVec = Vec<(i32, u32)>;
 
+thread_local! {
+    /// execfox O5: a same-shell (THIS_SH) script invocation that
+    /// declines the in-process entry (external_finish
+    /// `execute_same_shell_script`, the `real_shell_children_apply`
+    /// branch) arms its script image here so the very next
+    /// `spawn_external_process` admission is an `EnoexecReentry`
+    /// lease instead of a plain `External` one. Without this the
+    /// THIS_SH respawn shape (`"${THIS_SH}" "$0"` self-chain) was
+    /// bounded only by the External depth cap — measured 7 real
+    /// forkless processes before denial — because `External` is not
+    /// cycle-checked (governor.rs `SpawnKind::cycle_checked`).
+    /// GNU anchor: execute_cmd.c:6237-6260 — the ENOEXEC/THIS_SH
+    /// re-entry is the same logical event in-process or respawned;
+    /// the lease kind must not depend on which side of the fork the
+    /// emulation lands. Empty string = disarmed. Consumed (taken) by
+    /// `spawn_external_process` at entry, so a decline that never
+    /// reaches a spawn cannot leak into a later command; also reset
+    /// at the top of `execute_same_shell_script`.
+    static PENDING_REENTRY_IMAGE: std::cell::RefCell<String> =
+        const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Arm the next `spawn_external_process` admission as an
+/// `EnoexecReentry` lease for `image` (a script path in the same
+/// string form `execute_direct_shell_script` hashes). See
+/// `PENDING_REENTRY_IMAGE`.
+pub(in crate::executor) fn arm_pending_same_shell_reentry(image: String) {
+    PENDING_REENTRY_IMAGE.with(|slot| *slot.borrow_mut() = image);
+}
+
+/// Disarm any pending same-shell re-entry image (stale-arm reset).
+pub(in crate::executor) fn clear_pending_same_shell_reentry() {
+    PENDING_REENTRY_IMAGE.with(|slot| slot.borrow_mut().clear());
+}
+
+fn take_pending_same_shell_reentry() -> Option<String> {
+    PENDING_REENTRY_IMAGE.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.is_empty() {
+            None
+        } else {
+            Some(std::mem::take(&mut *slot))
+        }
+    })
+}
+
+/// execfox O16 quarantine: a `.bat`/`.cmd` program reaches execution
+/// only by delegation to cmd.exe (`path.rs`
+/// `external_command_for_named_program_with_exec_name` batch arm,
+/// `cmd /D /C <program> <args...>`), and cmd.exe's parser is a
+/// second expansion owner — `%VAR%` expands, `&`/`|` split, `^`
+/// escapes, and there is no quoting that round-trips those bytes
+/// through a `/C` batch invocation (probe artifacts
+/// `o16-arg*.txt`: `%PATH%`, `a&b`, `a^b`, `a\`, `trailing\space `
+/// each killed the delegation with rc 255, `a"b` arrived corrupted
+/// as `a\"b`). The one-quoting-owner invariant (O3) therefore
+/// refuses delegation for arguments cmd cannot carry literally,
+/// with an honest 126, instead of letting cmd reinterpret data as
+/// its own grammar. Safe arguments (the overwhelmingly common
+/// shim shapes — paths, words, switches) still delegate exactly
+/// as before. Returns the first offending argument.
+fn batch_cmd_arg_violation(program: &std::path::Path, args: &[String]) -> Option<String> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let is_batch = program
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd"));
+    if !is_batch {
+        return None;
+    }
+    let last = args.len().saturating_sub(1);
+    for (index, arg) in args.iter().enumerate() {
+        let metachar = arg.contains(['%', '^', '&', '|', '<', '>', '"', '\n', '\r'])
+            || arg.starts_with(' ')
+            || arg.ends_with(' ')
+            // A trailing backslash at end-of-command-line breaks the
+            // cmd /C parse (o16-arg0); mid-line trailing backslashes
+            // (directory operands) delegate safely and keep working.
+            || (index == last && arg.ends_with('\\'));
+        if metachar {
+            return Some(arg.clone());
+        }
+    }
+    None
+}
+
 /// rubash#3997: one symbolic device endpoint the ambient fd>=3
 /// delivery must materialize for a spawn — `FdWriteEndpoint::
 /// FullDevice` carries no handle the pin pass can dup2, so the
@@ -979,6 +1067,20 @@ impl Executor {
         } else {
             None
         };
+        // execfox O16: same cmd-delegation quarantine as the
+        // foreground tail (see `batch_cmd_arg_violation`); env
+        // reports its own face with status 126.
+        if let Some(bad_arg) = batch_cmd_arg_violation(&program, &proc_args) {
+            let mut stderr = Vec::new();
+            writeln!(
+                &mut stderr,
+                "env: {}: refusing to delegate batch execution to cmd.exe: argument carries cmd metacharacters: {bad_arg:?}",
+                config.command[0]
+            )?;
+            self.write_env_command_stderr(cmd, &stderr)?;
+            self.exit_code = 126;
+            return Ok(());
+        }
         let (mut process, used_shell) = external_command_for_named_program_with_exec_name(
             &program,
             Some(&config.command[0]),
@@ -1831,6 +1933,21 @@ impl Executor {
             }
             None => std::borrow::Cow::Borrowed(&proc_args),
         };
+        // execfox O16: quarantine cmd-delegated (.bat/.cmd) spawns
+        // whose arguments carry cmd metacharacters — refuse with an
+        // honest 126 before the funnel delegates to cmd.exe (see
+        // `batch_cmd_arg_violation`).
+        if let Some(bad_arg) = batch_cmd_arg_violation(&spawn_program, &spawn_args) {
+            let mut stderr = Vec::new();
+            let _ = writeln!(
+                &mut stderr,
+                "{}{}: refusing to delegate batch execution to cmd.exe: argument carries cmd metacharacters: {bad_arg:?}",
+                self.error_prefix(),
+                super::execution_misc::printable_filename(&cmd.words[0]),
+            );
+            self.finish_external_error(cmd, &stderr, 126)?;
+            return Ok(());
+        }
         let (mut process, used_shell) = external_command_for_named_program_with_exec_name(
             &spawn_program,
             Some(&spawn_name),
@@ -5658,11 +5775,20 @@ impl Executor {
         // forkless-native bound on that fork rate and lineage depth.
         let gov_image = program.to_string_lossy().into_owned();
         let gov_lineage = crate::governor::current_lineage();
-        let gov_lease = match crate::governor::admit(
-            crate::governor::SpawnKind::External,
-            &gov_image,
-            &gov_lineage,
-        ) {
+        // execfox O5: a THIS_SH same-shell decline armed a pending
+        // re-entry image (external_finish) — that respawn is the
+        // execute_cmd.c:6237-6260 re-entry event, so it admits as
+        // EnoexecReentry (cycle-checked, cap 4) under the SCRIPT
+        // image, not as a plain External spawn of the shell binary
+        // (uncycle-checked, cap 8: a `"$0"`/THIS_SH self-chain
+        // multiplied real processes to depth 7 before denial).
+        // The pending slot is taken unconditionally here, so an arm
+        // that never reached a spawn cannot leak into this command.
+        let (gov_kind, gov_image) = match take_pending_same_shell_reentry() {
+            Some(reentry_image) => (crate::governor::SpawnKind::EnoexecReentry, reentry_image),
+            None => (crate::governor::SpawnKind::External, gov_image),
+        };
+        let gov_lease = match crate::governor::admit(gov_kind, &gov_image, &gov_lineage) {
             Ok(lease) => lease,
             Err(reason) => {
                 let msg = format!(
@@ -6224,6 +6350,15 @@ impl Executor {
                                     dev_ops.disarm_finish();
                                     return Err(error);
                                 }
+                                // execfox O5: this recursive respawn is
+                                // the execute_cmd.c:6237-6260 ENOEXEC
+                                // re-entry — arm the pending image so
+                                // the recursive admission leases as
+                                // EnoexecReentry (cycle-checked), not
+                                // a second plain External.
+                                arm_pending_same_shell_reentry(
+                                    program.to_string_lossy().into_owned(),
+                                );
                                 return self.spawn_external_process(
                                     cmd,
                                     program,
@@ -6256,6 +6391,17 @@ impl Executor {
                             dev_ops.disarm_finish();
                             return Err(error);
                         }
+                        // execfox2 O5: same re-entry lease as the unix
+                        // arm above — this find_shell respawn IS the
+                        // execute_cmd.c:6237-6260 ENOEXEC re-entry
+                        // event, so the recursive admission leases
+                        // EnoexecReentry (cycle-checked, cap 4) under
+                        // the script image instead of a plain External
+                        // (depth-only, cap 8). Prior lane armed the
+                        // unix respawn and the THIS_SH decline; this
+                        // Windows find_shell arm was the residual
+                        // unleased re-entry path.
+                        arm_pending_same_shell_reentry(program.to_string_lossy().into_owned());
                         return self.spawn_external_process(
                             cmd,
                             program,
@@ -7301,11 +7447,25 @@ fn long_option_value(arg: &str, long_prefix: &str) -> Option<String> {
     None
 }
 
+/// O7 env-case ruling: the shell store is byte-exact (GNU
+/// variables.c `hash_search`/`STREQ`, hashlib.c:252), but a Windows
+/// environment block addresses names case-insensitively. Ordered
+/// env composition is a child-env emission boundary, so on Windows
+/// names compare case-insensitively here (first spelling kept,
+/// last value wins — the EnvPairAccumulator contract,
+/// readonly_functions.rs:46); off Windows comparison stays exact.
+fn ordered_env_name_eq(existing: &str, name: &str) -> bool {
+    existing == name || (cfg!(windows) && existing.eq_ignore_ascii_case(name))
+}
+
 /// Insert into an ordered environment composition with GNU
 /// add_or_supercede semantics (variables.c): an existing name is
 /// replaced in place, a new name is appended (rubash#1806).
 fn ordered_env_insert(entries: &mut Vec<(String, String)>, name: String, value: String) {
-    if let Some(slot) = entries.iter_mut().find(|(existing, _)| *existing == name) {
+    if let Some(slot) = entries
+        .iter_mut()
+        .find(|(existing, _)| ordered_env_name_eq(existing, &name))
+    {
         slot.1 = value;
     } else {
         entries.push((name, value));
@@ -7313,19 +7473,21 @@ fn ordered_env_insert(entries: &mut Vec<(String, String)>, name: String, value: 
 }
 
 fn ordered_env_contains(entries: &[(String, String)], name: &str) -> bool {
-    entries.iter().any(|(existing, _)| existing == name)
+    entries
+        .iter()
+        .any(|(existing, _)| ordered_env_name_eq(existing, name))
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
 fn ordered_env_get<'a>(entries: &'a [(String, String)], name: &str) -> Option<&'a String> {
     entries
         .iter()
-        .find(|(existing, _)| existing == name)
+        .find(|(existing, _)| ordered_env_name_eq(existing, name))
         .map(|(_, value)| value)
 }
 
 fn ordered_env_remove(entries: &mut Vec<(String, String)>, name: &str) {
-    entries.retain(|(existing, _)| existing != name);
+    entries.retain(|(existing, _)| !ordered_env_name_eq(existing, name));
 }
 
 fn apply_env_command_environment(
@@ -7607,5 +7769,29 @@ pub(crate) fn slash_command_execve_error_message<S: BuildHasher>(
         }
         Some(metadata) if metadata.is_dir() => Some(("Is a directory", 126)),
         Some(_) => Some(("Permission denied", 126)),
+    }
+}
+
+#[cfg(all(test, windows))]
+mod o7_env_case_tests {
+    use super::*;
+
+    /// O7 ruling (env-builtin face): ordered env composition folds
+    /// case variants on Windows like every other child-env emission
+    /// (first spelling kept, last value wins); the shell store
+    /// itself stays byte-exact (GNU variables.c STREQ lookup).
+    #[test]
+    fn o7_ordered_env_case_variants_fold_on_windows() {
+        let mut entries: Vec<(String, String)> = Vec::new();
+        ordered_env_insert(&mut entries, "Foo".to_string(), "mixed".to_string());
+        ordered_env_insert(&mut entries, "FOO".to_string(), "upper".to_string());
+        assert_eq!(entries, vec![("Foo".to_string(), "upper".to_string())]);
+        assert!(ordered_env_contains(&entries, "fOo"));
+        assert_eq!(
+            ordered_env_get(&entries, "foo").map(String::as_str),
+            Some("upper")
+        );
+        ordered_env_remove(&mut entries, "FOO");
+        assert!(entries.is_empty(), "{entries:?}");
     }
 }
