@@ -10388,12 +10388,36 @@ pub fn command_string_entry_text(command: &str) -> String {
     crate::executor::substitution_metadata::command_string_entry_text(command)
 }
 
+/// O10 (windows-lf plan 2026-12-13): strip exactly one leading UTF-8
+/// BOM (EF BB BF) at offset 0, on Windows only, before decode. GNU
+/// `parse.y:2197 read_a_line()` has no BOM branch (WSL probes rc127
+/// for the BOM-named command), so this is a documented Windows product
+/// tolerance (niubash#106-class) at the script-file boundary only —
+/// sibling to the niubash#106 CRLF code-line tolerance in
+/// `lexer/mod.rs`. Never mid-file, never in data streams, never in
+/// stdin captures: `bytes_to_script_text` stays untouched and keeps a
+/// BOM as data for its stdin/comsub callers. A second BOM is retained
+/// as U+FEFF data and fails like GNU. Callers: every `fs::read` of a
+/// script file that decodes via `bytes_to_script_text` —
+/// `read_script_bytes` below, the `main.rs` script-operand driver, and
+/// the `external_finish.rs` script-child driver (all three bypass or
+/// wrap `read_script_bytes` differently; the stdin arm in
+/// `builtins/source.rs` must NOT call this).
+pub fn strip_one_leading_utf8_bom_windows(bytes: &[u8]) -> &[u8] {
+    if cfg!(windows) {
+        bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
+    } else {
+        bytes
+    }
+}
+
 /// Read a script-language file the way GNU shell.c does: raw bytes, then
 /// `check_binary_file`, then script-text decoding. Errors use the io error
 /// message (callers own their diagnostics).
 pub fn read_script_bytes(path: &std::path::Path) -> std::io::Result<String> {
     let bytes = std::fs::read(path)?;
-    Ok(crate::executor::substitution_metadata::bytes_to_script_text(&bytes))
+    let bytes = strip_one_leading_utf8_bom_windows(&bytes);
+    Ok(crate::executor::substitution_metadata::bytes_to_script_text(bytes))
 }
 
 #[cfg(test)]
@@ -10403,6 +10427,64 @@ mod group_text_scans_tests {
         stdin_source_is_function_signature, stdin_source_text_needs_more, FnBodyResidualState,
         GroupTextScans,
     };
+
+    /// O10 (windows-lf plan 2026-12-13): a UTF-8 BOM at a script file's
+    /// head is a Windows-editor artifact, not a command name. GNU
+    /// `parse.y:2197 read_a_line()` has no BOM branch (WSL probes rc127),
+    /// so this is a documented Windows product tolerance on the
+    /// script-file boundary only — sibling to the niubash#106 CRLF
+    /// code-line tolerance in `lexer/mod.rs`.
+    #[cfg(windows)]
+    #[test]
+    fn read_script_bytes_strips_utf8_bom_on_windows() {
+        let dir = std::env::temp_dir().join(format!("forkless-bom-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("bom.sh");
+        std::fs::write(&path, b"\xEF\xBB\xBFecho bom-ok\n").expect("bom script");
+        let text = crate::script_driver::read_script_bytes(&path).expect("read bom script");
+        assert_eq!(text, "echo bom-ok\n");
+        // Mid-file BOM is data, never stripped: only offset 0 is the
+        // script-file boundary.
+        let mid_path = dir.join("bom-mid.sh");
+        std::fs::write(&mid_path, b"echo bom-ok\n\xEF\xBB\xBFecho second\n")
+            .expect("mid bom script");
+        let mid_text =
+            crate::script_driver::read_script_bytes(&mid_path).expect("read mid bom script");
+        assert_eq!(mid_text, "echo bom-ok\n\u{feff}echo second\n");
+        // Exactly one BOM is stripped: a second BOM becomes U+FEFF data
+        // and will fail like GNU (parse.y:2197 read_a_line, no BOM branch).
+        let double_path = dir.join("bom-double.sh");
+        std::fs::write(&double_path, b"\xEF\xBB\xBF\xEF\xBB\xBFecho bom-ok\n")
+            .expect("double bom script");
+        let double_text =
+            crate::script_driver::read_script_bytes(&double_path).expect("read double bom script");
+        assert_eq!(double_text, "\u{feff}echo bom-ok\n");
+        // The shared helper (main.rs + external_finish.rs script-file
+        // boundaries): one BOM at offset 0 only.
+        assert_eq!(
+            crate::script_driver::strip_one_leading_utf8_bom_windows(b"\xEF\xBB\xBFecho bom-ok\n"),
+            b"echo bom-ok\n"
+        );
+        assert_eq!(
+            crate::script_driver::strip_one_leading_utf8_bom_windows(
+                b"\xEF\xBB\xBF\xEF\xBB\xBFecho bom-ok\n"
+            ),
+            b"\xEF\xBB\xBFecho bom-ok\n"
+        );
+        assert_eq!(
+            crate::script_driver::strip_one_leading_utf8_bom_windows(
+                b"echo bom-ok\n\xEF\xBB\xBFecho second\n"
+            ),
+            b"echo bom-ok\n\xEF\xBB\xBFecho second\n"
+        );
+        // The generic decode boundary is untouched: stdin/comsub/data
+        // callers keep a leading BOM as data.
+        assert_eq!(
+            crate::script_driver::bytes_to_script_text(b"\xEF\xBB\xBFecho bom-ok\n"),
+            "\u{feff}echo bom-ok\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Drive one FnBody delimiter scanner exactly like
     /// GroupTextScans::advance_fnbody (raw line + '\n' per prefix) and
