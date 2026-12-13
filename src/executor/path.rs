@@ -2587,7 +2587,10 @@ pub(crate) fn suppress_orphan_console(command: &mut Command) {
         use windows_sys::Win32::System::Console::GetConsoleCP;
 
         // CREATE_NO_WINDOW = 0x08000000 (WinBase.h)
-        if unsafe { GetConsoleCP() } == 0 && !try_alloc_hidden_console() {
+        // Headless tool shells (agent hosts) always spawn windowless:
+        // allocating a hidden console per child flashes conhost windows
+        // and steals focus. Interactive terminals keep their console.
+        if unsafe { GetConsoleCP() } == 0 {
             command.creation_flags(0x0800_0000);
         }
     }
@@ -2599,7 +2602,7 @@ pub(crate) fn suppress_orphan_console(command: &mut Command) {
 pub(crate) fn orphan_console_creation_flags() -> u32 {
     use windows_sys::Win32::System::Console::GetConsoleCP;
 
-    if unsafe { GetConsoleCP() } == 0 && !try_alloc_hidden_console() {
+    if unsafe { GetConsoleCP() } == 0 {
         0x0800_0000
     } else {
         0
@@ -2646,46 +2649,6 @@ unsafe fn preserve_std_handles<F: FnOnce() -> bool>(f: F) -> bool {
         }
     }
     ok
-}
-
-/// Fast path on Windows 11 24H2+ / Server 2025: allocate a windowless console
-/// in-process via `AllocConsoleWithOptions(ALLOC_CONSOLE_MODE_NO_WINDOW)` so
-/// the shell owns the hidden console before the first child even spawns.
-#[cfg(windows)]
-fn try_alloc_hidden_console() -> bool {
-    #[repr(C)]
-    struct AllocConsoleOptions {
-        mode: i32,
-        use_show_window: i32,
-        show_window: u16,
-    }
-    type AllocConsoleWithOptionsFn =
-        unsafe extern "system" fn(*const AllocConsoleOptions, *mut i32) -> i32;
-
-    use windows_sys::Win32::System::Console::GetConsoleCP;
-    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
-
-    const ALLOC_CONSOLE_MODE_NO_WINDOW: i32 = 2;
-
-    unsafe {
-        let module = GetModuleHandleA(b"kernelbase.dll\0".as_ptr());
-        if module.is_null() {
-            return false;
-        }
-        let Some(proc) = GetProcAddress(module, b"AllocConsoleWithOptions\0".as_ptr()) else {
-            return false;
-        };
-        let func: AllocConsoleWithOptionsFn = core::mem::transmute(proc);
-        preserve_std_handles(|| {
-            let options = AllocConsoleOptions {
-                mode: ALLOC_CONSOLE_MODE_NO_WINDOW,
-                use_show_window: 0,
-                show_window: 0,
-            };
-            let mut result = 0i32;
-            func(&options, &mut result) >= 0 && GetConsoleCP() != 0
-        })
-    }
 }
 
 /// niubash#462: claim the first child's hidden CREATE_NO_WINDOW console for

@@ -8846,6 +8846,45 @@ impl Executor {
             }
         }
         match pipeline_stage_slot(name) {
+            Some(PipelineSlot::Doctor) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::doctor::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Lsblk) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::lsblk::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Userland) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::userland::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Timeout) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::timeout::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Nohup) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::nohup::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Setsid) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                let code = crate::builtins::setsid::execute(&args);
+                Ok(Some((String::new(), String::new(), code)))
+            }
+            Some(PipelineSlot::Tail) => {
+                let args = self.expand_pipeline_stage_arg_words(command, 1);
+                if crate::builtins::tail::can_execute(&args) {
+                    let code = crate::builtins::tail::execute(&args);
+                    Ok(Some((String::new(), String::new(), code)))
+                } else {
+                    Ok(None)
+                }
+            }
             Some(PipelineSlot::TrueColon) => Ok(Some((String::new(), String::new(), 0))),
             Some(PipelineSlot::False) => Ok(Some((String::new(), String::new(), 1))),
             Some(PipelineSlot::Echo) => {

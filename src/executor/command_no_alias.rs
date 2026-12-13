@@ -95,6 +95,48 @@ impl Executor {
                 self.execute_constant_no_output_builtin(cmd, crate::builtins::colon::false_builtin)
             }
             Some(CmdPrimarySlot::Echo) => self.execute_echo(cmd),
+            // FaceSpec faces via `command` prefix: same in-process bodies
+            // as the primary dispatch (command suppresses functions only).
+            Some(CmdPrimarySlot::Doctor) => {
+                self.exit_code = crate::builtins::doctor::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Lsblk) => {
+                self.exit_code = crate::builtins::lsblk::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Userland) => {
+                self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Timeout) => {
+                self.exit_code = crate::builtins::timeout::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Nohup) => {
+                self.exit_code = crate::builtins::nohup::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Setsid) => {
+                self.exit_code = crate::builtins::setsid::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(CmdPrimarySlot::Head) => {
+                if crate::builtins::head::can_builtin(&cmd.words[1..]) {
+                    self.exit_code = crate::builtins::head::execute(&cmd.words[1..]);
+                    Ok(())
+                } else {
+                    self.execute_external(cmd)
+                }
+            }
+            Some(CmdPrimarySlot::Tail) => {
+                if crate::builtins::tail::can_execute(&cmd.words[1..]) {
+                    self.exit_code = crate::builtins::tail::execute(&cmd.words[1..]);
+                    Ok(())
+                } else {
+                    self.execute_external(cmd)
+                }
+            }
             Some(CmdPrimarySlot::Cd) => self.execute_status_builtin(cmd, Executor::execute_cd),
             Some(CmdPrimarySlot::Pwd) => self.execute_status_builtin(cmd, Executor::execute_pwd),
             Some(CmdPrimarySlot::Exec) => self.execute_exec_command(cmd),
