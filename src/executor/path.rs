@@ -2067,6 +2067,15 @@ fn push_external_args(command: &mut Command, args: &[String]) {
                 command.raw_arg(windows_quoted_wildcard_arg(arg));
                 continue;
             }
+            // Spaces/tabs/quotes MUST be quoted on the Windows command
+            // line or CreateProcess splits the path ('C:\Program' is not
+            // recognized). std's arg quoting does not cover raw_arg paths
+            // above, and native children rebuilt via CommandLineToArgvW
+            // need the quoted form to round-trip (2026-12-13 IDA case).
+            if arg.contains([' ', '\t', '"']) {
+                command.raw_arg(windows_quoted_wildcard_arg(arg));
+                continue;
+            }
         }
         command.arg(arg);
     }
@@ -2581,16 +2590,31 @@ fn arm_child_signal_reset(command: &mut Command) {
 /// console and detach the child from the pseudoconsole. stdio is_terminal()
 /// is no gate either: `cmd > out` in a real terminal must still let the
 /// child inherit the real console.
+/// Windowless-spawn determination for agent/tool shells.
+/// True when the shell started without a console (adopt_orphan_console
+/// is then disabled, so GetConsoleCP stays 0 forever) or when
+/// FORKLESS_WINDOWLESS=1. FORKLESS_WINDOWLESS=0 restores interactive
+/// console inheritance explicitly.
+#[cfg(windows)]
+pub(crate) fn windowless_spawn() -> bool {
+    use windows_sys::Win32::System::Console::GetConsoleCP;
+    match std::env::var("FORKLESS_WINDOWLESS").ok().as_deref() {
+        Some("0") | Some("off") => false,
+        Some("1") | Some("on") => true,
+        _ => (unsafe { GetConsoleCP() } == 0),
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn windowless_spawn() -> bool { false }
+
 pub(crate) fn suppress_orphan_console(command: &mut Command) {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::System::Console::GetConsoleCP;
-
-        // CREATE_NO_WINDOW = 0x08000000 (WinBase.h)
-        // Headless tool shells (agent hosts) always spawn windowless:
-        // allocating a hidden console per child flashes conhost windows
-        // and steals focus. Interactive terminals keep their console.
-        if unsafe { GetConsoleCP() } == 0 {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW = 0x08000000 (WinBase.h). Headless shells
+        // spawn every child windowless; interactive terminals keep theirs.
+        if windowless_spawn() {
             command.creation_flags(0x0800_0000);
         }
     }
@@ -2600,9 +2624,7 @@ pub(crate) fn suppress_orphan_console(command: &mut Command) {
 
 #[cfg(windows)]
 pub(crate) fn orphan_console_creation_flags() -> u32 {
-    use windows_sys::Win32::System::Console::GetConsoleCP;
-
-    if unsafe { GetConsoleCP() } == 0 {
+    if windowless_spawn() {
         0x0800_0000
     } else {
         0
@@ -2662,7 +2684,7 @@ pub(crate) fn adopt_orphan_console(child_pid: u32) {
         use windows_sys::Win32::System::Console::{AttachConsole, GetConsoleCP};
         use windows_sys::Win32::System::Threading::SwitchToThread;
 
-        if GetConsoleCP() != 0 {
+        if GetConsoleCP() != 0 || windowless_spawn() {
             return;
         }
         // On Windows 8+ (ConDrv), a CREATE_NO_WINDOW child connects its
