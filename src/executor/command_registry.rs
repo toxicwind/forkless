@@ -783,8 +783,9 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
     // Ok(None) to the builtin/external funnel), so they are not
     // inline stage answers and stay out of PIPELINE_PRECHECK (see
     // the pipeline_stage_arms_match_registry pin amendment below).
-    // killall is deliberately absent: its face and row are the BB
-    // lane's in-flight work.
+    // killall row landed 2026-12-13 (ember captain pass): face,
+    // slots and decline arm were already in tree; the row + pin
+    // subtraction below were the BB lane's remaining debt.
     CommandRow {
         name: "doctor",
         class: ClaimClass::Fastpath,
@@ -858,6 +859,21 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
         hash_record: HashRecord::No,
         slash_forms: &[],
         sync_ref: "procps-ng pkill (forkless FaceSpec native face)",
+        doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
+    },
+    CommandRow {
+        name: "killall",
+        class: ClaimClass::Fastpath,
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/killall::execute (unconditional)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/killall::execute (unconditional)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage slot (string-mode arm declines Ok(None) to the builtin funnel)")],
+        admission: Admission::Full,
+        stand_down: StandDown::new(ResolvablePolicy::NotApplicable, UnresolvablePolicy::NotApplicable),
+        function_shadow: FunctionShadow::Allow,
+        enable_n: EnableN::NotApplicable,
+        introspection: Introspection::Emulated,
+        cfg: CfgGate::AllPlatforms,
+        hash_record: HashRecord::No,
+        slash_forms: &[],
+        sync_ref: "psmisc killall (forkless FaceSpec native face)",
         doc_id: "n/a (FaceSpec face; see builtins/face_spec.rs)",
     },
     CommandRow {
@@ -3118,8 +3134,8 @@ mod registry_consistency {
             .map(|r| r.name.to_string())
             .collect();
         for name in [
-            "doctor", "git", "gitw", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid",
-            "timeout", "userland", "w", "tail",
+            "doctor", "git", "gitw", "killall", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree",
+            "setsid", "timeout", "userland", "w", "tail",
         ] {
             assert!(
                 expected_precheck.remove(name),
