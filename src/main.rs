@@ -82,7 +82,72 @@ fn own_login_shell() -> bool {
 static STARTUP_FILES_DONE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// forkless: release a console Windows auto-allocated for this process
+/// alone. A GUI parent (Kilo extension host, Claude Code) spawning a
+/// console-subsystem shell with piped stdio gets a visible black flash
+/// before main runs; when the launch is provably non-interactive
+/// (-c/script/piped stdin) and this process is the console's sole
+/// attachment, FreeConsole drops it so the run is windowless. Interactive
+/// launches (bare invocation on a terminal stdin, -i/-l) keep the console
+/// untouched; an inherited real terminal has other processes attached and
+/// is never freed. Ported from the niubash bash shim (niubash#379/#451),
+/// which solves the same flash for the forwarded host shell.
+#[cfg(windows)]
+fn release_orphan_console() {
+    use std::io::IsTerminal as _;
+    use windows_sys::Win32::System::Console::{
+        FreeConsole, GetConsoleCP, GetConsoleProcessList, GetConsoleWindow,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+    // Interactive gate: bare run on a tty stdin, or -i/-l/--interactive/
+    // --login in the leading option group, wants a real console.
+    let rest: Vec<std::ffi::OsString> = env::args_os().skip(1).collect();
+    let interactive = if rest.is_empty() {
+        io::stdin().is_terminal()
+    } else {
+        let mut found = false;
+        for arg in &rest {
+            let Some(arg) = arg.to_str() else { break };
+            if !arg.starts_with('-') || arg == "-" || arg == "--" {
+                break;
+            }
+            if let Some(long) = arg.strip_prefix("--") {
+                if matches!(long, "interactive" | "login") {
+                    found = true;
+                }
+                continue;
+            }
+            let flags = &arg[1..];
+            if flags.bytes().all(|b| b.is_ascii_alphabetic()) && flags.contains(['i', 'l']) {
+                found = true;
+            }
+        }
+        found
+    };
+    if interactive {
+        return;
+    }
+    unsafe {
+        if GetConsoleCP() == 0 {
+            return;
+        }
+        let window = GetConsoleWindow();
+        if window.is_null() || IsWindowVisible(window) == 0 {
+            return;
+        }
+        let mut pids = [0u32; 64];
+        if GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) != 1 {
+            return;
+        }
+        FreeConsole();
+    }
+}
+
+#[cfg(not(windows))]
+fn release_orphan_console() {}
+
 fn main() {
+    release_orphan_console();
     drop_undecodable_environment_entries();
 
     let handle = std::thread::Builder::new()
