@@ -1270,10 +1270,24 @@ fn apply_exported_environment(process: &mut Command, env_vars: &crate::shell::va
             // (env_value_to_os_string); passing the stored spelling
             // through would leak U+E000/U+E100 into the child's
             // environment block.
-            process.env(
-                &name,
-                crate::executor::substitution_metadata::env_value_to_os_string(value),
-            );
+            // HF34: PATH/TMPDIR take the same child-boundary conversion
+            // as child_env_value (readonly_functions.rs, shell form
+            // inside -> process form outside per init.rs:719-729);
+            // copying the shell-form PATH verbatim handed native
+            // children a `:`-joined `/c/...` list their `;`-splitting
+            // lookup cannot parse (typed `skills_*` -> Bun.spawn ssh
+            // ENOENT, while the non-exec spawn arm worked).
+            let value: std::ffi::OsString = if cfg!(windows) && name.eq_ignore_ascii_case("PATH") {
+                crate::executor::path::shell_path_to_process(value, env_vars.values_map()).into()
+            } else if cfg!(windows) && name == "TMPDIR" {
+                crate::executor::path::shell_path_to_windows(value, env_vars.values_map())
+                    .to_string_lossy()
+                    .replace('\\', "/")
+                    .into()
+            } else {
+                crate::executor::substitution_metadata::env_value_to_os_string(value)
+            };
+            process.env(&name, value);
         }
     }
 }
