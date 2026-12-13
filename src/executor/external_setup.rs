@@ -4731,7 +4731,32 @@ impl Executor {
         // pairs at birth (see spawn_external_process's arm). No-op
         // when no emulated-limit cells exist.
         crate::builtins::ulimit::arm_emulated_limits(&mut process, &self.shell_state.env_vars);
-        let spawn_result = crate::fault_injection::spawn_command(&mut process);
+        // Governor admission (funnel completion): procsub respawns
+        // lease like any external; deny/wait fail closed into the
+        // spawn_result Err arm below.
+        let gov_image = exe.to_string_lossy().into_owned();
+        let spawn_result = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::External,
+            &gov_image,
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => {
+                process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                let result = crate::fault_injection::spawn_command(&mut process);
+                if result.is_ok() {
+                    crate::governor::mark_executed(&lease);
+                }
+                result
+            }
+            crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "governor waiting: pacemaker-bucket",
+            )),
+            crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("governor denied spawn ({})", reason.as_str()),
+            )),
+        };
         for dup in parent_side_dups {
             crate::fd::close_handle(dup);
         }

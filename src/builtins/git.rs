@@ -153,6 +153,31 @@ pub fn execute_inner(args: &[String], windowless: bool) -> i32 {
     let pump_stdio = input.is_some() || crate::executor::stdout_capture_active();
     let mut cmd = Command::new(&exe);
     cmd.args(args);
+    // Governor admission (funnel completion): the passthrough git
+    // spawn leases like any external; deny fails closed (126).
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        &exe.to_string_lossy(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { .. } => {
+            crate::builtins::face_out::err_line(&format!(
+                "{name}: governor waiting (pacemaker-bucket)"
+            ));
+            return 126;
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::builtins::face_out::err_line(&format!(
+                "{name}: governor denied spawn ({})",
+                reason.as_str()
+            ));
+            return 126;
+        }
+    };
+    if let Some(lease) = &gov_lease {
+        cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    }
     #[cfg(windows)]
     if windowless {
         use std::os::windows::process::CommandExt;
@@ -176,7 +201,12 @@ pub fn execute_inner(args: &[String], windowless: bool) -> i32 {
         })
         .spawn()
     {
-        Ok(c) => c,
+        Ok(c) => {
+            if let Some(lease) = &gov_lease {
+                crate::governor::mark_executed(lease);
+            }
+            c
+        }
         Err(e) => {
             crate::builtins::face_out::err_line(&format!(
                 "{name}: failed to run real git at {}: {e}",
@@ -294,7 +324,10 @@ mod tests {
         let self_path = dir.join("forkless.exe");
         std::fs::write(&self_path, b"x").unwrap();
         // git.exe found when self is a different file
-        assert_eq!(find_in_dirs(&[dir.clone()], &self_path), Some(git_exe.clone()));
+        assert_eq!(
+            find_in_dirs(&[dir.clone()], &self_path),
+            Some(git_exe.clone())
+        );
         // git.exe skipped when it IS the current exe (multicall guard)
         assert_eq!(find_in_dirs(&[dir.clone()], &git_exe), None);
         let _ = std::fs::remove_dir_all(&dir);
@@ -307,9 +340,7 @@ mod tests {
             let candidates = absolute_candidates();
             let mingw = candidates
                 .iter()
-                .position(|p| {
-                    p.to_string_lossy().to_ascii_lowercase().contains("mingw64")
-                })
+                .position(|p| p.to_string_lossy().to_ascii_lowercase().contains("mingw64"))
                 .expect("mingw64 candidate present");
             let cmd = candidates
                 .iter()

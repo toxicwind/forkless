@@ -82,8 +82,35 @@ pub fn execute(args: &[String]) -> i32 {
             c.creation_flags(0x0000_0008 | 0x0000_0200); // DETACHED_PROCESS | NEW_PROCESS_GROUP
         }
     }
+    // Governor admission (funnel completion): deny fails closed.
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        prog.as_str(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { .. } => {
+            crate::builtins::face_out::err_line(
+                "[forkless nohup: governor waiting (pacemaker-bucket)]",
+            );
+            return 126;
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::builtins::face_out::err_line(&format!(
+                "[forkless nohup: governor denied spawn ({})]",
+                reason.as_str()
+            ));
+            return 126;
+        }
+    };
+    if let Some(lease) = &gov_lease {
+        c.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    }
     match c.spawn() {
         Ok(mut child) => {
+            if let Some(lease) = &gov_lease {
+                crate::governor::mark_executed(lease);
+            }
             crate::builtins::face_out::err_line(&format!("[forkless nohup: pid={}]", child.id()));
             if foreground {
                 match child.wait() {

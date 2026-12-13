@@ -3516,15 +3516,33 @@ fn winuxcmd_has_command<S: BuildHasher>(
         }
     }
     suppress_orphan_console(&mut command);
-    crate::fault_injection::spawn_command(
+    // Governor admission (funnel completion): the dispatcher probe
+    // is a real spawn; deny reads as "command not present".
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        &dispatcher.to_string_lossy(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        _ => None,
+    };
+    let Some(lease) = gov_lease else {
+        return false;
+    };
+    command.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    let spawned = crate::fault_injection::spawn_command(
         command
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped()),
-    )
-    .inspect(|child| adopt_orphan_console(child.id()))
-    .and_then(|child| child.wait_with_output())
-    .is_ok_and(|output| output.status.success())
+    );
+    if spawned.is_ok() {
+        crate::governor::mark_executed(&lease);
+    }
+    spawned
+        .inspect(|child| adopt_orphan_console(child.id()))
+        .and_then(|child| child.wait_with_output())
+        .is_ok_and(|output| output.status.success())
 }
 
 /// rubash#159: `winuxcmd help NAME` probe memo. Each uncached probe is a

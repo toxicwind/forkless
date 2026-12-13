@@ -1281,6 +1281,9 @@ impl From<std::process::Child> for SpawnedChild {
 /// Unix translation of the HANDLE_LIST whitelist: between fork and exec,
 /// dup2 each spec fd onto its own number, then close everything else.
 pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChild> {
+    // AEC shell-path attestation (FORKLESS_ATTEST): record the delivered
+    // argv hash in the governor ledger before the spawn; no-op otherwise.
+    crate::agent_exec::attest_spawn(&spec.program, &spec.args);
     use std::process::{Command, Stdio};
     let mut cmd = Command::new(&spec.program);
     cmd.args(&spec.args);

@@ -3636,7 +3636,37 @@ impl Executor {
                 processes.push(None);
                 continue;
             }
-            let spawned = crate::fault_injection::spawn_command(&mut process);
+            // Governor admission (funnel completion, hyper-B census):
+            // this concurrent spawner hand-builds its children
+            // outside spawn_external_process, so each takes the same
+            // lease the funnel takes (mirrors the pipeline_stages
+            // sequential spawner). Deny/Waiting is fail-closed into
+            // this site's existing spawn-Err arm below (member
+            // pseudo-status path) — no lease, no spawn, never a
+            // silent permit.
+            let gov_image = process.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut process);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             for dup in parent_side_dups {
                 crate::fd::close_handle(dup);
             }
@@ -4707,7 +4737,37 @@ impl Executor {
                 results[index].2 = status;
                 continue;
             }
-            let spawned = crate::fault_injection::spawn_command(&mut process);
+            // Governor admission (funnel completion, hyper-B census):
+            // this concurrent spawner hand-builds its children
+            // outside spawn_external_process, so each takes the same
+            // lease the funnel takes (mirrors the pipeline_stages
+            // sequential spawner). Deny/Waiting is fail-closed into
+            // this site's existing spawn-Err arm below (member
+            // pseudo-status path) — no lease, no spawn, never a
+            // silent permit.
+            let gov_image = process.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut process);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             for dup in parent_side_dups {
                 crate::fd::close_handle(dup);
             }
@@ -5086,7 +5146,37 @@ impl Executor {
                 processes.push(None);
                 continue;
             }
-            let spawned = crate::fault_injection::spawn_command(&mut process);
+            // Governor admission (funnel completion, hyper-B census):
+            // this concurrent spawner hand-builds its children
+            // outside spawn_external_process, so each takes the same
+            // lease the funnel takes (mirrors the pipeline_stages
+            // sequential spawner). Deny/Waiting is fail-closed into
+            // this site's existing spawn-Err arm below (member
+            // pseudo-status path) — no lease, no spawn, never a
+            // silent permit.
+            let gov_image = process.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut process);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             for dup in parent_side_dups {
                 crate::fd::close_handle(dup);
             }
@@ -5578,7 +5668,37 @@ impl Executor {
                 processes.push((index, None));
                 continue;
             }
-            let spawned = crate::fault_injection::spawn_command(&mut process);
+            // Governor admission (funnel completion, hyper-B census):
+            // this concurrent spawner hand-builds its children
+            // outside spawn_external_process, so each takes the same
+            // lease the funnel takes (mirrors the pipeline_stages
+            // sequential spawner). Deny/Waiting is fail-closed into
+            // this site's existing spawn-Err arm below (member
+            // pseudo-status path) — no lease, no spawn, never a
+            // silent permit.
+            let gov_image = process.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut process);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             for dup in parent_side_dups {
                 crate::fd::close_handle(dup);
             }
@@ -6741,7 +6861,37 @@ impl Executor {
                 results[index].2 = status;
                 continue;
             }
-            let spawned = crate::fault_injection::spawn_command(&mut process);
+            // Governor admission (funnel completion, hyper-B census):
+            // this concurrent spawner hand-builds its children
+            // outside spawn_external_process, so each takes the same
+            // lease the funnel takes (mirrors the pipeline_stages
+            // sequential spawner). Deny/Waiting is fail-closed into
+            // this site's existing spawn-Err arm below (member
+            // pseudo-status path) — no lease, no spawn, never a
+            // silent permit.
+            let gov_image = process.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut process);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             for dup in parent_side_dups {
                 crate::fd::close_handle(dup);
             }

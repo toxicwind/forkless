@@ -194,6 +194,29 @@ pub fn execute(args: &[String]) -> i32 {
     let pump_stdio = staged_mirror.is_some()
         || mirror_input.is_some()
         || crate::executor::stdout_capture_active();
+    // Governor admission (funnel completion): the self-reentry
+    // child leases like any internal stage; deny fails closed (126).
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::InternalStage,
+        &child_cmd.get_program().to_string_lossy(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { .. } => {
+            crate::builtins::face_out::err_str("timeout: governor waiting (pacemaker-bucket)\n");
+            return 126;
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::builtins::face_out::err_str(&format!(
+                "timeout: governor denied spawn ({})\n",
+                reason.as_str()
+            ));
+            return 126;
+        }
+    };
+    if let Some(lease) = &gov_lease {
+        child_cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    }
     let mut child = match child_cmd
         .stdin(if mirror_input.is_some() {
             Stdio::piped()
@@ -212,7 +235,12 @@ pub fn execute(args: &[String]) -> i32 {
         })
         .spawn()
     {
-        Ok(c) => c,
+        Ok(c) => {
+            if let Some(lease) = &gov_lease {
+                crate::governor::mark_executed(lease);
+            }
+            c
+        }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             eprint!(
                 "timeout: failed to run command '{}': No such file or directory\n",

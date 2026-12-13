@@ -2100,6 +2100,9 @@ pub fn encoded_command_line_len(program: &std::path::Path, args: &[String]) -> u
 /// ERROR_INVALID_PARAMETER. Ownership of the handles stays with the caller —
 /// close them after the child has spawned.
 pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChild> {
+    // AEC shell-path attestation (FORKLESS_ATTEST): record the delivered
+    // argv hash in the governor ledger before the spawn; no-op otherwise.
+    crate::agent_exec::attest_spawn(&spec.program, &spec.args);
     let mut cmdline: Vec<u16> = Vec::new();
     push_quoted_arg(&mut cmdline, &spec.program.to_string_lossy());
     for arg in &spec.args {

@@ -329,6 +329,16 @@ fn run_main() -> i32 {
         let rest: Vec<String> = args.iter().skip(1).cloned().collect();
         return forkless::builtins::git::execute_inner(&rest, face == "gitw");
     }
+    // AEC multicall face (2026-12-13): a forkless binary copied or
+    // symlinked as `forkless-exec` runs the structured argv carrier
+    // (docs/agent-exec-contract-20261213.md) — JSON argv in, exact spawn
+    // plus hash-chained attestation out; no shell lexer on the agent path.
+    if let Some(name) = invocation_name.as_deref() {
+        if forkless::agent_exec::is_aec_invocation(name) {
+            let rest: Vec<String> = args.iter().skip(1).cloned().collect();
+            return forkless::agent_exec::execute_inner(&rest);
+        }
+    }
     if args.get(1).map(String::as_str) == Some("--internal-procsub-body") {
         return run_internal_procsub_body(&args);
     }

@@ -76,13 +76,31 @@ pub fn execute(args: &[String]) -> i32 {
         if std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some() {
             return (String::new(), -2);
         }
-        let mut cmd = std::process::Command::new(exe);
+        let mut cmd = std::process::Command::new(&exe);
         cmd.arg("-c").arg(script).env("FORKLESS_DOCTOR_CHILD", "1");
+        // Governor admission (funnel completion): doctor probes are
+        // real subprocess spawns; deny takes the probe Err shape.
+        let gov_lease = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::InternalStage,
+            &exe.to_string_lossy(),
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+            _ => return (String::new(), -1),
+        };
+        if let Some(lease) = &gov_lease {
+            cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+        }
         match cmd.output() {
-            Ok(o) => (
-                String::from_utf8_lossy(&o.stdout).into_owned(),
-                o.status.code().unwrap_or(-1),
-            ),
+            Ok(o) => {
+                if let Some(lease) = &gov_lease {
+                    crate::governor::mark_executed(lease);
+                }
+                (
+                    String::from_utf8_lossy(&o.stdout).into_owned(),
+                    o.status.code().unwrap_or(-1),
+                )
+            }
             Err(_) => (String::new(), -1),
         }
     }
@@ -364,7 +382,7 @@ fn execute_wingnu() -> i32 {
 
     fn run_cell(cell: &Want, script_path: &Path, dir: &Path) -> (Vec<u8>, Vec<u8>, i32, bool) {
         let exe = std::env::current_exe().unwrap_or_default();
-        let mut cmd = Command::new(exe);
+        let mut cmd = Command::new(&exe);
         cmd.arg(script_path)
             .current_dir(dir)
             .env("FORKLESS_DOCTOR_CHILD", "1")
@@ -375,8 +393,26 @@ fn execute_wingnu() -> i32 {
         } else {
             cmd.stdin(Stdio::piped());
         }
+        // Governor admission (funnel completion): cell spawns lease
+        // like any subprocess; deny takes the spawn-Err tuple.
+        let gov_lease = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::InternalStage,
+            &exe.to_string_lossy(),
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+            _ => return (Vec::new(), Vec::new(), -1, false),
+        };
+        if let Some(lease) = &gov_lease {
+            cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+        }
         let mut child = match cmd.spawn() {
-            Ok(c) => c,
+            Ok(c) => {
+                if let Some(lease) = &gov_lease {
+                    crate::governor::mark_executed(lease);
+                }
+                c
+            }
             Err(_) => return (Vec::new(), Vec::new(), -1, false),
         };
         if !cell.stdin.is_empty() {

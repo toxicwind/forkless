@@ -5,6 +5,7 @@
 //!
 //! This crate provides a complete implementation of a POSIX-compatible shell.
 
+pub mod agent_exec;
 #[cfg(feature = "alloc-counter")]
 pub mod alloc_counter;
 pub mod api;

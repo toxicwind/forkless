@@ -4022,7 +4022,33 @@ impl Executor {
         if let Some(path) = self.get_env("PATH") {
             sleeper.env("PATH", path);
         }
-        let mut child = match crate::fault_injection::spawn_command(&mut sleeper) {
+        // Governor admission (funnel completion): the virtual-sleep
+        // sleeper is a real internal spawn; deny takes the
+        // NotMaterialized Err shape below.
+        let gov_image = sleeper.get_program().to_string_lossy().into_owned();
+        let spawned = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::InternalStage,
+            &gov_image,
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => {
+                sleeper.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                let result = crate::fault_injection::spawn_command(&mut sleeper);
+                if result.is_ok() {
+                    crate::governor::mark_executed(&lease);
+                }
+                result
+            }
+            crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "governor waiting: pacemaker-bucket",
+            )),
+            crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("governor denied spawn ({})", reason.as_str()),
+            )),
+        };
+        let mut child = match spawned {
             Ok(child) => child,
             Err(_) => return VirtualSleepStop::NotMaterialized,
         };
@@ -6942,7 +6968,33 @@ impl Executor {
                 });
             }
         }
-        match crate::fault_injection::spawn_command(&mut child) {
+        // Governor admission (funnel completion): input-procsub
+        // respawn leases like any external; deny/wait fail closed
+        // into the spawn Err arm below.
+        let gov_image = child.get_program().to_string_lossy().into_owned();
+        let spawned = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::External,
+            &gov_image,
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => {
+                child.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                let result = crate::fault_injection::spawn_command(&mut child);
+                if result.is_ok() {
+                    crate::governor::mark_executed(&lease);
+                }
+                result
+            }
+            crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "governor waiting: pacemaker-bucket",
+            )),
+            crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("governor denied spawn ({})", reason.as_str()),
+            )),
+        };
+        match spawned {
             Ok(child_proc) => {
                 for dup in &ambient_fd_dups {
                     crate::fd::close_handle(*dup);
@@ -8960,9 +9012,24 @@ impl Executor {
                 .arg(&body_path)
                 .stdin(std::process::Stdio::from(carrier_file))
                 .stdout(std::process::Stdio::inherit())
-                .stderr(std::process::Stdio::inherit())
-                .spawn()
-                .ok()
+                .stderr(std::process::Stdio::inherit());
+            // Governor admission (funnel completion): detached body
+            // respawn leases like any internal stage; deny -> None
+            // (the closure's existing no-spawn channel).
+            let gov_lease = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::InternalStage,
+                &command.get_program().to_string_lossy(),
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+                _ => None,
+            }?;
+            command.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
+            let spawned = command.spawn().ok();
+            if spawned.is_some() {
+                crate::governor::mark_executed(&gov_lease);
+            }
+            spawned
         })();
         match spawned {
             Some(child) => {

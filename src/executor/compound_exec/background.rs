@@ -333,6 +333,27 @@ impl Executor {
                 &self.shell_state.env_vars,
             );
             let job_control = self.shell_state.env_vars.shell_option_enabled("monitor");
+            // Governor admission (funnel completion, hyper-B census):
+            // background spawns bypass spawn_external_process on both
+            // cfg arms, so the lease is taken here once; deny/wait is
+            // fail-closed into each arm's spawn-Err channel below.
+            let gov_image = program.to_string_lossy().into_owned();
+            let gov_verdict = crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            );
+            let gov_deny: Option<std::io::Error> = match &gov_verdict {
+                crate::governor::AdmitVerdict::Ready(_) => None,
+                crate::governor::AdmitVerdict::Waiting { .. } => Some(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Some(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
             // rubash#2925: on unix the direct spawn is a raw fork, not
             // `Command::spawn` — the spawn's error-pipe sync blocks the
             // parent until the child execs, so the parent's kill always
@@ -349,7 +370,9 @@ impl Executor {
             // directly-exec'd async child survives shell exit, as GNU's
             // does.
             #[cfg(unix)]
-            let spawned = {
+            let spawned = if let Some(error) = gov_deny {
+                Err(error)
+            } else {
                 let exec_path: &std::path::Path = exec_name
                     .as_deref()
                     .map(std::path::Path::new)
@@ -374,6 +397,17 @@ impl Executor {
                 } else {
                     env_pairs
                 };
+                let env_pairs = {
+                    let mut pairs = env_pairs;
+                    if let crate::governor::AdmitVerdict::Ready(lease) = &gov_verdict {
+                        crate::executor::readonly_functions::env_pair_supercede(
+                            &mut pairs,
+                            crate::governor::GOV_TOKEN_ENV.to_string(),
+                            lease.token(),
+                        );
+                    }
+                    pairs
+                };
                 self.spawn_async_direct(
                     exec_path,
                     &argv,
@@ -385,7 +419,9 @@ impl Executor {
                 .map(crate::fd::SpawnedChild::from_pid)
             };
             #[cfg(not(unix))]
-            let spawned = {
+            let spawned = if let Some(error) = gov_deny {
+                Err(error)
+            } else {
                 let mut process = match &exec_name {
                     Some(name) => std::process::Command::new(name),
                     None => std::process::Command::new(&program),
@@ -415,9 +451,17 @@ impl Executor {
                 }
                 self.stamp_spawn_cwd(&mut process);
                 suppress_orphan_console(&mut process);
+                if let crate::governor::AdmitVerdict::Ready(lease) = &gov_verdict {
+                    process.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                }
                 crate::fault_injection::spawn_command(&mut process)
                     .map(crate::fd::SpawnedChild::from)
             };
+            if spawned.is_ok() {
+                if let crate::governor::AdmitVerdict::Ready(lease) = &gov_verdict {
+                    crate::governor::mark_executed(lease);
+                }
+            }
             match spawned {
                 Ok(child) => {
                     let pid = child.id();

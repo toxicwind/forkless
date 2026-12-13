@@ -235,13 +235,31 @@ pub fn execute(args: &[String]) -> i32 {
     let mut bad = 0;
     for name in copied.iter().chain(present.iter()) {
         let exe = root.join(format!("{name}.exe"));
-        let ok = Command::new(&exe)
-            .arg("--version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
+        // Governor admission (funnel completion): smoke probes
+        // lease like any spawn; deny counts as smoke failure.
+        let gov_lease = match crate::governor::admit_verdict(
+            crate::governor::SpawnKind::External,
+            &exe.to_string_lossy(),
+            &crate::governor::current_lineage(),
+        ) {
+            crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+            _ => None,
+        };
+        let ok = match &gov_lease {
+            Some(lease) => {
+                let result = Command::new(&exe)
+                    .arg("--version")
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .env(crate::governor::GOV_TOKEN_ENV, lease.token())
+                    .status();
+                if result.is_ok() {
+                    crate::governor::mark_executed(lease);
+                }
+                result.map(|s| s.success()).unwrap_or(false)
+            }
+            None => false,
+        };
         if !ok {
             bad += 1;
             crate::builtins::face_out::err_line(&format!("userland: smoke FAILED for {name}"));

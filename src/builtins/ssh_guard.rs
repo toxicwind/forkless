@@ -74,7 +74,7 @@ pub fn reroute_args(args: &[String]) -> Option<Vec<String>> {
 pub fn execute_rerouted(args: &[String]) -> Option<i32> {
     let tail = reroute_args(args)?;
     let rsh = resolve_rsh()?;
-    let mut cmd = Command::new(rsh);
+    let mut cmd = Command::new(&rsh);
     if tail.is_empty() {
         // interactive-ish login shape: rsh with no stdin script runs
         // ~/.local/bin/rcmd semantics; closest safe equivalent.
@@ -82,10 +82,26 @@ pub fn execute_rerouted(args: &[String]) -> Option<i32> {
     } else {
         cmd.arg("-c").arg(tail.join(" "));
     }
+    // Governor admission (funnel completion): deny/wait declines
+    // the reroute (None) — the caller's real-ssh passthrough still
+    // leases at the external funnel, so no ungoverned spawn path
+    // opens on this side.
+    let gov_lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        &rsh.to_string_lossy(),
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => lease,
+        _ => return None,
+    };
+    cmd.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
     match cmd.status() {
         // O17 (miscfox2): route through the wait-status owner —
         // raw native DWORDs (wide exits, NTSTATUS) never surface.
-        Ok(status) => Some(crate::executor::wait_status::process_exit_status(&status)),
+        Ok(status) => {
+            crate::governor::mark_executed(&gov_lease);
+            Some(crate::executor::wait_status::process_exit_status(&status))
+        }
         Err(_) => None,
     }
 }

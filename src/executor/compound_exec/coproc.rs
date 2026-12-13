@@ -1408,7 +1408,34 @@ impl Executor {
             // child is a fork of the region's shell and carries its
             // pair. No-op when no emulated-limit cells exist.
             crate::builtins::ulimit::arm_emulated_limits(&mut child, &self.shell_state.env_vars);
-            match crate::fault_injection::spawn_command(&mut child) {
+            // Governor admission (funnel completion, hyper-B census):
+            // coproc respawns hand-build their child outside
+            // spawn_external_process; lease here, fail-closed into
+            // the spawn Err arm below.
+            let gov_image = child.get_program().to_string_lossy().into_owned();
+            let spawned = match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::External,
+                &gov_image,
+                &crate::governor::current_lineage(),
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => {
+                    child.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+                    let result = crate::fault_injection::spawn_command(&mut child);
+                    if result.is_ok() {
+                        crate::governor::mark_executed(&lease);
+                    }
+                    result
+                }
+                crate::governor::AdmitVerdict::Waiting { .. } => Err(std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "governor waiting: pacemaker-bucket",
+                )),
+                crate::governor::AdmitVerdict::Forbidden(reason) => Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("governor denied spawn ({})", reason.as_str()),
+                )),
+            };
+            match spawned {
                 Ok(mut child_proc) => {
                     // Rubash does not expose real coproc file descriptors yet,
                     // but keep the parent ends until after spawn so stdio uses

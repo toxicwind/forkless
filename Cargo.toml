@@ -61,6 +61,10 @@ os_pipe = "1.2"
 # #1 profiled cost of scalar variable access. Only VarTable uses it for
 # now; widening is a separate decision.
 rustc-hash = "2"
+# rubash#2800s: AEC argv attestation (src/agent_exec.rs) hashes delivered
+# argv in-process; promoted from dev-dependencies (already in the lockfile
+# for the issue-suite tests) so the shipped binary carries the hasher.
+sha2 = "0.10"
 # rubash#1801: on-demand stack growth for the recursive parser/executor
 # walkers (src/stack_growth.rs) — same mechanism rustc uses for its own
 # recursive descent on host threads.
