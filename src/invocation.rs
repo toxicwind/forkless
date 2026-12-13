@@ -295,6 +295,12 @@ impl ShellInvocation {
                     out.shell_flags.push(("verbose".to_string(), true));
                     i += 1;
                 }
+                "--governor" => {
+                    // N10 forkless extension (no GNU conflict): routes to
+                    // the `governor` name arm in main (stats surface).
+                    out.shell_flags.push(("governor".to_string(), true));
+                    i += 1;
+                }
                 "-o" | "+o" => {
                     match expanded.get(i + 1) {
                         Some(name) => {

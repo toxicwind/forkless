@@ -14,6 +14,7 @@ pub const LONG_OPTIONS: &[&str] = &[
     "debugger",
     "dump-po-strings",
     "dump-strings",
+    "governor",
     "help",
     "init-file",
     "login",
