@@ -11,6 +11,20 @@ docs below remain canonical for engine semantics; our additions:
   `1.5.6-forkless.0`). The `bash` face shim is unchanged.
 - `docs/forkless.md` — fork thesis, rename map, and roadmap (sill conformance
   suite port as the agent-boundary CI contract; host modeled on niubash).
+- **LLM-facing builtins** (`src/builtins/{timeout,nohup,setsid,head,tail}.rs`) —
+  the commands agents reach for first are native, fast, and labelled instead
+  of PATH shims: `timeout` kills with an explicit stderr marker (never a
+  silent truncation), `nohup`/`setsid` detach with a pid marker, and
+  `head`/`tail` implement the Reflex labelled-cut contract (exact first/last
+  N lines, plus `[reflex: D of T lines omitted]` iff dropped; byte forms and
+  multi-file stand down to the external command). Unsupported forms stand
+  down to the real external binary — builtins never fake success.
+- **Owned userland** (native `userland install` builtin) — provisions a complete
+  GNU userland (coreutils set + agent bins + MSYS runtime DLLs) into a
+  userland root in PATH order: agent shims first, userland second, System32
+  last. No borrowing a drifting MSYS install; the root is forkless-owned.
+  See `docs/forkless-builtins.md` for the composition contract (Reflex owns
+  tool semantics, forkless owns labelled routing, no shape rewritten twice).
 
 Upstream: `origin` (toxicwind/forkless) · `upstream` (unixwin/rubash, master).
 

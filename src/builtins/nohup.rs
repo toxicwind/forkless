@@ -1,0 +1,91 @@
+//! `nohup` builtin-compatible command (forkless detached face).
+//!
+//! GNU nohup contract: immune to hangups; when stdout is a terminal,
+//! output appends to nohup.out. On Windows the forkless face launches
+//! the command detached from the caller's console (so the caller
+//! returns immediately), or waits with --foreground. One stderr marker:
+//!   [forkless nohup: pid=<pid>]
+//! Exit: 0 when successfully detached (or the child's code with
+//! --foreground), 126/127 when the command cannot be run.
+
+use std::fs::OpenOptions;
+use std::io::IsTerminal;
+use std::process::{Command, Stdio};
+
+pub fn execute(args: &[String]) -> i32 {
+    let foreground = args.iter().any(|a| a == "--foreground");
+    let cmd: Vec<&String> = args.iter().filter(|a| *a != "--foreground").collect();
+    let Some((prog, rest)) = cmd.split_first() else {
+        eprintln!("Usage: nohup [--foreground] COMMAND [ARG]...");
+        return 125;
+    };
+    if *prog == "--help" {
+        println!("Usage: nohup [--foreground] COMMAND [ARG]...");
+        return 0;
+    }
+    if *prog == "--version" {
+        println!("forkless nohup (LLM-labelled GNU-compatible)");
+        return 0;
+    }
+    let to_file = !foreground && std::io::stdout().is_terminal();
+    let mut c = Command::new(prog.as_str());
+    c.args(rest.iter().map(|s| s.as_str()));
+    if to_file {
+        match OpenOptions::new().create(true).append(true).open("nohup.out") {
+            Ok(f) => {
+                match f.try_clone() {
+                    Ok(f2) => {
+                        c.stdout(Stdio::from(f2));
+                    }
+                    Err(_) => {}
+                }
+                c.stderr(Stdio::from(f));
+            }
+            Err(_) => {}
+        }
+    }
+    if !foreground {
+        c.stdin(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0000_0008 | 0x0000_0200); // DETACHED_PROCESS | NEW_PROCESS_GROUP
+        }
+    }
+    match c.spawn() {
+        Ok(mut child) => {
+            eprintln!("[forkless nohup: pid={}]", child.id());
+            if foreground {
+                match child.wait() {
+                    Ok(s) => s.code().unwrap_or(0),
+                    Err(_) => 125,
+                }
+            } else {
+                0
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("nohup: failed to run command '{prog}': No such file or directory");
+            127
+        }
+        Err(e) => {
+            eprintln!("nohup: failed to run command '{prog}': {e}");
+            126
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_command_is_error() {
+        assert_eq!(execute(&[]), 125);
+    }
+
+    #[test]
+    fn notfound_is_127() {
+        assert_eq!(execute(&["definitely-not-a-real-cmd-xyz".into()]), 127);
+    }
+}

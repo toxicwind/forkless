@@ -256,6 +256,54 @@ impl Executor {
                     self.execute_external(cmd)
                 }
             }
+            Some(PrimarySlot::Userland) => {
+                self.exit_code = crate::builtins::userland::execute(&cmd.words[1..]);
+                Ok(())
+            }
+            Some(PrimarySlot::Timeout) => {
+                if self.emulated_external_stands_down("timeout") {
+                    self.execute_external(cmd)
+                } else {
+                    self.exit_code = crate::builtins::timeout::execute(&cmd.words[1..]);
+                    Ok(())
+                }
+            }
+            Some(PrimarySlot::Nohup) => {
+                if self.emulated_external_stands_down("nohup") {
+                    self.execute_external(cmd)
+                } else {
+                    self.exit_code = crate::builtins::nohup::execute(&cmd.words[1..]);
+                    Ok(())
+                }
+            }
+            Some(PrimarySlot::Setsid) => {
+                if self.emulated_external_stands_down("setsid") {
+                    self.execute_external(cmd)
+                } else {
+                    self.exit_code = crate::builtins::setsid::execute(&cmd.words[1..]);
+                    Ok(())
+                }
+            }
+            Some(PrimarySlot::Head) => {
+                if self.emulated_external_stands_down("head")
+                    || !crate::builtins::head::can_builtin(&cmd.words[1..])
+                {
+                    self.execute_external(cmd)
+                } else {
+                    self.exit_code = crate::builtins::head::execute(&cmd.words[1..]);
+                    Ok(())
+                }
+            }
+            Some(PrimarySlot::Tail) => {
+                if self.emulated_external_stands_down("tail")
+                    || !crate::builtins::tail::can_execute(&cmd.words[1..])
+                {
+                    self.execute_external(cmd)
+                } else {
+                    self.exit_code = crate::builtins::tail::execute(&cmd.words[1..]);
+                    Ok(())
+                }
+            }
             Some(PrimarySlot::Env) => {
                 // rubash#3951: `env` is an emulated external command,
                 // not a builtin (GNU has no env builtin — no

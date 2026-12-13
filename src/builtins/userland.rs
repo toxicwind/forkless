@@ -1,0 +1,144 @@
+//! `userland` builtin — provision the forkless-owned GNU userland.
+//!
+//! Native replacement for the old install-userland.py script: copies the
+//! coreutils set + agent bins + MSYS runtime DLLs from a donor bin dir
+//! (default Git for Windows usr/bin) into the userland root. Idempotent
+//! (existing files kept); every copied binary is smoke-verified.
+//!
+//! Usage: userland install [--root DIR] [--donor DIR]
+//! Env: FORKLESS_USERLAND_ROOT, FORKLESS_DONOR_BIN.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const CORE: &[&str] = &[
+    "chmod", "chgrp", "chown", "chroot", "cmp", "dd", "dir", "dircolors", "env", "expand",
+    "groups", "id", "kill", "link", "logname", "mkfifo", "mknod", "nice", "numfmt", "pathchk",
+    "pinky", "printenv", "readlink", "realpath", "runcon", "shred", "sort", "stdbuf", "stty",
+    "sync", "test", "true", "false", "unlink", "users", "vdir", "who", "whoami", "yes",
+    "base32", "base64", "basename", "cat", "cksum", "comm", "csplit", "cut", "date", "dirname",
+    "du", "echo", "expr", "factor", "fold", "head", "install", "join", "ln", "md5sum", "nl",
+    "od", "paste", "pr", "ptx", "pwd", "rm", "rmdir", "seq", "sha1sum", "sha224sum",
+    "sha256sum", "sha384sum", "sha512sum", "sleep", "split", "stat", "sum", "tac", "tail",
+    "tee", "touch", "tr", "truncate", "tsort", "uniq", "wc",
+];
+
+const AGENT: &[&str] = &[
+    "diff", "diff3", "patch", "sed", "awk", "gawk", "tar", "gzip", "bzip2", "bunzip2",
+    "bzcat", "file", "ldd", "xxd", "jq", "rsync", "iconv", "which", "tty", "hostid", "locale",
+    "less", "cygpath", "getconf",
+];
+
+fn env_or(key: &str, default: &str) -> String {
+    std::env::var(key).unwrap_or_else(|_| default.to_string())
+}
+
+pub fn execute(args: &[String]) -> i32 {
+    if args.first().map(|s| s.as_str()) != Some("install") {
+        eprintln!("Usage: userland install [--root DIR] [--donor DIR]");
+        return 125;
+    }
+    let mut root = PathBuf::from(env_or("FORKLESS_USERLAND_ROOT", r"C:\Program Files\coreutils\bin"));
+    let mut donor = PathBuf::from(env_or("FORKLESS_DONOR_BIN", r"C:\Program Files\Git\usr\bin"));
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--root" => {
+                let Some(v) = args.get(i + 1) else {
+                    eprintln!("userland: --root requires an argument");
+                    return 125;
+                };
+                root = PathBuf::from(v);
+                i += 2;
+            }
+            "--donor" => {
+                let Some(v) = args.get(i + 1) else {
+                    eprintln!("userland: --donor requires an argument");
+                    return 125;
+                };
+                donor = PathBuf::from(v);
+                i += 2;
+            }
+            other => {
+                eprintln!("userland: unknown argument '{other}'");
+                return 125;
+            }
+        }
+    }
+    if let Err(e) = std::fs::create_dir_all(&root) {
+        eprintln!("userland: cannot create root {}: {e}", root.display());
+        return 1;
+    }
+    // Runtime DLLs first (owned runtime for the copied exes).
+    let mut ndll = 0;
+    if let Ok(rd) = std::fs::read_dir(&donor) {
+        for ent in rd.flatten() {
+            let name = ent.file_name().to_string_lossy().to_string();
+            if name.starts_with("msys-") && name.ends_with(".dll") {
+                let dst = root.join(&name);
+                if !dst.exists() && std::fs::copy(ent.path(), &dst).is_ok() {
+                    ndll += 1;
+                }
+            }
+        }
+    }
+    println!("DLLs copied: {ndll}");
+    let mut copied: Vec<&str> = Vec::new();
+    let mut kept = 0usize;
+    let mut absent: Vec<&str> = Vec::new();
+    for name in CORE.iter().chain(AGENT.iter()) {
+        let src = donor.join(format!("{name}.exe"));
+        let dst = root.join(format!("{name}.exe"));
+        if !src.exists() {
+            absent.push(name);
+        } else if dst.exists() {
+            kept += 1;
+        } else if std::fs::copy(&src, &dst).is_ok() {
+            copied.push(name);
+        } else {
+            absent.push(name);
+        }
+    }
+    println!("copied: {}", if copied.is_empty() { "(none)".into() } else { copied.join(" ") });
+    println!("already present: {kept}");
+    println!("not in donor: {}", if absent.is_empty() { "(none)".into() } else { absent.join(" ") });
+    let mut bad = 0;
+    for name in &copied {
+        let exe = root.join(format!("{name}.exe"));
+        let ok = Command::new(&exe)
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !ok {
+            bad += 1;
+            eprintln!("userland: smoke FAILED for {name}");
+        }
+    }
+    let _ = Path::new("");
+    println!("smoke failures: {bad}");
+    if bad > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usage_errors() {
+        assert_eq!(execute(&[]), 125);
+        assert_eq!(execute(&["bogus".into()]), 125);
+    }
+
+    #[test]
+    fn lists_cover_coreutils() {
+        assert!(CORE.contains(&"sort"));
+        assert!(AGENT.contains(&"diff"));
+    }
+}
