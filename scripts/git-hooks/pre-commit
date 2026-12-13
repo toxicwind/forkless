@@ -32,4 +32,9 @@ if ! "$py" "$repo_root/scripts/check-rustfmt.py" --repo-root "$repo_root"; then
     echo "pre-commit: rustfmt check failed; fix formatting and re-stage." >&2
     exit 1
 fi
+# CRLF gate (2026-12-13): substrate-side LF enforcement, not git attributes.
+if ! "$py" "$repo_root/scripts/check-crlf.py" "$repo_root/src" "$repo_root/scripts"; then
+    echo "pre-commit: CRLF check failed; run python3 scripts/check-crlf.py --write src scripts and re-stage." >&2
+    exit 1
+fi
 exit 0

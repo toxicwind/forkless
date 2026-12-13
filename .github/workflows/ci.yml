@@ -78,6 +78,12 @@ jobs:
       - name: Check workspace dependency direction
         run: python3 scripts/check-workspace-deps.py --self-test && python3 scripts/check-workspace-deps.py
 
+      # CRLF gate (2026-12-13): line-ending correctness lives in the
+      # substrate check suite, not git attributes. Working copies on
+      # Windows get re-CRLFed by editors/checkout despite eol=lf attrs.
+      - name: Check CRLF hygiene
+        run: python3 scripts/check-crlf.py src scripts
+
       # bashdb ships one branch per Bash version, and its configure
       # hard-rejects any other Bash (configure.ac: define(OK_BASH_VERS)
       # feeds the version case). The branch must accept the runner's
