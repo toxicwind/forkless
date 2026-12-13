@@ -102,6 +102,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &[],
     },
     FaceSpec {
+        name: "pkill",
+        version: "forkless pkill (native Windows enumeration)",
+        purpose: "Signal processes matched like pgrep (ERE vs name, -f full cmdline, -x/-u/-P); default TERM, -<sig>/--signal select, signal 0 probes, -e echoes, -c counts+signals; exit 0 delivered / 1 none / 2 fatal.",
+        examples: &["pkill -f forkless", "pkill -9 -x sleep", "pkill -0 -e -f myapp"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1, 2],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",
@@ -161,6 +170,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 7);
+        assert_eq!(FACES.len(), 10);
     }
 }

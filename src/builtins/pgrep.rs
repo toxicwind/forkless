@@ -353,7 +353,7 @@ pub fn execute(args: &[String]) -> i32 {
 }
 
 #[cfg(windows)]
-fn full_cmdline(pid: u32) -> Option<String> {
+pub(crate) fn full_cmdline(pid: u32) -> Option<String> {
     #[link(name = "kernel32")]
     extern "system" {
         fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_pid: u32) -> isize;
@@ -378,7 +378,7 @@ fn full_cmdline(pid: u32) -> Option<String> {
 }
 
 #[cfg(not(windows))]
-fn full_cmdline(pid: u32) -> Option<String> {
+pub(crate) fn full_cmdline(pid: u32) -> Option<String> {
     let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
     let s = String::from_utf8_lossy(&raw).replace('\0', " ");
     let s = s.trim().to_string();
@@ -390,7 +390,7 @@ fn full_cmdline(pid: u32) -> Option<String> {
 }
 
 #[cfg(windows)]
-fn owner_of(pid: u32) -> String {
+pub(crate) fn owner_of(pid: u32) -> String {
     #[link(name = "kernel32")]
     extern "system" {
         fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_pid: u32) -> isize;
@@ -497,7 +497,7 @@ fn owner_of(pid: u32) -> String {
 }
 
 #[cfg(not(windows))]
-fn owner_of(pid: u32) -> String {
+pub(crate) fn owner_of(pid: u32) -> String {
     let Ok(status) = std::fs::read_to_string(format!("/proc/{pid}/status")) else {
         return String::new();
     };

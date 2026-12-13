@@ -8809,6 +8809,7 @@ impl Executor {
                 PipelineSlot::Doctor
                 | PipelineSlot::Lsblk
                 | PipelineSlot::PgRep
+                | PipelineSlot::PkKill
                 | PipelineSlot::Ps
                 | PipelineSlot::Userland
                 | PipelineSlot::Timeout
