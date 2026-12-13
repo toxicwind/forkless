@@ -142,10 +142,7 @@ pub enum ProducerClass {
 }
 
 fn image_basename(image: &str) -> &str {
-    image
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(image)
+    image.rsplit(['/', '\\']).next().unwrap_or(image)
 }
 
 /// Strip a trailing `.exe` (any case) with zero index slicing:
@@ -158,7 +155,11 @@ fn strip_exe_suffix_ci(base: &str) -> Option<&str> {
         return None;
     }
     let mut want = ".exe".chars().rev();
-    if last.iter().zip(want.by_ref()).all(|(got, want)| got.eq_ignore_ascii_case(&want)) {
+    if last
+        .iter()
+        .zip(want.by_ref())
+        .all(|(got, want)| got.eq_ignore_ascii_case(&want))
+    {
         let (head, _tail) = base.split_at(base.len() - 4);
         Some(head)
     } else {
@@ -191,11 +192,7 @@ impl ProducerClass {
     /// an external spawn is Native iff its image is a `.exe` that is
     /// not forkless itself, and Script otherwise (verbatim is the safe
     /// default — compensation must never eat data on a guess).
-    pub fn for_spawn_with_self(
-        kind: SpawnKind,
-        image: &str,
-        self_image: Option<&str>,
-    ) -> Self {
+    pub fn for_spawn_with_self(kind: SpawnKind, image: &str, self_image: Option<&str>) -> Self {
         match kind {
             SpawnKind::InternalStage | SpawnKind::HookLookup => ProducerClass::ForklessChild,
             SpawnKind::ShellWrap | SpawnKind::EnoexecReentry => ProducerClass::Script,
@@ -273,6 +270,17 @@ pub enum DenyReason {
     },
     /// Pacemaker token bucket empty (swarm-wide spawn-rate shaping).
     BudgetExhausted { kind: &'static str },
+    /// Epoch-fenced lane lease stale (squawk LeaseStore shape,
+    /// token-walked from drill_leasestore_epoch.py: claim epoch=1,
+    /// recover bumps to 2, stale-epoch writes refused
+    /// LEASE_STALE_EPOCH): the admitting lane's epoch was superseded
+    /// by a newer claim, so this spawn belongs to a fenced-off
+    /// generation. Terminal — the lane must re-claim and replan.
+    StaleEpoch {
+        lane: String,
+        epoch: u64,
+        current: u64,
+    },
     /// Governor disabled by FORKLESS_NO_GOVERNOR (escape hatch for
     /// embedders; the env is read once, deliberately — a child cannot
     /// toggle its own governor mid-lineage by editing its env copy
@@ -289,14 +297,32 @@ impl DenyReason {
             DenyReason::BudgetExhausted { .. } => "budget-exhausted",
             DenyReason::Disabled => "disabled",
             DenyReason::Internal => "internal",
+            DenyReason::StaleEpoch { .. } => "stale-epoch",
         }
     }
+}
+
+/// Three-valued admission verdict (M1, 2026-12-13 mutation after
+/// SecureGARD arXiv:2611.06682): binary allow/deny is the 2008 shape.
+/// `Waiting` names a recoverable obligation (pacemaker refill) the
+/// caller may bounded-replan against without any authorization
+/// expansion; `Forbidden` is terminal. `admit()` remains as the
+/// compat wrapper mapping Waiting→`DenyReason::BudgetExhausted`.
+#[derive(Debug, Clone)]
+pub enum AdmitVerdict {
+    Ready(Lease),
+    Waiting {
+        kind: &'static str,
+        retry_after_ms: u64,
+        obligation: &'static str,
+    },
+    Forbidden(DenyReason),
 }
 
 /// A granted spawn lease. The child's lineage token is
 /// `lease.token()`; event hash chains every admission to its causal
 /// parent (Plasmod-shaped: events, not counters).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lease {
     pub seq: u64,
     pub kind: SpawnKind,
@@ -308,6 +334,13 @@ pub struct Lease {
     pub producer: ProducerClass,
     pub depth: usize,
     pub event_hash: u64,
+    /// Lane epoch this lease was admitted under (G1 epoch fencing):
+    /// `Some((lane, epoch))` via `admit_with_lane`, `None` for plain
+    /// `admit` callers. A descendant presenting a superseded epoch is
+    /// fenced at its next lane admission (StaleEpoch), mirroring the
+    /// squawk lease drill (stale alice epoch=1 refused after bob's
+    /// recover to epoch=2).
+    pub lane_epoch: Option<(String, u64)>,
     ancestors: Vec<u64>,
     ancestor_images: Vec<String>,
 }
@@ -385,12 +418,12 @@ fn event_hash(parent_hash: u64, kind: SpawnKind, image: &str, seq: u64) -> u64 {
 
 /// Push a lease as the live in-process parent (ENOEXEC re-entry).
 pub fn push_current(lease: Lease) {
-    with_governor(|g| g.stack.push(lease));
+    let _ = with_governor(|g| g.stack.push(lease));
 }
 
 /// Pop the live in-process parent after re-entry completes.
 pub fn pop_current() {
-    with_governor(|g| {
+    let _ = with_governor(|g| {
         g.stack.pop();
     });
 }
@@ -422,6 +455,7 @@ fn stack_lineage() -> Option<Lineage> {
             }
         })
     })
+    .flatten()
 }
 
 /// Read the current process lineage: in-process stack first (live
@@ -490,6 +524,10 @@ pub struct Governor {
     denied_cycle: u64,
     denied_depth: u64,
     denied_budget: u64,
+    denied_stale_epoch: u64,
+    /// Current epoch per lane (G1 fencing registry; squawk
+    /// LeaseStore claims shape). Bumped only by `claim_lane`.
+    lane_epochs: HashMap<String, u64>,
     images_by_hash: HashMap<u64, String>,
     bucket_tokens: i64,
     bucket_last_ms: u64,
@@ -516,6 +554,8 @@ impl Default for Governor {
             denied_cycle: 0,
             denied_depth: 0,
             denied_budget: 0,
+            denied_stale_epoch: 0,
+            lane_epochs: HashMap::new(),
             images_by_hash: HashMap::new(),
             bucket_tokens: BUCKET_CAPACITY,
             bucket_last_ms: 0,
@@ -538,11 +578,16 @@ thread_local! {
         std::cell::RefCell::new(Governor::default());
 }
 
-fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> R {
-    GOVERNOR.with(|g| {
-        let mut guard = g.borrow_mut();
-        f(&mut guard)
-    })
+/// Fail-closed governor access (O14 maximal refactor): re-entry or
+/// thread-local teardown yields `None` — never a panic. Callers map
+/// `None` to their safe default: fire-and-forget ops skip, lineage
+/// falls back to env token, stats read zeros. `admit` layers its
+/// typed `DenyReason::Internal` on top of this same primitive.
+fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> Option<R> {
+    GOVERNOR
+        .try_with(|g| g.try_borrow_mut().ok().map(|mut guard| f(&mut guard)))
+        .ok()
+        .flatten()
 }
 
 fn now_ms() -> u64 {
@@ -558,7 +603,9 @@ fn now_ms() -> u64 {
 const BUCKET_CAPACITY: i64 = 256;
 const BUCKET_REFILL_PER_SEC: i64 = 64;
 
-fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
+/// Pacemaker charge: `Ok(())` spent, `Err(deficit)` = tokens short.
+/// The deficit feeds `AdmitVerdict::Waiting` retry hints (M1).
+fn pacemaker_try(st: &mut Governor, weight: u64) -> Result<(), u64> {
     let now = now_ms();
     if st.bucket_last_ms == 0 {
         st.bucket_tokens = BUCKET_CAPACITY;
@@ -574,10 +621,22 @@ fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
     }
     if st.bucket_tokens >= weight as i64 {
         st.bucket_tokens -= weight as i64;
-        true
+        Ok(())
     } else {
-        false
+        Err((weight as i64 - st.bucket_tokens).max(0) as u64)
     }
+}
+
+fn pacemaker_admit(st: &mut Governor, weight: u64) -> bool {
+    pacemaker_try(st, weight).is_ok()
+}
+
+/// Milliseconds until `deficit` tokens refill at the sustained rate
+/// (ceil). The Waiting obligation's replan hint (SecureGARD shape:
+/// recoverable obligation, bounded replan, no boundary expansion).
+fn retry_after_ms(deficit: u64) -> u64 {
+    let rate = BUCKET_REFILL_PER_SEC as u64;
+    (deficit * 1000 + rate - 1) / rate
 }
 
 fn ledger_append(line: &str) {
@@ -616,38 +675,163 @@ fn governor_disabled() -> bool {
 /// is still counted, but re-entry classes deny `Disabled` while plain
 /// External spawns fall through to the pacemaker-only path in
 /// `admit_inner` (rate shaping survives; lineage accounting does not).
-pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
+pub fn admit_verdict(kind: SpawnKind, image: &str, parent: &Lineage) -> AdmitVerdict {
     // Fail-closed on re-entry (O14): try_borrow_mut, never panic —
     // a spawn whose admission cannot be recorded must not happen.
     match GOVERNOR.try_with(|g| match g.try_borrow_mut() {
-        Ok(mut guard) => admit_inner(&mut guard, kind, image, parent),
-        Err(_) => Err(DenyReason::Internal),
+        Ok(mut guard) => admit_inner_verdict(&mut guard, kind, image, parent, None),
+        Err(_) => AdmitVerdict::Forbidden(DenyReason::Internal),
     }) {
-        Ok(result) => result,
-        Err(_) => Err(DenyReason::Internal),
+        Ok(verdict) => verdict,
+        Err(_) => AdmitVerdict::Forbidden(DenyReason::Internal),
     }
 }
 
-fn admit_inner(
+/// Compat wrapper: `Ready`→`Ok`, `Waiting`→`Err(BudgetExhausted)`,
+/// `Forbidden(r)`→`Err(r)`. New choke points should consume
+/// [`admit_verdict`] directly and bounded-replan on `Waiting`.
+pub fn admit(kind: SpawnKind, image: &str, parent: &Lineage) -> Result<Lease, DenyReason> {
+    match admit_verdict(kind, image, parent) {
+        AdmitVerdict::Ready(lease) => Ok(lease),
+        AdmitVerdict::Waiting { kind, .. } => Err(DenyReason::BudgetExhausted { kind }),
+        AdmitVerdict::Forbidden(reason) => Err(reason),
+    }
+}
+
+/// G1 lane claim (squawk LeaseStore shape, drill_leasestore_epoch.py
+/// lines 25-47): first claim of a lane mints epoch 1
+/// (`lease.claimed`); every later claim supersedes the previous
+/// holder and bumps the epoch (`lease.recovered`) — the fencing
+/// event that makes the old epoch's leases stale. Returns the new
+/// epoch. Fail-closed: re-entry/unavailable governor returns 0,
+/// which no admission will ever match (`admit_with_lane` denies).
+pub fn claim_lane(lane: &str) -> u64 {
+    with_governor(|st| {
+        let entry = st.lane_epochs.entry(lane.to_string()).or_insert(0);
+        *entry += 1;
+        let epoch = *entry;
+        let event = if epoch == 1 {
+            "lease.claimed"
+        } else {
+            "lease.recovered"
+        };
+        ledger_append(&format!(
+            "{{\"event\":\"{}\",\"lane\":\"{}\",\"epoch\":{}}}",
+            event,
+            lane.replace('\\', "\\\\").replace('"', "\\\""),
+            epoch
+        ));
+        epoch
+    })
+    .unwrap_or(0)
+}
+
+/// Current epoch for a lane, `None` if never claimed on this thread.
+pub fn current_lane_epoch(lane: &str) -> Option<u64> {
+    with_governor(|st| st.lane_epochs.get(lane).copied()).flatten()
+}
+
+/// Renew check (drill step 3/4): true iff `epoch` is still the
+/// lane's current epoch. Stale holders get `false` — the caller
+/// must re-claim (new epoch) and replan, never spawn under the old.
+pub fn renew_lane(lane: &str, epoch: u64) -> bool {
+    current_lane_epoch(lane) == Some(epoch)
+}
+
+/// Stale-epoch denial count (separate from the frozen `stats()`
+/// tuple arity; swarm heartbeat readers poll this alongside).
+pub fn stale_epoch_denials() -> u64 {
+    with_governor(|st| st.denied_stale_epoch).unwrap_or(0)
+}
+
+/// Lane-admission (G1): like [`admit_verdict`], but the spawn must
+/// present the lane's CURRENT epoch. A superseded epoch (a newer
+/// `claim_lane` fenced this generation — the zombie-lane shape
+/// behind the 228-deep self-spawn: lane superseded, old generation
+/// keeps spawning) is refused `StaleEpoch` BEFORE any bucket/depth
+/// accounting, mirroring LeaseStore's stale-write refusal. Granted
+/// leases carry `lane_epoch` for causal stamping downstream.
+pub fn admit_with_lane_verdict(
+    kind: SpawnKind,
+    image: &str,
+    parent: &Lineage,
+    lane: &str,
+    epoch: u64,
+) -> AdmitVerdict {
+    match GOVERNOR.try_with(|g| match g.try_borrow_mut() {
+        Ok(mut guard) => {
+            let current = guard.lane_epochs.get(lane).copied();
+            if current != Some(epoch) {
+                guard.denied_stale_epoch += 1;
+                let cur = current.unwrap_or(0);
+                ledger_append(&format!(
+                    "{{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
+                    kind.as_str(),
+                    lane.replace('\\', "\\\\").replace('"', "\\\""),
+                    epoch,
+                    cur
+                ));
+                return AdmitVerdict::Forbidden(DenyReason::StaleEpoch {
+                    lane: lane.to_string(),
+                    epoch,
+                    current: cur,
+                });
+            }
+            admit_inner_verdict(
+                &mut guard,
+                kind,
+                image,
+                parent,
+                Some((lane.to_string(), epoch)),
+            )
+        }
+        Err(_) => AdmitVerdict::Forbidden(DenyReason::Internal),
+    }) {
+        Ok(verdict) => verdict,
+        Err(_) => AdmitVerdict::Forbidden(DenyReason::Internal),
+    }
+}
+
+/// Compat wrapper over [`admit_with_lane_verdict`] (same mapping as
+/// [`admit`]).
+pub fn admit_with_lane(
+    kind: SpawnKind,
+    image: &str,
+    parent: &Lineage,
+    lane: &str,
+    epoch: u64,
+) -> Result<Lease, DenyReason> {
+    match admit_with_lane_verdict(kind, image, parent, lane, epoch) {
+        AdmitVerdict::Ready(lease) => Ok(lease),
+        AdmitVerdict::Waiting { kind, .. } => Err(DenyReason::BudgetExhausted { kind }),
+        AdmitVerdict::Forbidden(reason) => Err(reason),
+    }
+}
+
+fn admit_inner_verdict(
     st: &mut Governor,
     kind: SpawnKind,
     image: &str,
     parent: &Lineage,
-) -> Result<Lease, DenyReason> {
+    lane_epoch: Option<(String, u64)>,
+) -> AdmitVerdict {
     st.requested += 1;
     if governor_disabled() {
         if kind == SpawnKind::External {
             // Pacemaker-only path (embedder opt-out): plain external
             // spawns keep rate shaping; lineage accounting is off.
-            if !pacemaker_admit(st, kind.weight()) {
+            if let Err(deficit) = pacemaker_try(st, kind.weight()) {
                 st.denied_budget += 1;
+                let wait = retry_after_ms(deficit);
                 ledger_append(&format!(
-                    "{{\"event\":\"deny\",\"reason\":\"budget-exhausted\",\"kind\":\"{}\",\"disabled\":true}}",
-                    kind.as_str()
+                    "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{},\"disabled\":true}}",
+                    kind.as_str(), wait
                 ));
-                return Err(DenyReason::BudgetExhausted {
+                return AdmitVerdict::Waiting {
                     kind: kind.as_str(),
-                });
+                    retry_after_ms: wait,
+                    obligation: "pacemaker-bucket",
+                };
             }
             st.seq += 1;
             let seq = st.seq;
@@ -656,13 +840,14 @@ fn admit_inner(
             st.propagated += 1;
             let producer = ProducerClass::for_spawn(kind, image);
             st.last_producer = Some(producer);
-            return Ok(Lease {
+            return AdmitVerdict::Ready(Lease {
                 seq,
                 kind,
                 image: image.to_string(),
                 producer,
                 depth: parent.depth + 1,
                 event_hash: hash,
+                lane_epoch: lane_epoch.clone(),
                 ancestors: parent.ancestors.clone(),
                 ancestor_images: parent.ancestor_images.clone(),
             });
@@ -672,7 +857,7 @@ fn admit_inner(
             "{{\"event\":\"deny\",\"reason\":\"disabled\",\"kind\":\"{}\" }}",
             kind.as_str()
         ));
-        return Err(DenyReason::Disabled);
+        return AdmitVerdict::Forbidden(DenyReason::Disabled);
     }
     let depth = parent.depth + 1;
     if depth > kind.depth_cap() {
@@ -683,26 +868,37 @@ fn admit_inner(
             depth,
             kind.depth_cap()
         ));
-        return Err(DenyReason::DepthCap {
+        return AdmitVerdict::Forbidden(DenyReason::DepthCap {
             kind: kind.as_str(),
             depth,
             cap: kind.depth_cap(),
         });
     }
     if kind.cycle_checked() {
-        // Ancestors by hash (env token) + this process's registry.
+        // M2 selective verification (ranked by expected error
+        // reduction, arXiv:2611.28173): the cheap ancestor-hash
+        // registry check always runs; the expensive formatted
+        // image-list scan runs only for shared-failure-prone
+        // producers (Script: ShellWrap/EnoexecReentry) whose inputs
+        // share the script evidence channel. ForklessChild producers
+        // (HookLookup/InternalStage) skip the scan — same-verdict
+        // agreement on shared evidence is not corroboration.
         let mut ancestor_hashes: Vec<u64> = parent.ancestors.clone();
         if parent.head_hash != 0 {
             ancestor_hashes.push(parent.head_hash);
         }
         let this_image_hash = image_hash(image);
-        let is_cycle = ancestor_hashes
+        let cheap_hit = ancestor_hashes
             .iter()
-            .any(|h| st.images_by_hash.get(h).is_some_and(|img| img == image))
-            || parent
+            .any(|h| st.images_by_hash.get(h).is_some_and(|img| img == image));
+        let selective_scan =
+            ProducerClass::for_spawn(kind, image) == ProducerClass::Script;
+        let scan_hit = selective_scan
+            && parent
                 .ancestor_images
                 .iter()
                 .any(|img| img == image || img == &format!("#{this_image_hash}"));
+        let is_cycle = cheap_hit || scan_hit;
         if is_cycle {
             st.denied_cycle += 1;
             ledger_append(&format!(
@@ -711,21 +907,24 @@ fn admit_inner(
                 image.replace('\\', "\\\\").replace('"', "\\\""),
                 depth
             ));
-            return Err(DenyReason::Cycle {
+            return AdmitVerdict::Forbidden(DenyReason::Cycle {
                 kind: kind.as_str(),
                 image: image.to_string(),
             });
         }
     }
-    if !pacemaker_admit(st, kind.weight()) {
+    if let Err(deficit) = pacemaker_try(st, kind.weight()) {
         st.denied_budget += 1;
+        let wait = retry_after_ms(deficit);
         ledger_append(&format!(
-            "{{\"event\":\"deny\",\"reason\":\"budget-exhausted\",\"kind\":\"{}\"}}",
-            kind.as_str()
+            "{{\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"{}\",\"retry_after_ms\":{}}}",
+            kind.as_str(), wait
         ));
-        return Err(DenyReason::BudgetExhausted {
+        return AdmitVerdict::Waiting {
             kind: kind.as_str(),
-        });
+            retry_after_ms: wait,
+            obligation: "pacemaker-bucket",
+        };
     }
     st.seq += 1;
     let seq = st.seq;
@@ -759,13 +958,14 @@ fn admit_inner(
         depth,
         hash
     ));
-    Ok(Lease {
+    AdmitVerdict::Ready(Lease {
         seq,
         kind,
         image: image.to_string(),
         producer,
         depth,
         event_hash: hash,
+        lane_epoch,
         ancestors,
         ancestor_images,
     })
@@ -774,7 +974,9 @@ fn admit_inner(
 /// Phase 3: record that a propagated lease actually executed.
 /// Idempotent per lease seq (double-mark is a no-op).
 pub fn mark_executed(lease: &Lease) {
-    with_governor(|st| mark_executed_inner(st, lease))
+    // Fail-closed skip on re-entry: executed-phase accounting is
+    // observability, never worth a panic (O14).
+    let _ = with_governor(|st| mark_executed_inner(st, lease));
 }
 
 fn mark_executed_inner(st: &mut Governor, lease: &Lease) {
@@ -803,12 +1005,60 @@ pub fn stats() -> (u64, u64, u64, u64, u64, u64) {
             st.denied_budget,
         )
     })
+    .unwrap_or_default()
+}
+
+/// M3 cumulative audit (EVOLVE shape, arXiv:2611.02516): aggregate
+/// ledger refuse patterns into axiom candidates — counts upward
+/// (`deny:<reason>:<kind>`, `waiting:<obligation>`), never raw
+/// event floods (arXiv:2611.28173). Candidates are reviewed before
+/// they may become admission rules; policy evolves from audited
+/// evidence instead of arriving as per-incident patches.
+pub fn audit_ledger_at(path: &std::path::Path) -> Vec<(String, u64)> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let mut counts: std::collections::BTreeMap<String, u64> =
+        std::collections::BTreeMap::new();
+    for line in text.lines() {
+        if let Some(key) = audit_key(line) {
+            *counts.entry(key).or_insert(0) += 1;
+        }
+    }
+    counts.into_iter().collect()
+}
+
+fn audit_key(line: &str) -> Option<String> {
+    // Ledger lines are governor-written JSON; parse by key split.
+    if line.contains("\"event\":\"waiting\"") {
+        let obligation = line
+            .split("\"obligation\":\"")
+            .nth(1)?
+            .split('"')
+            .next()?;
+        return Some(format!("waiting:{obligation}"));
+    }
+    if !line.contains("\"event\":\"deny\"") {
+        return None;
+    }
+    let reason = line.split("\"reason\":\"").nth(1)?.split('"').next()?;
+    let kind = line.split("\"kind\":\"").nth(1)?.split('"').next()?;
+    Some(format!("deny:{reason}:{kind}"))
+}
+
+/// Audit the configured ledger (`FORKLESS_GOV_LEDGER`); empty when
+/// no ledger is configured or readable.
+pub fn audit_ledger() -> Vec<(String, u64)> {
+    match std::env::var(GOV_LEDGER_ENV) {
+        Ok(p) if !p.is_empty() => audit_ledger_at(std::path::Path::new(&p)),
+        _ => Vec::new(),
+    }
 }
 
 /// Test-only reset of the process governor state.
 #[cfg(test)]
 pub fn reset_for_test() {
-    with_governor(|st| *st = Governor::default());
+    let _ = with_governor(|st| *st = Governor::default());
 }
 
 /// Test-only: freeze the pacemaker bucket at zero (and stop refill)
@@ -816,7 +1066,7 @@ pub fn reset_for_test() {
 /// racing the 64/s refill. Pair with `reset_for_test` to unfreeze.
 #[cfg(test)]
 pub fn freeze_budget_exhausted_for_test() {
-    with_governor(|st| {
+    let _ = with_governor(|st| {
         st.bucket_tokens = 0;
         st.bucket_last_ms = now_ms();
         st.bucket_frozen = true;
@@ -826,6 +1076,78 @@ pub fn freeze_budget_exhausted_for_test() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn budget_exhaustion_is_waiting_not_forbidden() {
+        // M1: an empty pacemaker bucket is a recoverable obligation
+        // (Waiting with a refill hint), not a terminal deny; the
+        // compat wrapper still surfaces BudgetExhausted.
+        reset_for_test();
+        freeze_budget_exhausted_for_test();
+        let parent = current_lineage();
+        match admit_verdict(SpawnKind::External, "anything", &parent) {
+            AdmitVerdict::Waiting {
+                obligation,
+                retry_after_ms,
+                ..
+            } => {
+                assert_eq!(obligation, "pacemaker-bucket");
+                assert!(retry_after_ms > 0, "refill hint must be positive");
+            }
+            other => panic!("expected Waiting, got {other:?}"),
+        }
+        assert!(matches!(
+            admit(SpawnKind::External, "anything", &parent),
+            Err(DenyReason::BudgetExhausted { .. })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn selective_verification_scans_only_script_producers() {
+        // M2: the expensive image scan runs only for Script
+        // producers. Same ancestor-image evidence: ForklessChild
+        // (InternalStage) admits on the cheap hash check alone,
+        // Script (ShellWrap) is cycle-denied by the scan.
+        reset_for_test();
+        let parent = Lineage {
+            depth: 1,
+            head_hash: 0,
+            ancestors: Vec::new(),
+            ancestor_images: vec!["victim-image".to_string()],
+        };
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &parent),
+            AdmitVerdict::Ready(_)
+        ));
+        assert!(matches!(
+            admit_verdict(SpawnKind::ShellWrap, "victim-image", &parent),
+            AdmitVerdict::Forbidden(DenyReason::Cycle { .. })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn audit_ledger_aggregates_deny_and_waiting_patterns() {
+        let path = std::env::temp_dir().join("forkless-audit-test-20261213.jsonl");
+        std::fs::write(
+            &path,
+            "{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+             {\"event\":\"waiting\",\"obligation\":\"pacemaker-bucket\",\"kind\":\"external\"}\n\
+             {\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"shell-wrap\"}\n\
+             {\"event\":\"lease\",\"seq\":1}\n",
+        )
+        .unwrap();
+        let got = audit_ledger_at(&path);
+        assert_eq!(
+            got,
+            vec![
+                ("deny:cycle:shell-wrap".to_string(), 2),
+                ("waiting:pacemaker-bucket".to_string(), 1),
+            ]
+        );
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn admit_reentry_denies_internal_not_panic() {
@@ -1003,19 +1325,11 @@ mod tests {
         // O8-S2: compensation keys on the PRODUCER, not the platform.
         // Native = a real external .exe image (CRT text-mode CRLF, #120).
         assert_eq!(
-            ProducerClass::for_spawn_with_self(
-                SpawnKind::External,
-                "C:/tools/gawk.exe",
-                None
-            ),
+            ProducerClass::for_spawn_with_self(SpawnKind::External, "C:/tools/gawk.exe", None),
             ProducerClass::Native
         );
         assert_eq!(
-            ProducerClass::for_spawn_with_self(
-                SpawnKind::External,
-                "C:/tools/GAWK.EXE",
-                None
-            ),
+            ProducerClass::for_spawn_with_self(SpawnKind::External, "C:/tools/GAWK.EXE", None),
             ProducerClass::Native
         );
         // Forkless's own respawned image is a forkless child, never native:
@@ -1063,5 +1377,68 @@ mod tests {
         // threads deterministic for producer-default trim consumers).
         reset_for_test();
         assert_eq!(current_producer_class(), ProducerClass::ForklessChild);
+    }
+
+    #[test]
+    fn epoch_fencing_mirrors_squawk_lease_drill() {
+        // G1 (token-walked drill_leasestore_epoch.py:25-47): alice
+        // claims epoch 1 and spawns; bob recovers -> epoch 2; stale
+        // alice (epoch=1) is refused on spawn AND renew; bob's
+        // epoch=2 works. Plain admit leases carry no lane stamp.
+        reset_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("lane-a"), 1);
+        assert_eq!(current_lane_epoch("lane-a"), Some(1));
+        let a = admit_with_lane(SpawnKind::External, "ls", &root, "lane-a", 1).unwrap();
+        assert_eq!(a.lane_epoch, Some(("lane-a".to_string(), 1)));
+        // Recover/supersede: epoch bumps, old generation fenced.
+        assert_eq!(claim_lane("lane-a"), 2);
+        let stale = admit_with_lane(SpawnKind::External, "ls", &root, "lane-a", 1);
+        assert!(
+            matches!(
+                stale,
+                Err(DenyReason::StaleEpoch {
+                    ref lane,
+                    epoch: 1,
+                    current: 2,
+                }) if lane == "lane-a"
+            ),
+            "{stale:?}"
+        );
+        assert!(!renew_lane("lane-a", 1), "stale holder must not renew");
+        assert!(renew_lane("lane-a", 2));
+        assert_eq!(stale_epoch_denials(), 1);
+        let b = admit_with_lane(SpawnKind::External, "ls", &root, "lane-a", 2).unwrap();
+        assert_eq!(b.lane_epoch, Some(("lane-a".to_string(), 2)));
+        // Unclaimed lane: any epoch is stale (current reported 0).
+        let ghost = admit_with_lane(SpawnKind::External, "ls", &root, "lane-ghost", 1);
+        assert!(
+            matches!(
+                ghost,
+                Err(DenyReason::StaleEpoch { current: 0, .. })
+            ),
+            "{ghost:?}"
+        );
+        // Plain admit path untouched: no lane stamp.
+        let plain = admit(SpawnKind::External, "ls", &root).unwrap();
+        assert_eq!(plain.lane_epoch, None);
+        reset_for_test();
+    }
+
+    #[test]
+    fn stale_epoch_deny_aggregates_in_audit_ledger() {
+        // M3 audit shape over the G1 deny line: reason rides the
+        // generic deny:<reason>:<kind> aggregation unchanged.
+        let path = std::env::temp_dir().join("forkless-audit-stale-20261213.jsonl");
+        std::fs::write(
+            &path,
+            "{\"event\":\"deny\",\"reason\":\"stale-epoch\",\"kind\":\"external\",\"lane\":\"lane-a\",\"epoch\":1,\"current\":2}\n\
+             {\"event\":\"lease.claimed\",\"lane\":\"lane-a\",\"epoch\":1}\n\
+             {\"event\":\"lease.recovered\",\"lane\":\"lane-a\",\"epoch\":2}\n",
+        )
+        .unwrap();
+        let got = audit_ledger_at(&path);
+        assert_eq!(got, vec![("deny:stale-epoch:external".to_string(), 1)]);
+        let _ = std::fs::remove_file(&path);
     }
 }
