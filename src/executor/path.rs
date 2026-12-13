@@ -2368,8 +2368,9 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
             // map and NO non-shell child resolves it, so it translates
             // through the same map for every non-coreutils child class
             // BEFORE the per-child dialect branches below. Real drive forms
-            // (/d/x, /cygdrive/d/x) join the same every-class translation
-            // with rubash#592; /mnt/d/x was already there (#444).
+            // (/d/x) join the same every-class translation
+            // with rubash#592; /mnt/d/x was already there (#444);
+            // /cygdrive/X translates for native children only (Lane AX).
             //
             // unixwin/niubash#346 ("coreutils own the shell tree"): the
             // bundled coreutils (WinuxCmd hardlink applets, `posix_aware`)
@@ -3989,6 +3990,18 @@ fn windows_external_absolute_argument_needs_translation<S: BuildHasher>(
         return true;
     }
 
+    // /cygdrive/X drive paths (the cygpath spelling) need translation for
+    // native children, existence-gated: shell_path_to_windows already owns
+    // the fold, and a word naming nothing on disk keeps its verbatim
+    // dialect (the alike-native-missing-path contract a data-shaped word
+    // relies on). Unlike /mnt/X this class is NOT unconditional — /mnt was
+    // never emitted by a local tool as data text, /cygdrive words arrive
+    // from cygpath-shaped producers the funnel cannot tell from patterns.
+    if windows_cygdrive_argument(normalized) && shell_path_to_windows(normalized, env_vars).exists()
+    {
+        return true;
+    }
+
     false
 }
 
@@ -4085,6 +4098,32 @@ fn windows_mnt_drive_argument(normalized: &str) -> bool {
     bytes[5].is_ascii_alphabetic() && (normalized.len() == 6 || bytes[6] == b'/')
 }
 
+/// Cygwin drive form `/cygdrive/X` (and `/cygdrive/X/...`), for the argv
+/// funnel — the sibling spelling of `/mnt/X` above and the shape `cygpath`
+/// emits (sill argv-drive-path-existing, Lane AX). `shell_path_to_windows`
+/// already folds it to `X:\` for in-shell resolution (rubash#850 arm); what
+/// was missing was routing the external argument through it: WinuxCmd's
+/// `native_path.cppm normalize_api_operand_w` folds `/cygdrive/d/...` into
+/// `/d/...` in-child, but a plain native exe has no such layer, so the
+/// verbatim spelling reached it unopenable. GNU hands argv verbatim to
+/// execve (`execute_cmd.c:6126 shell_execve`, verified in the vendored tree);
+/// the engine-side fold is Windows-child-class policy, applied only where
+/// the child cannot fold itself — the same class split `/mnt/X` uses:
+/// native children translate (existence-gated, see
+/// `windows_external_absolute_argument_needs_translation`), the POSIX-aware
+/// applet class stays verbatim (the in-child fold owns it, see
+/// `windows_shell_namespace_argument`).
+///
+/// Must be exactly `/cygdrive/X` or `/cygdrive/X/...`: `/cygdrive/cfoo`
+/// and `/cygdrive/123` are ordinary POSIX-shaped words, not drive forms.
+fn windows_cygdrive_argument(normalized: &str) -> bool {
+    if !normalized.starts_with("/cygdrive/") || normalized.len() < 11 {
+        return false;
+    }
+    let bytes = normalized.as_bytes();
+    bytes[10].is_ascii_alphabetic() && (normalized.len() == 11 || bytes[11] == b'/')
+}
+
 /// unixwin/niubash#164: the root-map translation itself for one argv word,
 /// applied at the single argv funnel (external_command_for_named_program)
 /// so that EVERY non-shell child class receives the same resolved form:
@@ -4097,10 +4136,12 @@ fn windows_mnt_drive_argument(normalized: &str) -> bool {
 /// is one of them (the applet's native layer covers drive forms and
 /// /dev/*, not the roots — see windows_virtual_system_root_argument).
 ///
-/// Returns None when the word keeps its per-child dialect: MSYS/Cygwin
-/// drive forms the child's own native layer resolves (`/d/x`,
-/// `/cygdrive/d/x` — WinuxCmd `native_path.cppm normalize_api_operand_w`
-/// owns both), the bare `/` operand (niubash#153), /dev/* (rubash#120),
+/// Returns None when the word keeps its per-child dialect: the MSYS drive
+/// form `/d/x` (WinuxCmd `native_path.cppm normalize_api_operand_w` owns
+/// it), `/cygdrive/X` for the applet class (the same in-child fold owns
+/// it; native children get the existence-gated fold in
+/// `windows_external_absolute_argument_needs_translation`), the bare `/`
+/// operand (niubash#153), /dev/* (rubash#120),
 /// switches and data words, a leading-backslash spelling (escape data,
 /// external_argument_path's rule), a legacy-dialect session
 /// (__RUBASH_ARGV_DIALECT=legacy reverts to the pre-fix behavior), or a
@@ -4131,7 +4172,11 @@ fn windows_mnt_drive_argument(normalized: &str) -> bool {
 /// returns only docs and scripts, no parsing arm. No native exe has a POSIX
 /// layer at all. So unlike `/d/x` and `/cygdrive/d/x`, `/mnt/X` is resolved
 /// by NOBODY on the child side and must be translated engine-side for every
-/// child class, exactly like the virtual system roots.
+/// child class, exactly like the virtual system roots. (Lane AX: the
+/// premise split for `/cygdrive/X` — the applet premise holds, the plain
+/// native premise does not — so it translates engine-side for native
+/// children only, existence-gated, and stays verbatim for the applet
+/// class.)
 ///
 /// `cd` never exposed the gap: the builtin resolves through
 /// `shell_path_to_windows`, which does own a `/mnt` branch, so the split
@@ -4170,9 +4215,12 @@ fn translated_virtual_system_root_argument<S: BuildHasher>(
 /// a child verbatim. Every other child class still gets the native form via
 /// `translated_virtual_system_root_argument` plus `external_argument_path`.
 ///
-/// Drive forms (`/d/x`, `/cygdrive/d/x`) are deliberately NOT included: they
-/// keep the engine translation from rubash#592, so the coreutils still receive
-/// the Windows spelling today's shipped toolchain is guaranteed to open.
+/// The `/X/` bare drive form is deliberately NOT included: it keeps the
+/// engine translation from rubash#592, so the coreutils receive the Windows
+/// spelling today's shipped toolchain is guaranteed to open. `/cygdrive/X`
+/// IS included (Lane AX): WinuxCmd's in-child fold owns that spelling, so
+/// the applet class receives it verbatim while native children get the
+/// existence-gated engine fold.
 #[cfg(windows)]
 fn windows_shell_namespace_argument<S: BuildHasher>(
     arg: &str,
@@ -4190,6 +4238,7 @@ fn windows_shell_namespace_argument<S: BuildHasher>(
     }
     windows_virtual_system_root_argument(&normalized, env_vars)
         || windows_mnt_drive_argument(&normalized)
+        || windows_cygdrive_argument(&normalized)
 }
 
 fn dispatcher_command_name(command_name: &str) -> String {
@@ -8687,6 +8736,107 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn windows_cygdrive_argument_translates_existing_for_native_verbatim_for_applet() {
+        // Lane AX (cygfox), successor to ledgerav argv-drive-path-existing:
+        // /cygdrive/X/... is the Cygwin drive spelling cygpath emits.
+        // shell_path_to_windows already folds it to X:\ for in-shell
+        // resolution (rubash#850 arm), but the argv funnel admitted only
+        // /mnt/X (and /X/), so a plain native child (echoargs.exe in the
+        // sill case) received /cygdrive/c/... verbatim — a path no native
+        // exe can open. WinuxCmd applets fold /cygdrive/X in-child
+        // (native_path.cppm normalize_api_operand_w), so the applet class
+        // keeps the spelling verbatim, exactly as it does for /mnt/X.
+        // Existence gate: a /cygdrive word naming nothing on disk stays
+        // verbatim (data-shaped words and to-be-created spellings keep
+        // their dialect, the alike-native-missing-path contract).
+        let root = i164_fixture_root();
+        let env_vars = i164_rooted_env(&root);
+        let dispatcher = root.join("usr").join("bin").join("winuxcmd.exe");
+        let applet = root.join("usr").join("bin").join("ls.exe");
+        let native = PathBuf::from("git.exe");
+
+        // Shape class: only /cygdrive/X and /cygdrive/X/... are drive forms.
+        for drive_form in [
+            "/cygdrive/c",
+            "/cygdrive/c/Windows",
+            "/cygdrive/D",
+            "/cygdrive/d/repo/x",
+            "/cygdrive/z",
+        ] {
+            assert!(
+                windows_cygdrive_argument(drive_form),
+                "{drive_form:?} is a /cygdrive drive form"
+            );
+        }
+        for ordinary in [
+            "/cygdrive",
+            "/cygdrive/",
+            "/cygdrive/cfoo",
+            "/cygdrive/123",
+            "/cygdrive/CD",
+            "/cygnus/c",
+            "/mnt/c",
+        ] {
+            assert!(
+                !windows_cygdrive_argument(ordinary),
+                "{ordinary:?} is not a /cygdrive drive form"
+            );
+        }
+        assert!(windows_cygdrive_argument("/cygdrive/D"));
+
+        // Native child: existing drive path translates.
+        assert_eq!(
+            child_argv(&native, &["/cygdrive/c/Windows"], &env_vars),
+            vec![r"C:\Windows".to_string()],
+            "existing /cygdrive/c/Windows must translate for a native child"
+        );
+        assert_eq!(
+            child_argv(&native, &["/cygdrive/c"], &env_vars),
+            vec![r"C:\".to_string()],
+            "existing /cygdrive/c root must translate for a native child"
+        );
+        // Native child: absent path stays verbatim.
+        assert_eq!(
+            child_argv(&native, &["/cygdrive/c/no-such-xyz-cygax"], &env_vars),
+            vec!["/cygdrive/c/no-such-xyz-cygax".to_string()],
+            "nonexistent /cygdrive path must stay verbatim"
+        );
+        // /mnt/X and /X/ regressions stay green.
+        assert_eq!(
+            child_argv(&native, &["/mnt/c/Windows"], &env_vars),
+            vec![r"C:\Windows".to_string()]
+        );
+        assert_eq!(
+            child_argv(&native, &["/c/Windows"], &env_vars),
+            vec![r"C:\Windows".to_string()]
+        );
+        // Relative and ordinary POSIX words stay verbatim. (/usr/bin is
+        // excluded: under a configured shell root it is a virtual system
+        // root and translates by design — see the #164 tests.)
+        for word in ["sub/relpath", "/no/such/path"] {
+            assert_eq!(
+                child_argv(&native, &[word], &env_vars),
+                vec![word.to_string()]
+            );
+        }
+        // Applet class: /cygdrive/X stays verbatim (in-child fold owns it).
+        for program in [&dispatcher, &applet] {
+            assert_eq!(
+                child_argv(program, &["/cygdrive/c/Windows"], &env_vars),
+                vec!["/cygdrive/c/Windows".to_string()],
+                "{program:?}: applet must receive /cygdrive verbatim"
+            );
+        }
+        assert!(windows_shell_namespace_argument(
+            "/cygdrive/c/Windows",
+            &env_vars
+        ));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn windows_virtual_system_root_arguments_shell_wrapped_children_verbatim() {
         // A child SHELL (ENOEXEC re-entry, execute_cmd.c:6252) resolves
         // /usr/... through its own identical root map and must see the
@@ -8974,8 +9124,10 @@ mod tests {
         // niubash#346: the predicate that hands the bundled coreutils the
         // spelling verbatim is the shell-tree class — virtual system roots,
         // the temp namespaces, /home, the /mnt/X WSL drive form, the bare "/"
-        // and /dev/* — and nothing else. Drive forms (/d/x, /cygdrive/d/x)
-        // stay outside: they keep rubash#592's engine translation.
+        // and /dev/* — and nothing else. The bare /X/ drive form stays
+        // outside: it keeps rubash#592's engine translation. /cygdrive/X
+        // joined the class in Lane AX: the applet folds it in-child, native
+        // children get the existence-gated engine fold.
         let root = i164_fixture_root();
         let env_vars = i164_rooted_env(&root);
 
@@ -8990,6 +9142,8 @@ mod tests {
             "/home/u",
             "/mnt/c",
             "/mnt/d/repo/x",
+            "/cygdrive/c/Windows",
+            "/cygdrive/d/x",
             "/",
             "/dev",
             "/dev/null",
@@ -9002,7 +9156,6 @@ mod tests {
         for shape in [
             "/c/Windows",
             "/d",
-            "/cygdrive/d/x",
             "/nologo",
             "/CN=test",
             "relative/file",
