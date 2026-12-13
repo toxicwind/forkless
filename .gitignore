@@ -49,3 +49,5 @@ agents.md
 
 # regression GNU goldens: *.gnu.out must not be swallowed by the *.out rule
 !tests/regression/golden/**
+.corral/
+.smithers/
