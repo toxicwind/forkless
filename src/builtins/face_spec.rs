@@ -93,6 +93,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &[],
     },
     FaceSpec {
+        name: "pgrep",
+        version: "forkless pgrep (native Windows enumeration)",
+        purpose: "Find processes by ERE pattern against name (-f: full cmdline); -l/-a list names/cmdline, -x exact, -u/-P criteria; exit 0 found / 1 none / 2 fatal.",
+        examples: &["pgrep bash", "pgrep -f forkless", "pgrep -l -x python"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1, 2],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
         name: "userland",
         version: "forkless userland (owned GNU userland provisioner)",
         purpose: "Provision and verify the forkless-owned GNU userland (coreutils set + agent bins).",

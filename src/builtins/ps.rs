@@ -136,7 +136,7 @@ pub fn execute(args: &[String]) -> i32 {
 }
 
 #[cfg(windows)]
-fn enumerate() -> Vec<(u32, u32, String)> {
+pub(crate) fn enumerate() -> Vec<(u32, u32, String)> {
     #[repr(C)]
     struct ProcessEntry32W {
         dw_size: u32,
@@ -197,7 +197,7 @@ fn enumerate() -> Vec<(u32, u32, String)> {
 }
 
 #[cfg(not(windows))]
-fn enumerate() -> Vec<(u32, u32, String)> {
+pub(crate) fn enumerate() -> Vec<(u32, u32, String)> {
     // /proc fallback: pid from dirname, ppid+comm from stat (best effort).
     let mut rows = Vec::new();
     let Ok(rd) = std::fs::read_dir("/proc") else {

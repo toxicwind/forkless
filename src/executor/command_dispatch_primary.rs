@@ -277,6 +277,10 @@ impl Executor {
                 self.exit_code = crate::builtins::ps::execute(&cmd.words[1..]);
                 Ok(())
             }
+            Some(PrimarySlot::PgRep) => {
+                self.exit_code = crate::builtins::pgrep::execute(&cmd.words[1..]);
+                Ok(())
+            }
             Some(PrimarySlot::Doctor) => {
                 self.exit_code = crate::builtins::doctor::execute(&cmd.words[1..]);
                 Ok(())
