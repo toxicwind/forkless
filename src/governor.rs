@@ -384,6 +384,19 @@ fn image_hash(image: &str) -> u64 {
     fnv1a(image.as_bytes(), 0x9e37_79b9_7f4a_7c15)
 }
 
+/// True when `image` is this process's own executable. InternalStage
+/// spawns re-enter forkless by design (timeout self-dispatch, doctor
+/// probes, pipeline stages), so the self image legitimately repeats
+/// in ancestor chains — repetition there is architecture, not a
+/// causal cycle. True loops still die at the depth cap.
+fn is_self_image(image: &str) -> bool {
+    let Ok(self_exe) = std::env::current_exe() else {
+        return false;
+    };
+    let self_str = self_exe.to_string_lossy();
+    image == self_str || (cfg!(windows) && image.eq_ignore_ascii_case(&self_str))
+}
+
 impl Lease {
     /// Token value for FORKLESS_GOV_TOKEN in the child env.
     /// `v1:<depth>:<head>:<eventhash.imagehash,eventhash.imagehash,...>`
@@ -435,6 +448,11 @@ pub struct Lineage {
     /// CUT-10 obligation inherited from the parent lease (0 for
     /// token-parsed lineages in v1 — debt is stack-local).
     pub debt: u64,
+    /// G1 epoch inherited from the parent lease (stack lineages only;
+    /// v1 env tokens carry no lane field). Plain `admit()` descendants
+    /// of a lane lease inherit fencing through this field — hop-2+
+    /// spawns cannot shed a superseded epoch by switching entry point.
+    pub lane_epoch: Option<(String, u64)>,
 }
 
 fn fnv1a(bytes: &[u8], mut hash: u64) -> u64 {
@@ -491,6 +509,7 @@ fn stack_lineage() -> Option<Lineage> {
                 ancestors,
                 ancestor_images,
                 debt: top.debt,
+                lane_epoch: top.lane_epoch.clone(),
             }
         })
     })
@@ -551,6 +570,9 @@ pub fn parse_token(token: &str) -> Option<Lineage> {
         ancestors,
         ancestor_images,
         debt: 0,
+        // v1 env tokens carry no lane field: cross-process descendants
+        // re-fence only via explicit admit_with_lane (documented limit).
+        lane_epoch: None,
     })
 }
 
@@ -1246,6 +1268,19 @@ fn admit_inner_verdict_charged(
     charge: bool,
 ) -> AdmitVerdict {
     st.requested += 1;
+    // Inherited epoch fence (G1 hop-2+): a plain `admit()` descendant
+    // of a lane lease inherits its parent lineage's epoch and fences
+    // identically — switching entry points cannot shed a superseded
+    // generation. Explicit-param callers were fenced at their entry
+    // point already (no double-count).
+    let effective_lane_epoch = lane_epoch.clone().or_else(|| parent.lane_epoch.clone());
+    if lane_epoch.is_none() {
+        if let Some((lane, epoch)) = &effective_lane_epoch {
+            if let Err(reason) = lane_fence(st, lane, *epoch, kind) {
+                return AdmitVerdict::Forbidden(reason);
+            }
+        }
+    }
     if governor_disabled() {
         if kind == SpawnKind::External {
             // Pacemaker-only path (embedder opt-out): plain external
@@ -1279,7 +1314,7 @@ fn admit_inner_verdict_charged(
                 producer,
                 depth: parent.depth + 1,
                 event_hash: hash,
-                lane_epoch: lane_epoch.clone(),
+                lane_epoch: effective_lane_epoch.clone(),
                 debt,
                 ancestors: parent.ancestors.clone(),
                 ancestor_images: parent.ancestor_images.clone(),
@@ -1356,7 +1391,15 @@ fn admit_inner_verdict_charged(
             scan_record(st, kind, scan_hit);
         }
         let is_cycle = cheap_hit || scan_hit;
-        if is_cycle {
+        // Self-reentry exemption (doctor shape.nested 2026-12-14):
+        // a leased doctor probe running `timeout 2 lsblk` admits
+        // (InternalStage, self) under an ancestor (InternalStage,
+        // self) — by-design re-entry, not a loop. Depth cap (8) and
+        // pacemaker still bound genuine self-spawn loops; non-self
+        // repeats (wrap alternation, "$0" recursion) still deny.
+        let is_self_reentry =
+            kind == SpawnKind::InternalStage && is_self_image(image);
+        if is_cycle && !is_self_reentry {
             st.denied_cycle += 1;
             ledger_append(&format!(
                 "{{\"event\":\"deny\",\"reason\":\"cycle\",\"kind\":\"{}\",\"image\":\"{}\",\"depth\":{},\"proof\":\"ancestor:img#{:x}\"}}",
@@ -1445,7 +1488,7 @@ fn admit_inner_verdict_charged(
         producer,
         depth,
         event_hash: hash,
-        lane_epoch,
+        lane_epoch: effective_lane_epoch,
         debt,
         ancestors,
         ancestor_images,
@@ -1490,6 +1533,24 @@ pub fn mark_executed(lease: &Lease) {
 fn mark_executed_inner(st: &mut Governor, lease: &Lease) {
     let already = !st.present.insert((lease.seq, lease.event_hash));
     if !already {
+        // Fenced-generation execution (hedge loser / superseded lane):
+        // receipt loudly, credit nothing — no executed count, no
+        // reputation. The spawn may have happened physically; the
+        // accounting must not reward a fenced generation.
+        if let Some((lane, epoch)) = &lease.lane_epoch {
+            let current = st.lane_epochs.get(lane).copied();
+            if current != Some(*epoch) {
+                ledger_append(&format!(
+                    "{{\"event\":\"executed-fenced\",\"seq\":{},\"kind\":\"{}\",\"lane\":\"{}\",\"epoch\":{},\"current\":{}}}",
+                    lease.seq,
+                    lease.kind.as_str(),
+                    lane.replace('\\', "\\\\").replace('"', "\\\""),
+                    epoch,
+                    current.unwrap_or(0)
+                ));
+                return;
+            }
+        }
         st.executed += 1;
         // CUT-6 reputation: executed history per image (+2/lease).
         *st.image_rep.entry(lease.image.clone()).or_insert(0) += 2;
@@ -1781,6 +1842,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
+            lane_epoch: None,
         };
         // ShellWrap prior: scan runs immediately -> cycle deny.
         assert!(matches!(
@@ -1801,6 +1863,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
+            lane_epoch: None,
         };
         for i in 0..64 {
             let img = format!("clean-{i}");
@@ -2043,6 +2106,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
+            lane_epoch: None,
         };
         for i in 0..64 {
             let img = format!("clean-{i}");
@@ -2057,6 +2121,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
+            lane_epoch: None,
         };
         // Local bandit exhausted: scan off, victim admits.
         assert!(matches!(
@@ -2140,6 +2205,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
+            lane_epoch: None,
         };
         assert!(matches!(
             admit_verdict(SpawnKind::External, "fresh-img", &deep),
@@ -2194,6 +2260,7 @@ mod tests {
             debt: 0,
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
+            lane_epoch: None,
         };
         assert!(matches!(
             admit_verdict(SpawnKind::External, "child", &forged),
@@ -2279,6 +2346,48 @@ mod tests {
         );
         // A different image under the same parent is fine.
         assert!(admit(SpawnKind::EnoexecReentry, "other", &pa).is_ok());
+    }
+
+    #[test]
+    fn internal_stage_self_reentry_is_not_a_cycle() {
+        // Doctor shape.nested (2026-12-14): a leased probe running
+        // `timeout 2 lsblk` admits (InternalStage, self-exe) under an
+        // ancestor (InternalStage, self-exe). Self-reentry is the
+        // architecture (timeout self-dispatch), not a causal cycle;
+        // the depth cap still bounds true self-spawn loops.
+        reset_for_test();
+        let self_image = std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let parent = Lineage {
+            depth: 1,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: vec![self_image.clone()],
+            lane_epoch: None,
+        };
+        assert!(
+            matches!(
+                admit_verdict(SpawnKind::InternalStage, &self_image, &parent),
+                AdmitVerdict::Ready(_)
+            ),
+            "self-reentry must admit"
+        );
+        // Control: a non-self repeat still denies as cycle.
+        let victim_parent = Lineage {
+            depth: 1,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: vec!["victim-image".to_string()],
+            lane_epoch: None,
+        };
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "victim-image", &victim_parent),
+            AdmitVerdict::Forbidden(DenyReason::Cycle { .. })
+        ));
     }
 
     #[test]
@@ -2500,6 +2609,71 @@ mod tests {
         // Plain admit path untouched: no lane stamp.
         let plain = admit(SpawnKind::External, "ls", &root).unwrap();
         assert_eq!(plain.lane_epoch, None);
+        reset_for_test();
+    }
+
+    #[test]
+    fn plain_admit_descendant_inherits_epoch_fence() {
+        // G1 hop-2+: a plain admit() descendant of a lane lease
+        // inherits the parent epoch through Lineage and fences
+        // identically — switching entry points cannot shed a
+        // superseded generation (the dossier's "anywhere" claim).
+        reset_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("lane-z"), 1);
+        let a = admit_with_lane(SpawnKind::External, "ls", &root, "lane-z", 1).unwrap();
+        push_current(a);
+        // Current epoch: plain admit child inherits the stamp.
+        let child = admit(SpawnKind::External, "child-img", &current_lineage()).unwrap();
+        assert_eq!(child.lane_epoch, Some(("lane-z".to_string(), 1)));
+        pop_current();
+        // Supersede: generation 1 fenced, plain admit now refuses.
+        assert_eq!(claim_lane("lane-z"), 2);
+        let a2 = admit_with_lane(SpawnKind::External, "ls", &root, "lane-z", 1);
+        assert!(matches!(a2, Err(DenyReason::StaleEpoch { .. })));
+        let b = admit_with_lane(SpawnKind::External, "ls", &root, "lane-z", 2).unwrap();
+        push_current(b);
+        let child2 = admit(SpawnKind::External, "child-img-2", &current_lineage()).unwrap();
+        assert_eq!(child2.lane_epoch, Some(("lane-z".to_string(), 2)));
+        pop_current();
+        // Stale stack lineage (epoch 1 parent still pushed) refuses
+        // through the plain path with the typed deny.
+        let a3 = admit_with_lane(SpawnKind::External, "ls", &root, "lane-z", 2).unwrap();
+        push_current(a3);
+        assert_eq!(claim_lane("lane-z"), 3);
+        let stale_child = admit(SpawnKind::External, "zombie-img", &current_lineage());
+        assert!(
+            matches!(
+                stale_child,
+                Err(DenyReason::StaleEpoch {
+                    ref lane,
+                    epoch: 2,
+                    current: 3,
+                }) if lane == "lane-z"
+            ),
+            "{stale_child:?}"
+        );
+        pop_current();
+        reset_for_test();
+    }
+
+    #[test]
+    fn fenced_generation_execution_gets_no_credit() {
+        // Hedge-loser / superseded-lane leases marked executed after
+        // fencing: receipted in the ledger, zero executed credit,
+        // zero reputation (mark_executed_inner fence).
+        reset_for_test();
+        let root = Lineage::default();
+        assert_eq!(claim_lane("lane-h"), 1);
+        let loser = admit_with_lane(SpawnKind::External, "loser-img", &root, "lane-h", 1).unwrap();
+        assert_eq!(claim_lane("lane-h"), 2);
+        mark_executed(&loser);
+        let (_r, _p, exec, _, _, _) = stats();
+        assert_eq!(exec, 0, "fenced execution earns no executed credit");
+        let winner = admit_with_lane(SpawnKind::External, "winner-img", &root, "lane-h", 2).unwrap();
+        mark_executed(&winner);
+        let (_r, _p, exec, _, _, _) = stats();
+        assert_eq!(exec, 1, "current-generation execution credits normally");
         reset_for_test();
     }
 
