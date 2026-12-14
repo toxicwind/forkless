@@ -2338,6 +2338,17 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
     let posix_aware = !argv_dialect_legacy(env_vars) && posix_aware_child(program, env_vars);
     #[cfg(not(windows))]
     let posix_aware = false;
+    // O18: MSYS2/Cygwin-runtime-hosted children (Git usr/bin tools)
+    // own the POSIX-to-Win32 conversion in their runtime, extended-
+    // length minting included, so a verbatim-minted or escaped
+    // operand must reach them plain (see
+    // posix_runtime_long_path_argument). Legacy dialect restores the
+    // pre-class funnel wholesale, like the other class axes.
+    #[cfg(windows)]
+    let posix_runtime_hosted =
+        !argv_dialect_legacy(env_vars) && program_dir_hosts_posix_runtime(program);
+    #[cfg(not(windows))]
+    let posix_runtime_hosted = false;
     // Namespace bridges (pathmatrix section 7 item 1; final ruling
     // 2026-10-27 item (a)): a bridge program's argv is by design
     // interpreted inside ANOTHER filesystem namespace — a WSL guest's
@@ -2420,7 +2431,7 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
                 if let Some(translated) =
                     translated_virtual_system_root_argument(arg, shell_wrapped, env_vars)
                 {
-                    return translated;
+                    return posix_runtime_long_path_argument(translated, posix_runtime_hosted);
                 }
             }
             if preserve_native_args {
@@ -2465,7 +2476,10 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
                         return arg.clone();
                     }
                 }
-                external_argument_path(arg, env_vars)
+                posix_runtime_long_path_argument(
+                    external_argument_path(arg, env_vars),
+                    posix_runtime_hosted,
+                )
             }
         })
         .map(decode_bytes)
@@ -3589,7 +3603,23 @@ fn winuxcmd_has_command<S: BuildHasher>(
         &crate::governor::current_lineage(),
     ) {
         crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
-        _ => None,
+        crate::governor::AdmitVerdict::Waiting {
+            kind,
+            retry_after_ms,
+            obligation,
+        } => {
+            eprintln!(
+                "[forkless path: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
+            );
+            None
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            eprintln!(
+                "[forkless path: governor denied spawn ({})]",
+                reason.as_str()
+            );
+            None
+        }
     };
     let Some(lease) = gov_lease else {
         return false;
@@ -3915,6 +3945,43 @@ fn escape_windows_long_path_argument(value: String) -> String {
             return format!(r"\\?\UNC\{rest}");
         }
     }
+    value
+}
+
+/// O18 (pathfox lane): the operand form for an MSYS2/Cygwin-runtime-
+/// hosted child (Git `usr/bin` tools et al. — the
+/// `program_dir_hosts_posix_runtime` class). Such a child's runtime
+/// owns the POSIX-to-Win32 conversion at its Win32 boundary and mints
+/// the extended-length form itself for over-MAX_PATH operands (the
+/// conversion `escape_windows_long_path_argument` cites), so it
+/// receives the PLAIN translated spelling: handing it `\\?\C:\...`
+/// is actively harmful — the runtime's UNC conversion eats one
+/// leading backslash and the operand arrives as `\?\C:\...`,
+/// unopenable (probed 2026-12-14: Git cat rc0 on the plain 377-char
+/// operand, rc1 `'\?\C:\...': No such file or directory` on the
+/// verbatim form; a native Win32 open shows the inverse split —
+/// plain fails, verbatim rc0 — so native children keep the escape).
+/// The verbatim form the in-shell funnel mints for forkless's own
+/// opens (`shell_path_to_windows`, WinGNU S3: "never in argv") is
+/// stripped here at the argv boundary, except when a trailing
+/// dot/space component needs it to keep two distinct files distinct
+/// (`windows_path_needs_verbatim`) — that edge keeps today's form.
+fn posix_runtime_long_path_argument(value: String, posix_runtime_hosted: bool) -> String {
+    if !posix_runtime_hosted {
+        return value;
+    }
+    #[cfg(windows)]
+    {
+        let stripped = strip_verbatim_prefix(Path::new(&value))
+            .to_string_lossy()
+            .into_owned();
+        if stripped == value || windows_path_needs_verbatim(&stripped) {
+            value
+        } else {
+            stripped
+        }
+    }
+    #[cfg(not(windows))]
     value
 }
 
@@ -9687,6 +9754,56 @@ mod tests {
             child_argv(&native, &["/c/Windows"], &env_vars),
             vec![r"C:\Windows".to_string()],
             "short translated operand keeps the plain form"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pathfox_long_drive_path_argv_plain_for_posix_runtime_child() {
+        // O18: an MSYS2/Cygwin-runtime-hosted child (msys-2.0.dll beside
+        // the program, the Git usr/bin shape) owns the POSIX-to-Win32
+        // conversion in its runtime and mints the extended-length form
+        // itself, so the funnel hands it the PLAIN translated operand:
+        // a verbatim `\\?\C:\...` argv arrives mangled (`\?\C:\...`)
+        // and unopenable (probed 2026-12-14, Git cat rc1 vs plain rc0).
+        // Native children keep the escape (previous test).
+        let root = i164_fixture_root();
+        let env_vars = i164_rooted_env(&root);
+        let usr_bin = root.join("usr").join("bin");
+        fs::write(usr_bin.join("msys-2.0.dll"), b"MZ").unwrap();
+        let msys_cat = usr_bin.join("cat.exe");
+        fs::write(&msys_cat, b"MZ").unwrap();
+        let mut deep_posix = String::from("/c");
+        for i in 0..9 {
+            deep_posix.push_str(&format!("/d{i:02}-{}", "x".repeat(28)));
+        }
+        deep_posix.push_str("/marker.txt");
+        assert!(deep_posix.len() > 260, "fixture must exceed MAX_PATH");
+        let expected_plain = format!(r"C:{}", deep_posix[2..].replace('/', "\\"));
+        let unquote = |a: &String| {
+            a.strip_prefix('"')
+                .and_then(|s| s.strip_suffix('"'))
+                .unwrap_or(a.as_str())
+                .to_string()
+        };
+        let got: Vec<String> = child_argv(&msys_cat, &[deep_posix.as_str()], &env_vars)
+            .iter()
+            .map(unquote)
+            .collect();
+        assert_eq!(
+            got,
+            vec![expected_plain],
+            "over-MAX_PATH operand for a POSIX-runtime child must be plain, never verbatim"
+        );
+        let got_short: Vec<String> = child_argv(&msys_cat, &["/c/Windows"], &env_vars)
+            .iter()
+            .map(unquote)
+            .collect();
+        assert_eq!(
+            got_short,
+            vec![r"C:\Windows".to_string()],
+            "short operand for a POSIX-runtime child keeps the plain form"
         );
         let _ = fs::remove_dir_all(&root);
     }

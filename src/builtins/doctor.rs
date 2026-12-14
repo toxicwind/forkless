@@ -86,7 +86,23 @@ pub fn execute(args: &[String]) -> i32 {
             &crate::governor::current_lineage(),
         ) {
             crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
-            _ => return (String::new(), -1),
+            crate::governor::AdmitVerdict::Waiting {
+                kind,
+                retry_after_ms,
+                obligation,
+            } => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
+                ));
+                return (String::new(), -1);
+            }
+            crate::governor::AdmitVerdict::Forbidden(reason) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: governor denied spawn ({})]",
+                    reason.as_str()
+                ));
+                return (String::new(), -1);
+            }
         };
         if let Some(lease) = &gov_lease {
             cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
@@ -101,7 +117,12 @@ pub fn execute(args: &[String]) -> i32 {
                     o.status.code().unwrap_or(-1),
                 )
             }
-            Err(_) => (String::new(), -1),
+            Err(e) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: probe spawn failed ({e})]"
+                ));
+                (String::new(), -1)
+            }
         }
     }
     // Doctor-in-pipeline probe runs on the already-running doctor output
@@ -150,6 +171,26 @@ pub fn execute(args: &[String]) -> i32 {
                 "killall.version.live",
                 vrc == 0 && vout.contains("forkless"),
                 &format!("killall --version rc={vrc}, stdout={vout:.60}"),
+            );
+            continue;
+        }
+        if spec.name == "git" || spec.name == "gitw" {
+            // Delegate faces: --help/--version are real git's output
+            // by contract (face_spec purpose: argv/stdout/exit
+            // preserved; verified byte-identical to direct git
+            // 2026-12-14). Probe the delegate contract instead of
+            // the generic generated-help cells (killall precedent).
+            let (vout, vrc) = probe(&format!("{} --version", spec.name));
+            check(
+                &format!("{}.version.live", spec.name),
+                vrc == 0 && vout.contains("git version"),
+                &format!("{} --version rc={vrc}, stdout={vout:.60}", spec.name),
+            );
+            let (hout, hrc) = probe(&format!("{} --help", spec.name));
+            check(
+                &format!("{}.help.live", spec.name),
+                hrc == 0 && hout.contains("git"),
+                &format!("{} --help rc={hrc}, stdout={hout:.60}", spec.name),
             );
             continue;
         }
@@ -401,7 +442,23 @@ fn execute_wingnu() -> i32 {
             &crate::governor::current_lineage(),
         ) {
             crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
-            _ => return (Vec::new(), Vec::new(), -1, false),
+            crate::governor::AdmitVerdict::Waiting {
+                kind,
+                retry_after_ms,
+                obligation,
+            } => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
+                ));
+                return (Vec::new(), Vec::new(), -1, false);
+            }
+            crate::governor::AdmitVerdict::Forbidden(reason) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: governor denied spawn ({})]",
+                    reason.as_str()
+                ));
+                return (Vec::new(), Vec::new(), -1, false);
+            }
         };
         if let Some(lease) = &gov_lease {
             cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
@@ -413,7 +470,12 @@ fn execute_wingnu() -> i32 {
                 }
                 c
             }
-            Err(_) => return (Vec::new(), Vec::new(), -1, false),
+            Err(e) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "[forkless doctor: cell spawn failed ({e})]"
+                ));
+                return (Vec::new(), Vec::new(), -1, false);
+            }
         };
         if !cell.stdin.is_empty() {
             if let Some(mut stdin) = child.stdin.take() {

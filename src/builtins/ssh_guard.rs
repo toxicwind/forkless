@@ -92,7 +92,23 @@ pub fn execute_rerouted(args: &[String]) -> Option<i32> {
         &crate::governor::current_lineage(),
     ) {
         crate::governor::AdmitVerdict::Ready(lease) => lease,
-        _ => return None,
+        crate::governor::AdmitVerdict::Waiting {
+            kind,
+            retry_after_ms,
+            obligation,
+        } => {
+            crate::builtins::face_out::err_line(&format!(
+                "[forkless ssh_guard: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
+            ));
+            return None;
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::builtins::face_out::err_line(&format!(
+                "[forkless ssh_guard: governor denied spawn ({})]",
+                reason.as_str()
+            ));
+            return None;
+        }
     };
     cmd.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
     match cmd.status() {
@@ -102,7 +118,12 @@ pub fn execute_rerouted(args: &[String]) -> Option<i32> {
             crate::governor::mark_executed(&gov_lease);
             Some(crate::executor::wait_status::process_exit_status(&status))
         }
-        Err(_) => None,
+        Err(e) => {
+            crate::builtins::face_out::err_line(&format!(
+                "[forkless ssh_guard: rsh spawn failed ({e})]"
+            ));
+            None
+        }
     }
 }
 

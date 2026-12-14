@@ -243,7 +243,23 @@ pub fn execute(args: &[String]) -> i32 {
             &crate::governor::current_lineage(),
         ) {
             crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
-            _ => None,
+            crate::governor::AdmitVerdict::Waiting {
+                kind,
+                retry_after_ms,
+                obligation,
+            } => {
+                crate::builtins::face_out::err_line(&format!(
+                    "userland: governor waiting for {name} ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})"
+                ));
+                None
+            }
+            crate::governor::AdmitVerdict::Forbidden(reason) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "userland: governor denied smoke spawn for {name} ({})",
+                    reason.as_str()
+                ));
+                None
+            }
         };
         let ok = match &gov_lease {
             Some(lease) => {

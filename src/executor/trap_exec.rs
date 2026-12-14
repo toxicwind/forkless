@@ -9022,7 +9022,23 @@ impl Executor {
                 &crate::governor::current_lineage(),
             ) {
                 crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
-                _ => None,
+                crate::governor::AdmitVerdict::Waiting {
+                    kind,
+                    retry_after_ms,
+                    obligation,
+                } => {
+                    eprintln!(
+                        "[forkless trap_exec: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
+                    );
+                    None
+                }
+                crate::governor::AdmitVerdict::Forbidden(reason) => {
+                    eprintln!(
+                        "[forkless trap_exec: governor denied spawn ({})]",
+                        reason.as_str()
+                    );
+                    None
+                }
             }?;
             command.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
             let spawned = command.spawn().ok();
