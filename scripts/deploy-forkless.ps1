@@ -1,4 +1,4 @@
-# deploy-forkless.ps1 — TB-096: rename-swap atomic exe deploy with hash verify.
+# deploy-forkless.ps1 - TB-096: rename-swap atomic exe deploy with hash verify.
 #
 # Running exes cannot be overwritten on Windows (ERROR_SHARING_VIOLATION),
 # but they CAN be renamed aside: stage to a unique sibling, rename the
