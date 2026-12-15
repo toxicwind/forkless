@@ -92,7 +92,7 @@ static STARTUP_FILES_DONE: std::sync::atomic::AtomicBool =
 /// untouched; an inherited real terminal has other processes attached and
 /// is never freed. Ported from the niubash bash shim (niubash#379/#451),
 /// which solves the same flash for the forwarded host shell.
-#[cfg(all(windows, feature = "windows-sys"))]
+#[cfg(windows)]
 fn release_orphan_console() {
     use std::io::IsTerminal as _;
     use windows_sys::Win32::System::Console::{
@@ -143,7 +143,7 @@ fn release_orphan_console() {
     }
 }
 
-#[cfg(not(all(windows, feature = "windows-sys")))]
+#[cfg(not(windows))]
 fn release_orphan_console() {}
 
 fn main() {
