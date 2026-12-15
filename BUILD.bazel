@@ -55,7 +55,17 @@ rust_binary(
     srcs = ["src/main.rs"],
     crate_root = "src/main.rs",
     edition = "2021",
-    deps = [":forkless-lib"],
+    deps = [":forkless-lib"] + select({
+        "@bazel_tools//src/conditions:windows": ["@crates//:windows-sys"],
+        "//conditions:default": [],
+    }),
+    # TB-055: windows-sys feature gates the console-release code in
+    # main.rs; cargo enables it via the windows target dep, Bazel needs
+    # the explicit feature on windows targets (exec linux gets neither).
+    crate_features = select({
+        "@bazel_tools//src/conditions:windows": ["windows-sys"],
+        "//conditions:default": [],
+    }),
 )
 
 # Windows-only bash/sh face shim (src/bin/bash.rs, feature windows-shim in
