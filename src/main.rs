@@ -236,17 +236,16 @@ fn run_governor_verb(sub: &str) -> i32 {
 }
 
 fn run_main() -> i32 {
-    // Governor verbs dispatch before any shell startup machinery.
+    // Governor + pens verbs dispatch before any shell startup machinery.
     {
-        let mut argv = env::args_os();
-        let _ = argv.next();
-        if argv.next().is_some_and(|a| a == "governor") {
-            let sub = argv
-                .next()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
-            return run_governor_verb(&sub);
+        let argv: Vec<String> = env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if argv.get(1).is_some_and(|a| a == "governor") {
+            return run_governor_verb(argv.get(2).map(|s| s.as_str()).unwrap_or(""));
+        }
+        if argv.get(1).is_some_and(|a| a == "pens") {
+            return forkless::pens_remote::run(&argv[2..]);
         }
     }
     // rubash#2233: GNU calls check_dev_tty from main (shell.c:410)

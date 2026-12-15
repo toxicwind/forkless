@@ -22,6 +22,7 @@ pub(crate) mod fault_injection;
 #[cfg(any(windows, unix))]
 pub(crate) mod fd;
 pub mod governor;
+pub mod pens_remote;
 pub mod history;
 pub mod history_expand;
 pub mod invocation;
