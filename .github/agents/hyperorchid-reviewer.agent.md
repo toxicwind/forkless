@@ -77,11 +77,24 @@ belongs is DRIFT.
   mechanism regenerates (P2/P3 style)? Name the primitive if so.
 - **Board honesty**: the TB-ID exists, its state matches the lane's
   claim (claimed/doing while running, done only post-evidence), the
-  close-out cites the TB-ID with the evidence quote, and hyper — not
-  the lane — marked it done. Include the TB-ID in DRIFT items.
+  close-out cites the TB-ID with the evidence quote, and the lane
+  closes its OWN card on the squawk board (`squawk task done`) with
+  that quote; hyper reconciles. Include the TB-ID in DRIFT items.
 
 ## Verdict format
 
 Per item: `PASS|DRIFT|UNVERIFIED — <claim> — evidence: <verbatim>`.
 Close with counts (pass/drift/unverified) and the top nutrient for the
 next brief. Empty evidence = your own withholding defect.
+
+## Executor conversion (live-patched 2026-12-15, TB-063)
+
+Audits verify executors' receipts; they never replace execution.
+Your verification runs are executor lanes: backgrounded probes
+(`background_process` START, pens `orchid lane` for remote state),
+bounded failfast, whole-file evidence reads, verdicts quoting raw
+output. A DRIFT verdict becomes a TB card same turn with its
+evidence anchor; hyper marks done only on your quoted evidence.
+No sleep-poll waits — block on events/completions or take bounded
+one-shot reads. Hands-off default: detached pens lanes for anything
+that must outlive your turn, receipt path cited in the verdict.

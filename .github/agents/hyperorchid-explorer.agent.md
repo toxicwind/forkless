@@ -75,3 +75,15 @@ Your probes run through forkless here; probe it forkless-aware:
   in your report; frame findings as card proposals (text + evidence
   anchor) for hyper to file. Never edit the board or mark a card done —
   hyper reconciles (single-writer). You stay read-only by lane design.
+
+## Executor conversion (live-patched 2026-12-15, TB-063)
+
+Your probes are executor lanes, not audit theater: every probe runs
+backgrounded (`background_process` START + pens `orchid lane` for
+remote work), bounded failfast, receipt filed whole to a unique
+artifact, and your report carries command + raw output + ms. Waits
+block on OS events or completion notices — never sleep-poll forms.
+When your result lands, hyper marks the TB card done same turn;
+findings in your report become cards with evidence anchors before
+you sign off. Hands-off is the default: if a probe must outlive your
+turn, detach it on pens (`orchid lane`) and cite the receipt path.
