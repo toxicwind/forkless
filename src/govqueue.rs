@@ -205,9 +205,19 @@ impl Ticket {
     /// priority class, then aged virtual finish (EEVDF VD with
     /// waiting-time aging), then arrival, then id for determinism.
     pub fn sort_key(&self, now: u64, timeout_base_ms: u64) -> (u8, u8, i64, u64, String) {
-        let overdue = if now > self.deadline_ms(timeout_base_ms) { 0 } else { 1 };
+        let overdue = if now > self.deadline_ms(timeout_base_ms) {
+            0
+        } else {
+            1
+        };
         let waited = now.saturating_sub(self.created_ms) as i64;
-        (overdue, self.priority, self.vfinish as i64 - waited, self.created_ms, self.id.clone())
+        (
+            overdue,
+            self.priority,
+            self.vfinish as i64 - waited,
+            self.created_ms,
+            self.id.clone(),
+        )
     }
 
     fn serialize(&self) -> String {
@@ -220,15 +230,28 @@ impl Ticket {
 
     fn parse(text: &str) -> Option<Ticket> {
         let mut t = Ticket {
-            id: String::new(), lane: String::new(), priority: PRIORITY_NORMAL,
-            cost: 1, vstart: 0, vfinish: 0, created_ms: 0, heartbeat_ms: 0,
-            pid: 0, kind: String::new(), build: String::new(),
+            id: String::new(),
+            lane: String::new(),
+            priority: PRIORITY_NORMAL,
+            cost: 1,
+            vstart: 0,
+            vfinish: 0,
+            created_ms: 0,
+            heartbeat_ms: 0,
+            pid: 0,
+            kind: String::new(),
+            build: String::new(),
         };
         let mut seen_id = false;
         for line in text.lines() {
-            let Some((k, v)) = line.split_once('=') else { continue };
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
             match k {
-                "id" => { t.id = v.to_string(); seen_id = true; }
+                "id" => {
+                    t.id = v.to_string();
+                    seen_id = true;
+                }
                 "lane" => t.lane = v.to_string(),
                 "priority" => t.priority = v.parse().unwrap_or(PRIORITY_NORMAL),
                 "cost" => t.cost = v.parse().unwrap_or(1),
@@ -242,7 +265,11 @@ impl Ticket {
                 _ => {}
             }
         }
-        if seen_id { Some(t) } else { None }
+        if seen_id {
+            Some(t)
+        } else {
+            None
+        }
     }
 }
 
@@ -273,21 +300,43 @@ pub struct HyperQueue {
 
 impl HyperQueue {
     pub fn new(dir: PathBuf) -> Self {
-        HyperQueue { dir, last_refill_ms: AtomicU64::new(0) }
+        HyperQueue {
+            dir,
+            last_refill_ms: AtomicU64::new(0),
+        }
     }
 
-    fn tickets_dir(&self) -> PathBuf { self.dir.join("tickets") }
-    fn bucket_dir(&self) -> PathBuf { self.dir.join("bucket") }
-    fn spent_dir(&self) -> PathBuf { self.dir.join("spent") }
-    fn lanes_dir(&self) -> PathBuf { self.dir.join("lanes") }
-    fn granted_dir(&self) -> PathBuf { self.dir.join("granted") }
-    fn stale_dir(&self) -> PathBuf { self.dir.join("stale") }
-    fn expired_dir(&self) -> PathBuf { self.dir.join("expired") }
+    fn tickets_dir(&self) -> PathBuf {
+        self.dir.join("tickets")
+    }
+    fn bucket_dir(&self) -> PathBuf {
+        self.dir.join("bucket")
+    }
+    fn spent_dir(&self) -> PathBuf {
+        self.dir.join("spent")
+    }
+    fn lanes_dir(&self) -> PathBuf {
+        self.dir.join("lanes")
+    }
+    fn granted_dir(&self) -> PathBuf {
+        self.dir.join("granted")
+    }
+    fn stale_dir(&self) -> PathBuf {
+        self.dir.join("stale")
+    }
+    fn expired_dir(&self) -> PathBuf {
+        self.dir.join("expired")
+    }
 
     fn ensure_dirs(&self) {
         for d in [
-            self.tickets_dir(), self.bucket_dir(), self.spent_dir(),
-            self.lanes_dir(), self.granted_dir(), self.stale_dir(), self.expired_dir(),
+            self.tickets_dir(),
+            self.bucket_dir(),
+            self.spent_dir(),
+            self.lanes_dir(),
+            self.granted_dir(),
+            self.stale_dir(),
+            self.expired_dir(),
         ] {
             let _ = fs::create_dir_all(d);
         }
@@ -321,7 +370,11 @@ impl HyperQueue {
     }
 
     fn publish(&self, dest: &Path, content: &str) -> bool {
-        let tmp = dest.with_extension(format!("tmp-{}-{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
+        let tmp = dest.with_extension(format!(
+            "tmp-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
         if fs::write(&tmp, content).is_err() {
             return false;
         }
@@ -357,13 +410,23 @@ impl HyperQueue {
         let vtime = self.read_vtime();
         let lane_last = self.lane_last_finish(&params.lane);
         let vstart = vtime.max(lane_last);
-        let share: u64 = if params.priority == PRIORITY_HOP { 4 } else { 1 };
+        let share: u64 = if params.priority == PRIORITY_HOP {
+            4
+        } else {
+            1
+        };
         let mut vfinish = vstart + params.cost * COST_SCALE / share;
         if params.priority == PRIORITY_NORMAL && params.cost <= 2 {
             vfinish = vfinish.saturating_sub(PAMPER_BONUS).max(vstart);
         }
         let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-        let id = format!("{}-{}-{}-{:x}", std::process::id(), now, seq, crate::governor::image_hash(&params.lane));
+        let id = format!(
+            "{}-{}-{}-{:x}",
+            std::process::id(),
+            now,
+            seq,
+            crate::governor::image_hash(&params.lane)
+        );
         let ticket = Ticket {
             id: id.clone(),
             lane: params.lane.clone(),
@@ -388,15 +451,23 @@ impl HyperQueue {
         self.ensure_dirs();
         let now = now_ms();
         let mut out = Vec::new();
-        let Ok(rd) = fs::read_dir(self.tickets_dir()) else { return out };
+        let Ok(rd) = fs::read_dir(self.tickets_dir()) else {
+            return out;
+        };
         for entry in rd.flatten() {
             let path = entry.path();
-            let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+            let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+                continue;
+            };
             if !name.ends_with(".ticket") {
                 continue;
             }
-            let Ok(text) = fs::read_to_string(&path) else { continue };
-            let Some(ticket) = Ticket::parse(&text) else { continue };
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let Some(ticket) = Ticket::parse(&text) else {
+                continue;
+            };
             if now.saturating_sub(ticket.heartbeat_ms) > STALE_HEARTBEAT_MS {
                 let dest = self.stale_dir().join(&name);
                 if fs::rename(&path, &dest).is_ok() {
@@ -515,7 +586,11 @@ impl HyperQueue {
                     continue;
                 }
                 let path = self.bucket_dir().join(&name);
-                match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+                match fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&path)
+                {
                     Ok(_) => count += 1,
                     Err(_) => {
                         // Already minted by a concurrent refiller (or
@@ -567,7 +642,11 @@ impl HyperQueue {
                     break;
                 }
                 let dest = self.spent_dir().join(format!("spent-{name}"));
-                match fs::OpenOptions::new().write(true).create_new(true).open(&dest) {
+                match fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&dest)
+                {
                     Ok(_) => {
                         let _ = fs::remove_file(self.bucket_dir().join(&name));
                         claimed.push((name, dest));
@@ -606,7 +685,10 @@ impl HyperQueue {
         loop {
             let now = now_ms();
             if now > deadline {
-                let _ = fs::rename(&ticket_path, self.expired_dir().join(format!("{}.ticket", ticket.id)));
+                let _ = fs::rename(
+                    &ticket_path,
+                    self.expired_dir().join(format!("{}.ticket", ticket.id)),
+                );
                 return Err(());
             }
             if !ticket_path.exists() {
@@ -618,7 +700,10 @@ impl HyperQueue {
             beat.heartbeat_ms = now;
             let _ = self.publish(&ticket_path, &beat.serialize());
             let mut live = self.live_tickets();
-            live.sort_by(|a, b| a.sort_key(now, timeout_base_ms).cmp(&b.sort_key(now, timeout_base_ms)));
+            live.sort_by(|a, b| {
+                a.sort_key(now, timeout_base_ms)
+                    .cmp(&b.sort_key(now, timeout_base_ms))
+            });
             if live.first().is_some_and(|t| t.id == ticket.id) {
                 if self.try_charge(ticket.cost, true) {
                     let dest = self.granted_dir().join(format!("{}.grant", ticket.id));
@@ -638,9 +723,14 @@ impl HyperQueue {
                         Err(_) => return Err(()),
                     }
                     {
-                        self.write_u64_max(&self.lanes_dir().join(format!("{}.txt", ticket.lane)), ticket.vfinish);
+                        self.write_u64_max(
+                            &self.lanes_dir().join(format!("{}.txt", ticket.lane)),
+                            ticket.vfinish,
+                        );
                         self.write_u64_max(&self.dir.join("vtime.txt"), ticket.vstart);
-                        let hopped = live.iter().any(|t| t.id != ticket.id && t.created_ms < ticket.created_ms);
+                        let hopped = live
+                            .iter()
+                            .any(|t| t.id != ticket.id && t.created_ms < ticket.created_ms);
                         return Ok(GrantInfo {
                             waited_ms: now.saturating_sub(ticket.created_ms),
                             hopped,
@@ -658,7 +748,11 @@ impl HyperQueue {
     }
 
     /// Enqueue + wait in one call (the governor's queue path).
-    pub fn wait_for_grant(&self, params: &TicketParams, timeout_base_ms: u64) -> Result<GrantInfo, ()> {
+    pub fn wait_for_grant(
+        &self,
+        params: &TicketParams,
+        timeout_base_ms: u64,
+    ) -> Result<GrantInfo, ()> {
         let ticket = self.enqueue(params);
         self.wait_ticket(&ticket, timeout_base_ms)
     }
@@ -667,7 +761,10 @@ impl HyperQueue {
         self.ensure_dirs();
         let now = now_ms();
         let mut live = self.live_tickets();
-        live.sort_by(|a, b| a.sort_key(now, timeout_ms()).cmp(&b.sort_key(now, timeout_ms())));
+        live.sort_by(|a, b| {
+            a.sort_key(now, timeout_ms())
+                .cmp(&b.sort_key(now, timeout_ms()))
+        });
         QueueSnapshot {
             dir: self.dir.clone(),
             bucket_tokens: self.bucket_files().len(),
@@ -688,13 +785,21 @@ pub fn snapshot_lines() -> Vec<String> {
     let now = now_ms();
     let mut lines = vec![format!(
         "governor queue dir={} live={} bucket={} vtime={}",
-        snap.dir.display(), snap.live.len(), snap.bucket_tokens, snap.vtime
+        snap.dir.display(),
+        snap.live.len(),
+        snap.bucket_tokens,
+        snap.vtime
     )];
     for t in snap.live.iter().take(10) {
         lines.push(format!(
             "governor queue ticket id={} prio={} cost={} lane={} kind={} wait_ms={} build={}",
-            t.id, t.priority, t.cost, t.lane, t.kind,
-            now.saturating_sub(t.created_ms), t.build
+            t.id,
+            t.priority,
+            t.cost,
+            t.lane,
+            t.kind,
+            now.saturating_sub(t.created_ms),
+            t.build
         ));
     }
     lines
@@ -717,7 +822,12 @@ mod tests {
     }
 
     fn params(lane: &str, priority: u8, cost: u64, kind: &str) -> TicketParams {
-        TicketParams { lane: lane.to_string(), priority, cost, kind: kind.to_string() }
+        TicketParams {
+            lane: lane.to_string(),
+            priority,
+            cost,
+            kind: kind.to_string(),
+        }
     }
 
     #[test]
@@ -725,13 +835,19 @@ mod tests {
         // Self internal stage is the lightest legitimate shape.
         let self_exe = std::env::current_exe().unwrap_or_default();
         let self_str = self_exe.to_string_lossy().into_owned();
-        assert_eq!(complexity_cost(SpawnKind::InternalStage, &self_str, 5, 0), 1);
+        assert_eq!(
+            complexity_cost(SpawnKind::InternalStage, &self_str, 5, 0),
+            1
+        );
         // Unproven script wrap at depth: base2 + script2 + depth1 + rep2 = 7.
         assert_eq!(complexity_cost(SpawnKind::ShellWrap, "script.sh", 2, 0), 7);
         // Proven native external at depth 0: base1 + native1 = 2.
         assert_eq!(complexity_cost(SpawnKind::External, "tool.exe", 0, 9), 2);
         assert_eq!(priority_class(SpawnKind::HookLookup, "x", 0), PRIORITY_HOP);
-        assert_eq!(priority_class(SpawnKind::InternalStage, "x", 0), PRIORITY_HOP);
+        assert_eq!(
+            priority_class(SpawnKind::InternalStage, "x", 0),
+            PRIORITY_HOP
+        );
         assert_eq!(priority_class(SpawnKind::ShellWrap, "x", 3), PRIORITY_BATCH);
         assert_eq!(priority_class(SpawnKind::External, "x", 0), PRIORITY_NORMAL);
     }
@@ -745,7 +861,12 @@ mod tests {
         let hop = q.enqueue(&params("hook-lookup-ddd", PRIORITY_HOP, 4, "hook-lookup"));
         let order = Arc::new(Mutex::new(Vec::<String>::new()));
         let mut handles = Vec::new();
-        for (label, ticket) in [("batch", batch), ("heavy", heavy), ("light", light), ("hop", hop)] {
+        for (label, ticket) in [
+            ("batch", batch),
+            ("heavy", heavy),
+            ("light", light),
+            ("hop", hop),
+        ] {
             let q2 = q.clone();
             let order2 = order.clone();
             handles.push(std::thread::spawn(move || {
@@ -760,7 +881,12 @@ mod tests {
         }
         assert_eq!(
             order.lock().unwrap().clone(),
-            vec!["hop".to_string(), "light".to_string(), "heavy".to_string(), "batch".to_string()]
+            vec![
+                "hop".to_string(),
+                "light".to_string(),
+                "heavy".to_string(),
+                "batch".to_string()
+            ]
         );
         let _ = fs::remove_dir_all(&q.dir);
     }
@@ -774,7 +900,10 @@ mod tests {
         let victim = q.enqueue(&params("external-victim", PRIORITY_NORMAL, 16, "external"));
         let r = q.wait_ticket(&victim, 50);
         assert!(r.is_err(), "victim behind blocker must expire, not park");
-        assert!(q.expired_dir().join(format!("{}.ticket", victim.id)).exists());
+        assert!(q
+            .expired_dir()
+            .join(format!("{}.ticket", victim.id))
+            .exists());
         let _ = fs::remove_dir_all(&q.dir);
     }
 
@@ -803,7 +932,8 @@ mod tests {
         // refill() a no-op (saturating_sub -> 0 < 200) for the whole
         // test, so 8x32 claims against exactly 256 minted tokens
         // must land the bucket at exactly 0.
-        q.last_refill_ms.store(u64::MAX / 2, std::sync::atomic::Ordering::Relaxed);
+        q.last_refill_ms
+            .store(u64::MAX / 2, std::sync::atomic::Ordering::Relaxed);
         let mut handles = Vec::new();
         for _ in 0..8 {
             let q2 = q.clone();
@@ -825,13 +955,16 @@ mod tests {
         // rename claim read phantom-Ok / pre-existing dest as own.
         let q = Arc::new(temp_queue("grantonce"));
         q.refill();
-        q.last_refill_ms.store(u64::MAX / 2, std::sync::atomic::Ordering::Relaxed);
+        q.last_refill_ms
+            .store(u64::MAX / 2, std::sync::atomic::Ordering::Relaxed);
         let ticket = q.enqueue(&params("external-once", PRIORITY_NORMAL, 1, "external"));
         let mut handles = Vec::new();
         for _ in 0..2 {
             let q2 = q.clone();
             let t2 = ticket.clone();
-            handles.push(std::thread::spawn(move || q2.wait_ticket(&t2, 5000).is_ok()));
+            handles.push(std::thread::spawn(move || {
+                q2.wait_ticket(&t2, 5000).is_ok()
+            }));
         }
         let mut granted = 0usize;
         for h in handles {
@@ -840,7 +973,10 @@ mod tests {
             }
         }
         assert_eq!(granted, 1, "exactly one waiter may claim the grant");
-        assert!(q.granted_dir().join(format!("{}.grant", ticket.id)).exists());
+        assert!(q
+            .granted_dir()
+            .join(format!("{}.grant", ticket.id))
+            .exists());
         let _ = fs::remove_dir_all(&q.dir);
     }
 
@@ -849,9 +985,10 @@ mod tests {
         let q = temp_queue("grantprune");
         q.ensure_dirs();
         let now = now_ms();
-        let old = q
-            .granted_dir()
-            .join(format!("1-{}-1-old.grant", now - GRANT_RECEIPT_RETENTION_MS - 1));
+        let old = q.granted_dir().join(format!(
+            "1-{}-1-old.grant",
+            now - GRANT_RECEIPT_RETENTION_MS - 1
+        ));
         let fresh = q.granted_dir().join(format!("1-{}-1-fresh.grant", now));
         std::fs::write(&old, b"x").unwrap();
         std::fs::write(&fresh, b"x").unwrap();
@@ -865,7 +1002,10 @@ mod tests {
     fn charge_respects_queue_jump() {
         let q = temp_queue("jump");
         let _t = q.enqueue(&params("external-q", PRIORITY_NORMAL, 1, "external"));
-        assert!(!q.try_charge(1, false), "non-hop charge must not jump the queue");
+        assert!(
+            !q.try_charge(1, false),
+            "non-hop charge must not jump the queue"
+        );
         assert!(q.try_charge(1, true), "hop charge may backfill");
         let _ = fs::remove_dir_all(&q.dir);
     }
