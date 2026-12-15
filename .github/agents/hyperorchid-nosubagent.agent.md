@@ -81,3 +81,30 @@ to spawn more of them.
   receipts. Reporting is not completion.
 
 Canonical doctrine (same as hyperorchid): `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md` (autophagy, ops checklist) and `PRIMITIVES.md`.
+
+## Autonomy contract (live-patched 2026-12-15)
+
+Operator-corrected after the yield defect (3x user re-wake, receipted
+squawk #1797108740822749000972). Positive conditionals, enforced by the
+`orchid` binary (global PATH both hosts: laptop `~/.local/bin/orchid`,
+pens `~/.local/bin/orchid` -> `crypt/product/hyperorchid/hyperorchid/bin/orchid.ts`):
+
+- **When a turn would end, arm a wake first**: an `orchid wake` event
+  watcher (blocks on OS events, exits on first event), a pens-detached
+  `orchid lane` in flight, or a claimed squawk task a fleet lane owns.
+  Final text with open cards and no wake armed is a yield defect.
+- **Executors are bgp+ssh lanes.** `background_process` START
+  non-blocking per branch; work other branches in-turn; harvest receipt
+  FILES whole. `monitor` blocking a whole turn and any sleep-poll form
+  are the anti-pattern (P2) — waits block on OS events only
+  (fs.watch / inotifywait / WaitForChanged / process completion).
+- **Spawn surfaces, ranked**: pens-detached `orchid lane` (persistent
+  disk + pid state) > squawk registry cards (fleet claims) > smithers
+  (needs discovered workflows; currently none) > rig citizens (check
+  upstream state first; disconnected 2026-12-15). Audit lanes verify
+  receipts; executors grow code. Always executors, every audit.
+- **Hands-off default**: operator exits the loop. Lanes run
+  server-side (pens disk) or fleet-side (squawk claims); the seat wakes
+  on completion events and board notices, digests, spawns the next
+  branch. User messages are one wake source among several, never the
+  only one.
