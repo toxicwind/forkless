@@ -51,3 +51,21 @@ agents.md
 !tests/regression/golden/**
 .corral/
 .smithers/
+
+# Velamen backups (ORCHID item 9 graveyard cadence): dated pre-edit
+# copies stay on disk as infrastructure, never committed. `*.bak`
+# above only matches a trailing suffix; these match `.bak-<date>-<slug>`.
+*.bak-*
+*.bak-*/**/
+
+# Bazel outputs (BUILD.bazel / MODULE.bazel / .bazelrc are tracked;
+# the bazel-* convenience symlinks and cache must not be).
+/bazel-*/
+bazel-out/
+bazel-testlogs/
+
+# One-off lane scratch and probe dumps (p757_d$x/ holds w8 squawkfix
+# probes; live/ holds w4/w5 probe scripts + receipts, none tracked).
+/p757_d$x/
+/live/
+pens-build.txt

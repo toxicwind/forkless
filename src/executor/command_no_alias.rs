@@ -169,7 +169,11 @@ impl Executor {
                 Ok(())
             }
             Some(CmdPrimarySlot::Head) => {
-                if crate::builtins::head::can_builtin(&cmd.words[1..]) {
+                // transport-shim-10fail twin of the PrimarySlot gate:
+                // byte shapes take over only for a script resolution.
+                let byte_gate = crate::builtins::head::args_carry_byte_count(&cmd.words[1..])
+                    && !self.resolved_is_script("head");
+                if crate::builtins::head::can_builtin(&cmd.words[1..]) && !byte_gate {
                     self.execute_status_builtin(cmd, |s, c| {
                         s.execute_face_command(c, || crate::builtins::head::execute(&c.words[1..]))
                     })
@@ -178,7 +182,9 @@ impl Executor {
                 }
             }
             Some(CmdPrimarySlot::Tail) => {
-                if crate::builtins::tail::can_execute(&cmd.words[1..]) {
+                let byte_gate = crate::builtins::head::args_carry_byte_count(&cmd.words[1..])
+                    && !self.resolved_is_script("tail");
+                if crate::builtins::tail::can_execute(&cmd.words[1..]) && !byte_gate {
                     self.execute_status_builtin(cmd, |s, c| {
                         s.execute_face_command(c, || crate::builtins::tail::execute(&c.words[1..]))
                     })

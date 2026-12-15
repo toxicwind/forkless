@@ -71,7 +71,7 @@ fn take_pending_same_shell_reentry() -> Option<String> {
 /// its own grammar. Safe arguments (the overwhelmingly common
 /// shim shapes — paths, words, switches) still delegate exactly
 /// as before. Returns the first offending argument.
-fn batch_cmd_arg_violation(program: &std::path::Path, args: &[String]) -> Option<String> {
+pub(crate) fn batch_cmd_arg_violation(program: &std::path::Path, args: &[String]) -> Option<String> {
     if !cfg!(windows) {
         return None;
     }
@@ -1664,6 +1664,23 @@ impl Executor {
             return Ok(());
         }
 
+        // Fluxling agentic gate before dispatch (inline-code /
+        // sleep-poll / truncation / noop lines): governed sessions get
+        // an agentic rewrite executed instead (Run), or a loud deny
+        // (126). Ungoverned shells keep the advisory warn only.
+        match crate::executor::fluxling_hook::fluxling_gate(&cmd.words.join(" ")) {
+            crate::executor::fluxling_hook::FluxGate::Run(new) => {
+                self.exit_code =
+                    crate::executor::fluxling_hook::run_rewritten(&new).unwrap_or(126);
+                return Ok(());
+            }
+            crate::executor::fluxling_hook::FluxGate::Deny => {
+                self.exit_code = 126;
+                return Ok(());
+            }
+            crate::executor::fluxling_hook::FluxGate::Allow => {}
+        }
+        crate::executor::fluxling_hook::warn_stupid(&cmd.words.join(" "));
         // rubash#3828: the gate's own opens ride along — the spawn
         // binds them instead of re-opening each target by path (GNU
         // redir.c do_redirections opens once per entry).
@@ -1758,7 +1775,10 @@ impl Executor {
                 not_found_message
             )?;
             // Fluxling auto-step: close matches on stderr, never auto-run.
+            // Supertool digest intake (TB-047): missing command also
+            // stamps the pens fluxling intake ledger (fail-open).
             crate::executor::fluxling_hook::notify_failed(&name);
+            crate::executor::fluxling_hook::intake_failed(&name);
             self.finish_external_error(cmd, &stderr, 127)?;
             return Ok(());
         };

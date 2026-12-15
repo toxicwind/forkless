@@ -1,4 +1,6 @@
-//! pens_remote — native `forkless pens` remote exec (RSH-INTEGRATION.md §5).
+//! pens_remote — native `forkless pens` remote exec (actual integration
+//! route; parity-proven 2026-12-15, retired sh canonical in
+//! ~/.local/share/forkless/retired-20261215/).
 //!
 //! First-class forkless primitive replacing the external rsh sh script:
 //! `forkless pens run -c '<script>'` ships the whole script (login prologue
@@ -207,12 +209,47 @@ fn run_one(host: &str, port: &Option<String>, b64: &str) -> i32 {
     spawn_status("ssh", ssh_base(port), host, &remote)
 }
 
+/// Governor admission for pens-face spawns (funnel census): every
+/// ssh/scp spawn leases like any external spawn; deny/wait is loud
+/// and fails closed (70 transport failure).
+fn gov_admit(image: &str) -> Option<crate::governor::Lease> {
+    match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        image,
+        &crate::governor::current_lineage(),
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { obligation, .. } => {
+            eprintln!("[forkless pens: governor waiting ({obligation}) — spawn denied]");
+            None
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            eprintln!("[forkless pens: governor denied spawn ({})]", reason.as_str());
+            None
+        }
+    }
+}
+
+/// Headed-launch guard (2026-12-15): pens transports spawn console
+/// children (ssh/scp from PATH may resolve to console-subsystem exes);
+/// in a console-less agent shell each plain CreateProcess flashes a
+/// visible console window into the user's desktop. Reuse the executor's
+/// `windowless_spawn` gate so interactive terminals keep inheritance.
+fn windowless(cmd: &mut Command) {
+    crate::executor::path::suppress_orphan_console(cmd);
+}
+
 fn spawn_status(prog: &str, mut pre: Vec<String>, host: &str, remote: &str) -> i32 {
+    let Some(lease) = gov_admit(prog) else { return 70 };
     let mut cmd = Command::new(prog);
+    windowless(&mut cmd);
     cmd.args(&pre).arg(host).arg(remote);
     pre.clear();
     match cmd.status() {
-        Ok(s) => s.code().unwrap_or(1),
+        Ok(s) => {
+            crate::governor::mark_executed(&lease);
+            s.code().unwrap_or(1)
+        }
         Err(e) => {
             eprintln!("rsh: {prog} spawn failed: {e}");
             70
@@ -276,10 +313,15 @@ pub fn run(args: &[String]) -> i32 {
             }
             pre.extend(["-q".into(), "-o".into(), "BatchMode=yes".into(), "-o".into(), "ConnectTimeout=5".into(), "-o".into(), "ConnectionAttempts=1".into()]);
             let target = format!("{host}:{r}");
+            let Some(lease) = gov_admit("scp") else { return 70 };
             let mut cmd = Command::new("scp");
+            windowless(&mut cmd);
             cmd.args(&pre).arg(&l).arg(&target);
             let rc = match cmd.status() {
-                Ok(s) => s.code().unwrap_or(1),
+                Ok(s) => {
+                    crate::governor::mark_executed(&lease);
+                    s.code().unwrap_or(1)
+                }
                 Err(e) => {
                     eprintln!("rsh: scp spawn failed: {e}");
                     70
@@ -305,11 +347,16 @@ pub fn run(args: &[String]) -> i32 {
             let script = inline.unwrap_or_else(|| stdin_script());
             let b64 = ship(&script);
             let remote = format!("echo {b64} | base64 -d > /tmp/rsh.$$.sh; bash /tmp/rsh.$$.sh; rc=$?; rm -f /tmp/rsh.$$.sh; exit $rc");
+            let Some(lease) = gov_admit("ssh") else { return 70 };
             let mut cmd = Command::new("ssh");
+            windowless(&mut cmd);
             cmd.args(ssh_base(&port)).arg(&host).arg(&remote);
             cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
             let output = match cmd.output() {
-                Ok(o) => o,
+                Ok(o) => {
+                    crate::governor::mark_executed(&lease);
+                    o
+                }
                 Err(e) => {
                     eprintln!("rsh: ssh spawn failed: {e}");
                     return 70;

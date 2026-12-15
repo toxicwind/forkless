@@ -1,62 +1,87 @@
-# 更新日志
+# Changelog
 
-所有重要的项目更改都将记录在此文件中。
+All notable changes to this project will be documented in this file.
 
-格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-15 (forkless)
+
+- **GovQueue wired into governor admission** (`src/govqueue.rs`, `src/governor.rs`): host-wide WFQ ticket queue (complexity cost, priority hop lanes, per-flow lanes, sojourn deadlines) charged in `pacemaker_try` before the local bucket; Waiting verdicts enqueue and wait bounded, then retry under bypass. Refill is rate-semantics with a persistent minted-through drain watermark (spent windows never respawn); the refill scan is throttled to 200ms per process, and the pacemaker bucket is 256 tokens refilling at 64/s. Inspect with `forkless governor queue`. Env: `FORKLESS_GOV_QUEUE=off` (alias `FORKLESS_HYPER_QUEUE`), `FORKLESS_GOV_QUEUE_DIR`, `FORKLESS_GOV_QUEUE_TIMEOUT_MS` (sojourn bound, default 3000ms).
+- **Fluxling stupid-script watch** (`src/executor/fluxling_hook.rs`): pre-dispatch classifier flags inline-code (`python3 -c`, heredoc interpreters), sleep-poll, truncation reads (`head`/`tail`), and noop lines with a loud stderr rewrite hint; execution proceeds unchanged. Suggestion transport moved to the native `forkless pens run` face (rsh-shim spawn silently failed live), under a governor HookLookup lease (depth cap 1 + cycle check, so the inner shell's own failures take the plain 127 path). Opt-out `FORKLESS_NO_FLUXLING=1`; doctor probe children are exempt via `FORKLESS_DOCTOR_CHILD` so the `fluxling.*` doctor cells stay passable inside governed sessions.
+- **Doctor noop cells**: `fluxling.suggest.live`, `fluxling.stupid.sleep`, `fluxling.stupid.inline` — doctor FAILs any funnel that goes silent (57 -> 60 cells).
+- **Exec attestation** (`src/agent_exec.rs`): every `agent_exec` always appends a hash-chained `exec-attest` event to the governor ledger (`FORKLESS_GOV_LEDGER`), and shell external spawns through the fd funnel do the same under `FORKLESS_ATTEST` — sha256 over length-prefixed argv fields, chain seeded per episode by `FORKLESS_ATTEST_CHAIN`. Delivered argv is provable against intended argv byte for byte.
+- **Pens face parity** (`src/pens_remote.rs`): detach `rm -f` race fixed (rm deferred into the background subshell); sh canonical retired to `~/.local/share/forkless/retired-20261215/`; every ssh/scp spawn now takes a governor lease (`gov_admit`) and fails closed with exit 70 on deny/wait, loud on stderr.
+- **Main goal (standing)**: refactor blocking/sleep/wait sites for nested async, forkless, lockless execution — per-key lockless queues, event-driven waits, loud receipts. See `docs/blocking-sleep-audit-20261215.md` and `IMBIBE.md`.
+
+### 2026-12-13..14
+
 ### Added (forkless)
 
-- **LLM-facing native faces**: `timeout` (labelled kill, whole-tree), `nohup`/`setsid` (detached with pid markers), `head`/`tail` (Reflex labelled cut), `lsblk` (native Windows enumeration with real UUIDs), `userland install` (owned GNU userland provisioning), `doctor` (live FaceSpec probes).
+- **Governor spawn authority** (`src/governor.rs`): every spawn funnel must obtain a causal lease before spawning — depth caps per spawn kind, cycle detection, pacemaker budgets, three-valued admission (`Ready`/`Waiting`/`Forbidden`), hedged admission with pre-propagated fallbacks, epoch-fenced lane leases (stale-epoch denials counted and ledgered, inherited through plain descendants), proof-carrying lineage tokens (`FORKLESS_GOV_TOKEN`), bandit verification, gossip-axiom digests, and an optional JSONL causal ledger (`FORKLESS_GOV_LEDGER`). Unproven images (CUT-6 reputation < 3) stay shallow (depth ≤ 3) until shallow executions earn deep admission; self-internal re-entry, doctor probe children, and receipted-plateau chains are exempt. Receipted, plateauing shim chains ride a trajectory gate past the hard depth cap (absolute ceiling 32); re-entry classes (hook lookup, ENOEXEC re-entry) are never lifted. CLI surfaces: `forkless --governor` (stats) and `forkless governor audit|head|replay|gossip`. Deny/wait verdicts are loud at every funnel (no silent swallows).
+- **Settle containment** (`src/settle.rs`): one-shot invocations (`-c` / script file) terminate their live descendant tree at exit, deepest first, event-driven waits, bounded passes; detached orphans unreachable via live ppid links survive (pinned GNU gate). The `timeout` face reaps the whole tree on expiry instead of only the direct child.
+- **LLM-facing native faces** (15 registered in `FACES`): `timeout` (labelled kill, whole-tree), `nohup`/`setsid` (detached with pid markers), `head`/`tail` (Reflex labelled cut), `lsblk` (native Windows enumeration with real UUIDs), `ps` (Toolhelp snapshot), `pgrep` (ERE match, `-f/-l/-a/-x/-u/-P`), `pkill` (TERM default, signal selection, probe/count modes), `killall` (psmisc exact-comm semantics, `-l` signal list), `pstree` (orphan roots, compaction, PID subtree), `w` (uptime header, per-owner rows), `git`/`gitw` (delegate faces to the real git binary; `gitw` windowless), `userland install` (owned GNU userland provisioning), `doctor` (57 live FaceSpec probe cells at the time; 60 since the 2026-12-15 fluxling noop cells — see [Unreleased]).
 - **FaceSpec registry** (`src/builtins/face_spec.rs`): one typed contract per face; help/version generated from it; dispatch (primary/`command`/pipeline) consumes it. Docs are output; the registry enforces.
+- **COMMAND_REGISTRY** (`src/executor/command_registry.rs`): typed dispatch rows for every command (entry kind, stand-down axis); `killall` row added with precheck subtraction pin.
 - **Windowless spawns**: headless shells spawn every child `CREATE_NO_WINDOW` (batch, PowerShell `-WindowStyle Hidden`, orphan-console path removed); space-containing native args are quoted on the Windows command line.
+- **LF-canonical hygiene**: LF everywhere including batch files (CRLF carve-out retired), `check-crlf` gate wired into CI and the substrate pre-commit hook, editorconfig; one leading UTF-8 BOM stripped at the script-file boundary on Windows; code-line CR stripping unified behind line-ending helpers with a `FORKLESS_LINE_ENDINGS` policy.
 - Thin-LTO release profile (`lto="thin"`, 16 codegen units) — fat LTO build cost not worth it for a shell.
+
+### Changed (forkless)
+
+- Governor is now the only spawn authority; the Job Object lineage lock was removed. Funnel census covers exec, command substitution, and `agent_exec` spawn sites.
+- Lexer: CR preserved in heredoc bodies (stripped only for the delimiter test). Paths: drive-relative data words round-trip to native children via an encoded sibling; `/cygdrive/X` argv translation is existence-gated; PATH/TMPDIR conversion happens at the exec face.
+- Signals: tree-kill recorded job leaders on Windows `kill`.
 
 ### Fixed (forkless)
 
+- Fork-bomb hardening: fluxling re-entry guard, `head` streaming, standin concurrent admission.
+- `doctor` probes parallel-safe (unique temp redirect path); `killall` psmisc help contract probed honestly (`-l` surface, `--help` rc 1).
 - Dispatch sorted-table placement for `doctor` (binary-search miss → 127).
 - `lsblk` volume serial captured (was discarded via null_mut); dead duplicate externs removed.
+- `timeout` face resolves the real binary under `cargo test --lib` layouts (test-helper resolution, production unchanged).
+- Honest no-op failures for `userland`/`doctor`/`lsblk`; `cmd //c` collapse in the preserved-args funnel; tail pipeline input; GNU `find` precedence.
 
-### 不兼容变更（embedding 方）
+### Breaking changes (for embedders)
 
-- **撤回了 E1 契约：会话内的 `PATH`/`PWD`/`OLDPWD`/`HOME`/`LC_*`/`__RUBASH_*` 写入不再对宿主可观察的进程 environ 中途可见。** 运行时改为每个 Session 自己持有环境视图，在 fork/exec 边界才把子进程的 environ 物化出来（#4205）。此前依赖 `docs/design/session-env-boundary.md` 里 E1 描述的嵌入方，如果要观察某个会话的环境，必须通过新的会话环境 API，而不是读进程 environ。这样改的原因是进程级 `setenv`/`getenv` 在多 Session、多线程下是未定义行为；不撤回 E1 就无法消除该 UB。该契约的撤回合入后，原文档段落标记为已被取代。
+- **The E1 contract is withdrawn: writes to `PATH`/`PWD`/`OLDPWD`/`HOME`/`LC_*`/`__RUBASH_*` inside a session are no longer mid-flight visible in the host-observable process environ.** At runtime each Session now holds its own environment view, materializing the child's environ only at the fork/exec boundary (#4205). Embedders who previously relied on the E1 description in `docs/design/session-env-boundary.md` must observe a session's environment through the new session environment API, not by reading the process environ. The reason: process-level `setenv`/`getenv` is undefined behavior under multiple Sessions and multiple threads; without withdrawing E1 that UB cannot be eliminated. Once the withdrawal lands, the original document passage is marked as superseded.
 
 ## [1.5.4] - 2026-12-08
 
-### 性能
+### Performance
 
-- **#4324 性能轮收官**：C1 命名引用链每词只解析一次（#4398）、C2 marker-key 分类与 `BASH_SOURCE[0]` 免整视图合成（#4404）、C4 tier-1 函数帧状态相同写入跳过 + trap 保存借用（#4410，发版前经发布构建 A/B 复核无回归）；外加 #3232 热循环分发与算术缓存（#4374）、#4325 重定向设置行走合并（#4342）、#4333 环境物化前探针（#4344）、#4350 子进程环境一遍构造（#4352）、重定向目标免 statx 非 FIFO（#4381）。
+- **#4324 performance round complete**: C1 name-reference chains parsed once per word (#4398), C2 marker-key classification and `BASH_SOURCE[0]` without whole-view synthesis (#4404), C4 tier-1 function-frame identical-write skipping + trap save borrowing (#4410, A/B-verified against the release build before release, no regression); plus #3232 hot-loop dispatch and arithmetic caching (#4374), #4325 redirect-setup walk merging (#4342), #4333 pre-materialization environment probes (#4344), #4350 single-pass child environment construction (#4352), redirect targets skipping statx for non-FIFOs (#4381).
 
-### 修复
+### Fixed
 
-- **补全差分**：#4406 修复 `remove_shell_quotes_outside_backticks` 对转义 `$`、`"`、`\` 的保义（关闭 #4405，压过 modernish 旧死亡点）；#4426 参数展开模式词内转义反引号与 GNU 对齐（关闭 #4421）。
-- **提示符**：#4417 交互提示符每周期只发一次，修 PTY 下双印（关闭 #4412，bash-completion 套件全量复跑的拦截点）。
-- **作业通知**：#4427 被杀子 shell 成员在信号通知中具名（#2697）。
-- **niubash 联动面**：#4401 `function` 非 POSIX 名函数体在大括号折叠扫描中计数（niubash#1182）、#4402 respawn 导入的 extglob 门以输运的 shopt 状态播种（niubash#1183）、#4345 引号 case 主题破坏首臂多行数组（niubash#1152）、#4348 续行探针镜像 Windows CRLF 剥离（niubash#1153）。
-- **GNU 差分波**：#4353 双引号内 extglob 扫描跳过嵌套展开（#4346）、#4356 复合重定向脚本内 `exec 1>&-` 生效（#4307）、#4359 `$*`/`$@` 引号来源与载体哨兵残差（#4276）、#4360 管道段词在重定向预检前展开并备忘（关闭 #4305、#4311、#4312、#4313）、#4367 内联段操作数剥离 CTLESC 与引号载体（#4366）、#4371 跨行复合赋值错误行号对齐（#4284）与内部 dup fd 高位停放（#4043）、#4397 `read -N` 原始字节标记合并。
-- **fd/平台**：#4347 清除 shell 自身 std 句柄的 HANDLE_FLAG_INHERIT、#4361 macOS procsub 僵尸 spawner 溯源与 stdio 暂存 fd CLOEXEC（#4252）、#4365 Unix 暂存 fd CLOEXEC 防跨线程泄漏（#4363）、#4372 TLS 诊断记录自有化与 Windows procsub FIFO 泵取消（#4211）、#4390 Windows 控制台 ^Z 路由至前台作业（#3467）、#4379 包装器中继不再吞自发信号。
+- **Completion differentials**: #4406 fixes `remove_shell_quotes_outside_backticks` meaning-preservation for escaped `$`, `"`, `\` (closes #4405, past the old modernish death point); #4426 aligns escaped backticks inside parameter-expansion pattern words with GNU (closes #4421).
+- **Prompt**: #4417 interactive prompt emitted once per cycle, fixing double-printing under PTY (closes #4412, the interception point of the full bash-completion suite rerun).
+- **Job notification**: #4427 killed subshell members are named in signal notifications (#2697).
+- **niubash linkage**: #4401 `function` bodies with non-POSIX names counted in brace-fold scanning (niubash#1182), #4402 respawn-imported extglob gate seeded from transported shopt state (niubash#1183), #4345 quoted case subjects breaking first-arm multi-line arrays (niubash#1152), #4348 continuation probes mirroring Windows CRLF stripping (niubash#1153).
+- **GNU differential wave**: #4353 extglob scanning inside double quotes skips nested expansions (#4346), #4356 `exec 1>&-` inside compound-redirect scripts takes effect (#4307), #4359 `$*`/`$@` quote provenance and carrier-sentinel residuals (#4276), #4360 pipeline-segment words expanded and memoized before redirect precheck (closes #4305, #4311, #4312, #4313), #4367 inline-segment operands strip CTLESC and quote carriers (#4366), #4371 cross-line compound-assignment error line alignment (#4284) and internal dup fd high-slot parking (#4043), #4397 `read -N` raw-byte mark merging.
+- **fd/platform**: #4347 clears HANDLE_FLAG_INHERIT on the shell's own std handles, #4361 macOS procsub zombie spawner provenance and stdio staging fd CLOEXEC (#4252), #4365 Unix staging fd CLOEXEC against cross-thread leaks (#4363), #4372 TLS diagnostic records made self-owned and Windows procsub FIFO pump cancellation (#4211), #4390 Windows console ^Z routed to the foreground job (#3467), #4379 wrapper relay no longer swallows spontaneous signals.
 
-### 结构
+### Structure
 
-- #4205 会话自有环境视图取代进程 environ 镜像（E1 契约撤回见 [Unreleased]）、#4204 `BUILTIN_TABLE` 成为唯一内建名表（#4388）、#4207 构建来源戳拆为 workspace crate `rubash-build-info`（#4389）、#4211 Windows SOCKET 以 RedirectFile RAII 取代裸句柄转换（#4358）。
+- #4205 session-owned environment view replaces the process environ mirror (E1 contract withdrawal see [Unreleased]), #4204 `BUILTIN_TABLE` becomes the sole builtin name table (#4388), #4207 build provenance stamp split into workspace crate `rubash-build-info` (#4389), #4211 Windows SOCKET uses RedirectFile RAII instead of raw handle conversion (#4358).
 
-### 测试
+### Testing
 
-- **#4203 钉重启用波**：pin-stem census 排除集持续收回——#4375、#4376、#4377、#4383、#4384、#4385、#4386、#4392、#4393、#4394、#4395、#4400、#4403、#4407、#4408、#4409 等把宿主 oracle 直比的钉逐支转正（含 setlocale 警告三联钉与 /proc EACCES 面）。
+- **#4203 pin re-enable wave**: pin-stem census exclusion set keeps shrinking — #4375, #4376, #4377, #4383, #4384, #4385, #4386, #4392, #4393, #4394, #4395, #4400, #4403, #4407, #4408, #4409 and others promote host-oracle direct-compare pins one by one (including the setlocale warning triple-pin and the /proc EACCES surface).
 
 ## [1.5.3] - 2026-12-02
 
-### 修复
+### Fixed
 
-- **GNU 差分修复波（2026-11-26 – 12-01）**：窗口内本仓共关闭 45 单，其中 5 单（#4169、#4188、#4189、#4190、#4193）关闭于 11-25、修复已含于 v1.5.2 出货树 `ec14a903`（补打 tag 点），不重复计入；本版新增 40 单，与 [1.5.2] 及更早各版清单逐号核对零重叠（同期本仓合并 PR 79 张），全部以 GNU Bash 5.3.20 为规范源、经真 oracle 逐形差分定谳后修复，每条均带以 issue 号命名的回归钉。按主题机械归类（每单只计一族）：fd/重定向 10、引号与词法 2、执行与子进程 2、declare/readonly/local 2、算术 2、参数展开 2、作业控制与 wait 2、case 1、补全 1、heredoc/herestring 2、数组/assoc 2、procsub 4、其他 8，合计 40（完整清单见下）。冻结头为 master `f8392aaf`（API 台账对 #4318 的合入点）。
-- **推进波要点**：#4296 退出路径同步执行 persistent 输出 procsub 体、可无界阻塞退出——修复以显式 opt-in 门把收尾体移交宿主二进制的游离重执行（#4298，niubash 侧 #1132 接线），与 GNU 退出仅约 10ms 对齐。夜间找茬收割的重定向行走差分波一次清完六单（#4300、#4301、#4303、#4304、#4310、#4315，经 #4302、#4306、#4309、#4314、#4316、#4317 合入）：算术错误在重定向目标里不再双重报错或误杀脚本、动态 fd 变量行走在失败后不再续绑或漏绑、模拟 `cat` 改走共享 fd-1 偏移。#4288 修边界死亡通知后 `wait` 仍收割到 137 的真分歧（应为 no such job / 127）。外部报告面：ShiomiHC 的 #4126（模式内引号字符保义）与 #4272（`compgen -G` 双面失配）均已修复关单。#4299 恢复 census 排除集，把主干 census 基线从 30 名收回 7 名；#4318 与 niubash #1142 成对补齐 API 台账（`rubash::api::HistoryProvider` 拼写），niu-canary 复绿。本波残差另立 #4305（追踪器，含 #4311、#4312、#4313）与 #4307 跟踪。
+- **GNU differential fix wave (2026-11-26 – 12-01)**: 45 issues closed in this repo in the window, of which 5 (#4169, #4188, #4189, #4190, #4193) closed on 11-25 with fixes already in the v1.5.2 shipped tree `ec14a903` (tag added retroactively) and are not double-counted; 40 new in this release, cross-checked number-by-number against [1.5.2] and earlier lists with zero overlap (79 PRs merged in this repo in the same period), all fixed against GNU Bash 5.3.20 as the normative source via true-oracle per-shape differentials, each carrying an issue-named regression pin. Mechanically classified by theme (each issue counted in one family only): fd/redirects 10, quoting & lexing 2, execution & subprocesses 2, declare/readonly/local 2, arithmetic 2, parameter expansion 2, job control & wait 2, case 1, completion 1, heredoc/herestring 2, arrays/assoc 2, procsub 4, other 8 — 40 total (full list below). Frozen head is master `f8392aaf` (the merge point of the API ledger pair for #4318).
+- **Wave highlights**: #4296 — the exit path synchronously executed the persistent-output procsub body and could block exit unboundedly; the fix hands the teardown body to the host binary's detached re-execution behind an explicit opt-in gate (#4298, niubash-side wiring #1132), aligning with GNU's ~10ms exit. The nightly redirect-walk differential wave harvested in one pass cleared six issues (#4300, #4301, #4303, #4304, #4310, #4315, merged via #4302, #4306, #4309, #4314, #4316, #4317): arithmetic errors in redirect targets no longer double-report or kill the script, dynamic fd-variable walks no longer keep binding or leak binds after failure, and emulated `cat` now uses the shared fd-1 offset. #4288 fixes the real divergence where `wait` still reaped 137 after a boundary death notice (should be no such job / 127). External reports: ShiomiHC's #4126 (quote-character meaning-preservation inside patterns) and #4272 (`compgen -G` two-sided mismatch) are both fixed and closed. #4299 restores the census exclusion set, pulling the trunk census baseline from 30 names back to 7; #4318 pairs with niubash #1142 to complete the API ledger (`rubash::api::HistoryProvider` spelling), niu-canary green again. This wave's residuals are tracked separately as #4305 (tracker, including #4311, #4312, #4313) and #4307.
 
-### 完整清单
+### Full list
 
-窗口（2026-11-26 – 12-01）内关闭、本版新增的 40 单按主题机械归类如下（每单只计一族，标题逐字取自 issue 原文）：
+The 40 issues closed in the window (2026-11-26 – 12-01) and newly added in this release, mechanically classified by theme (each issue counted in one family only; titles verbatim from the original issues):
 
-#### fd/重定向（10 单）
+#### fd/redirects (10 issues)
 
 - #4043 [gnu-baseline] exec-walk save slots are not kernel-materialized at fd-table saturation — GNU EMFILE dup diagnostic cannot arise
 - #4045 [gnu-baseline] async respawn leaks the env-stamp carrier handle into the child at fd 12
@@ -69,180 +94,180 @@
 - #4310 Dynamic fd-var walk leaks earlier binds for disk commands on open failures
 - #4315 case redirect: failglob verdict raised but the literal target is still opened
 
-#### 引号与词法（2 单）
+#### quoting & lexing (2 issues)
 
 - #4195 Brace expansion: after a single-quoted span ending in a backslash, quoted braces expand (`'\'"x"'{a,b}'` gives two words), so `eval` can run a whole command twice
 - #4285 Parser leniency: 'echo )' inside an if body is silently accepted (GNU: syntax error rc 2)
 
-#### 执行与子进程（2 单）
+#### execution & subprocesses (2 issues)
 
 - #4229 x=$(</dev/stdin) at the top level of -c / a script blocks forever, whatever fd 0 is (residual of #3964)
 - #4271 program_execs_directly MZ arm is unconditional, asymmetric with is_enoexec_candidate
 
-#### declare/readonly/local（2 单）
+#### declare/readonly/local (2 issues)
 
 - #4160 declare-family readonly compound: -g and same-scope forms over-report and fail to abort (DISCARD discipline)
 - #4161 declare against a rejected local copy reports the wrong prolog category for the bare bind layer
 
-#### 算术（2 单）
+#### arithmetic (2 issues)
 
 - #4253 [bug] declare -i statement-level += does not wrap on overflow
 - #4254 [bug] arithmetic evaluation error diagnostic bypasses function stderr redirect
 
-#### 参数展开（2 单）
+#### parameter expansion (2 issues)
 
 - #4126 `${x//pat/…}`, `${x#pat}`: a quoted or escaped `]`, `-`, `!`, `^`, `#`, `%` keeps its pattern meaning
 - #4273 [bug] IFS="" (null): "$*" embedded in a quoted command argument joins with a space instead of no separator
 
-#### 作业控制与 wait（2 单）
+#### job control & wait (2 issues)
 
 - #4279 [bug] wait death notice for SIGKILLed background job has an extra space after `line N:`
-- #4288 [gnu-baseline] 边界死亡通知后 wait %1 仍收割到 137，应为 no such job / 127
+- #4288 [gnu-baseline] After the boundary death notice, wait %1 still reaps 137; should be no such job / 127
 
-#### case（1 单）
+#### case (1 issues)
 
 - #4227 [bug] case x in ;; esac reports wrong token: unexpected token 'esac' instead of ';;'
 
-#### 补全（1 单）
+#### completion (1 issues)
 
 - #4272 `compgen -G` returns nothing for a pattern without glob characters, and nothing at all under `set -f` (GNU returns matches in both cases)
 
-#### heredoc/herestring（2 单）
+#### heredoc/herestring (2 issues)
 
 - #4166 Heredoc EOF-warning face: three gaps in the quoted-comsub/piped neighbourhood (outputs correct)
 - #4197 [bug] heredoc EOF warning line attribution for compound-command redirect words uses the legacy seed
 
-#### 数组/assoc（2 单）
+#### arrays/assoc (2 issues)
 
 - #4200 [bug] Compound array element mixing quote families is a syntax error: f=('a'"b"'c)
 - #4248 [gnu-baseline] compound assignment element: ${x:-$'…'} inside array element is stored literally, not expanded
 
-#### procsub（4 单）
+#### procsub (4 issues)
 
-- #4046 respawn 孩子中 procsub plumbing 占用 fd 致 move 误判成功（生产者 fd 布局）
+- #4046 In a respawned child, procsub plumbing occupies fds, causing move to falsely report success (producer fd layout)
 - #4088 [longtail G3] coproc lifecycle residuals: dead coproc stays bound after pipe read; child group stalls after dead write; coproc simple command rejects procsub word
 - #4255 [bug] spurious write error on unread /dev/fd write end in process substitution
-- #4296 [bug] 退出路径同步执行 persistent output procsub body，退出可被无界阻塞（GNU 退出仅 ~10ms）
+- #4296 [bug] Exit path synchronously executes the persistent output procsub body, so exit can block unboundedly (GNU exit takes only ~10ms)
 
-#### 其他（8 单）
+#### other (8 issues)
 
 - #4036 set -x: xtrace line and diagnostic interleave in opposite order to GNU
 - #4089 [longtail G4] cwd ghost: cd by path into a recreated directory does not adopt it (reads stay on the dead inode)
-- #4120 [gnu-baseline] chdir: error retrieving current directory 诊断只印 1 行，GNU 印 2 行（毒化 cd . 面）
+- #4120 [gnu-baseline] chdir: error retrieving current directory diagnostic prints only 1 line where GNU prints 2 (poisons `cd .`)
 - #4228 [bug] Executor::drop restores synced thread locale during TLS teardown and aborts (0xc0000409)
 - #4247 [gnu-baseline] fc: first-command fc -l 0 reports Erange where GNU lists (index model lands last_hist=-1 on sole current entry)
 - #4266 this_command_name lifecycle: for/select loop heads do not clear it (GNU sets NULL)
 - #4270 parameter_transform_tests parallel race: tests share a fixed path under target/
-- #4274 [observation] 并行 in-process ${PS@P} 探针高频 abort：IO Safety violation: owned file descriptor already closed（macOS）
+- #4274 [observation] Parallel in-process ${PS@P} probe aborts frequently: IO Safety violation: owned file descriptor already closed (macOS)
 
 ## [1.5.2] - 2026-11-24
 
-### 修复
+### Fixed
 
-- **GNU 差分修复波（2026-11-22 – 11-24）**：窗口内本仓共关闭 48 单，其中 8 单（#2810、#2828、#3965、#4001、#4002、#4059、#4060、#4080）已列入 1.5.1 清单、不重复计入，本版新增 40 单（四仓同期共关闭 61 单、合并 PR 91 张；四仓本版新增合计 51 单），全部以 GNU Bash 5.3.20 为规范源、经真 oracle 逐形差分定谳后修复，每条均带以 issue 号命名的回归钉。按主题机械归类（每单只计一族）：fd/重定向 6、引号与词法 1、执行与子进程 1、declare/readonly/local 2、算术 3、参数展开 2、作业控制与 wait 1、case 1、补全 1、heredoc/herestring 5、数组/assoc 2、`[[ ]]` 2、procsub 6、trap 1、其他 6，合计 40（完整清单见下）。冻结头为 master `ce1eb288`（外部贡献者 jhermelink 的 #4171 合入点）。
-- **推进波要点**：外部报告面大部全清——ShiomiHC 第二批八单（#4125、#4127–#4133）与 xuangeyouneihan 的 #4138、#4149 均已修复关单（同批仅余 #4126 待作者返工）。其中 #4149 把 #684 的控制台行规程推广到进程内模拟 `cat` 的三个 stdin 读者（共享纯裁决单元 `veof_verdict` 与 `ConsoleLineDiscipline` 状态机，`read` 的两处内联裁决同步迁入、无第二走法）；#4158 让进程内 `eval` 经普通重定向计划安装输入侧（绑定点在内建分发层，避开 `mapfile -C` 的 #3660 共享流绑定）；#4159 在两处算术求值点结算 DISCARD 类重定向展开失败的 latch；#4171（jhermelink）剥除进程内管道阶段操作数的 blank guard 泄漏，与简单命令路径的物化契约对齐。本波残差另立 #4166、#4170、#4172、#4175 跟踪。
+- **GNU differential fix wave (2026-11-22 – 11-24)**: 48 issues closed in this repo in the window, of which 8 (#2810, #2828, #3965, #4001, #4002, #4059, #4060, #4080) were already listed in 1.5.1 and are not double-counted; 40 new in this release (61 closed across the four repos in the same period, 91 PRs merged; 51 new across the four repos in this release), all fixed against GNU Bash 5.3.20 as the normative source via true-oracle per-shape differentials, each carrying an issue-named regression pin. Mechanically classified by theme (each issue counted in one family only): fd/redirects 6, quoting & lexing 1, execution & subprocesses 1, declare/readonly/local 2, arithmetic 3, parameter expansion 2, job control & wait 1, case 1, completion 1, heredoc/herestring 5, arrays/assoc 2, `[[ ]]` 2, procsub 6, trap 1, other 6 — 40 total (full list below). Frozen head is master `ce1eb288` (merge point of external contributor jhermelink's #4171).
+- **Wave highlights**: the external report surface is mostly cleared — ShiomiHC's second batch of eight (#4125, #4127–#4133) and xuangeyouneihan's #4138, #4149 are all fixed and closed (only #4126 remains in the batch, awaiting author rework). #4149 generalizes #684's console line discipline to the three stdin readers of in-process emulated `cat` (shared pure-adjudication unit `veof_verdict` and the `ConsoleLineDiscipline` state machine, with `read`'s two inline adjudications migrated in sync, no second path); #4158 makes in-process `eval` install its input side through the ordinary redirect plan (bind point at the builtin dispatch layer, avoiding `mapfile -C`'s #3660 shared-stream binding); #4159 settles the DISCARD-class redirect-expansion-failure latch at both arithmetic evaluation points; #4171 (jhermelink) strips the blank-guard leak on in-process pipeline-stage operands, aligning with the simple-command path's materialization contract. This wave's residuals are tracked separately as #4166, #4170, #4172, #4175.
 
-### 完整清单
+### Full list
 
-窗口（2026-11-22 – 11-24）内关闭、本版新增的 40 单按主题机械归类如下（每单只计一族，标题逐字取自 issue 原文）：
+The 40 issues closed in the window (2026-11-22 – 11-24) and newly added in this release, mechanically classified by theme (each issue counted in one family only; titles verbatim from the original issues):
 
-#### fd/重定向（6 单）
+#### fd/redirects (6 issues)
 
-- #4099 重定向词内 :? 参数错误对普通命令被误判整脚本致命（GNU 只判命令失败续行）
+- #4099 A `:?` parameter error in a redirect word is misjudged as script-fatal for ordinary commands (GNU fails only the command and continues)
 - #4131 A builtin's `> file` stays open after the builtin returns, so a pipeline started right after cannot open the file with read-only sharing
 - #4146 Failed expansion with 2>/dev/null leaks fd 2 to /dev/null for the rest of the script
 - #4151 Redirecting, `touch`ing or `cp`ing to `/dev/tty`, `/dev/stdin`, `/dev/stdout` or `/dev/stderr` creates regular `CON`, `CONIN$`, `CONOUT$` files in the current directory
 - #4158 eval's own input redirections are silently dropped (output side fine)
 - #4159 A DISCARD-class redirect expansion failure silently swallows the NEXT command in the list
 
-#### 引号与词法（1 单）
+#### quoting & lexing (1 issues)
 
 - #4132 [gnu-baseline] Sourced file: backquote body containing `<<` misroutes a later `exit` to the parent script (residual of #3962/#4018)
 
-#### 执行与子进程（1 单）
+#### execution & subprocesses (1 issues)
 
-- #4149 行内Ctrl-D把提交行切开：子进程收到EOF，后半段被shell执行，提示符也不换行
+- #4149 Inline Ctrl-D splits the submitted line: the child receives EOF, the shell executes the second half, and the prompt does not advance to a new line
 
-#### declare/readonly/local（2 单）
+#### declare/readonly/local (2 issues)
 
-- #3970 [bug] declare 家族复合赋值不做 brace 展开：declare e=({1..3}) 只存 1 个元素（GNU 3）
+- #3970 [bug] declare-family compound assignment does no brace expansion: `declare e=({1..3})` stores only 1 element (GNU: 3)
 - #4123 [gnu-baseline] declare/local compound assignment to readonly in function: missing function-named first diagnostic (follow-up to #2658)
 
-#### 算术（3 单）
+#### arithmetic (3 issues)
 
-- #2826 [perf] 算术求值缺通用编译缓存：每求值新建 parser，现以三条形状 fastpath 代替
+- #2826 [perf] Arithmetic evaluation lacks a general compile cache: each evaluation builds a new parser; three shape-specific fastpaths stand in for now
 - #4090 [longtail G5] errexit: arithmetic expansion error must DISCARD the command and continue (assignment / echo / [[ ]] faces)
 - #4130 Assignment: `$(( … $(cmd) … ))` is stored as text when the RHS is quoted or not a lone `$(( ))`
 
-#### 参数展开（2 单）
+#### parameter expansion (2 issues)
 
 - #4004 [gnu-baseline] double-quoted ${} span boundary: quoted } inside default ends span early, filename diverges from GNU
 - #4068 [gnu-baseline] bad-substitution pre-scan discard skips word-internal comsub side effects
 
-#### 作业控制与 wait（1 单）
+#### job control & wait (1 issues)
 
 - #4097 wait after STOP+CONT+KILL must report 147 silently (currently 137 plus a Killed notice)
 
-#### case（1 单）
+#### case (1 issues)
 
-- #4031 [gnu-baseline] case 体在 $( 嵌套 placement 下被 case-pattern tracker 误读（#4026 钉文件自承残差）
+- #4031 [gnu-baseline] case body under `$(` nested placement is misread by the case-pattern tracker (residual admitted in #4026's pin file)
 
-#### 补全（1 单）
+#### completion (1 issues)
 
-- #4101 bind -x widget 只 unset READLINE_LINE 时 READLINE_POINT 被钳制到 0（应保持原值）
+- #4101 bind -x widget that unsets only READLINE_LINE clamps READLINE_POINT to 0 (should keep its original value)
 
-#### heredoc/herestring（5 单）
+#### heredoc/herestring (5 issues)
 
 - #4093 herestring to an external command: ${var:=word} in the herestring must not persist in the parent (child-context expansion)
 - #4128 `"$( … )"`: a quoted `<<X` spanning lines appends 0x1c to the last word before `)`
-- #4138 #1025 落下了heredoc
+- #4138 #1025 dropped its heredoc
 - #4140 Unterminated-heredoc EOF warning is deduplicated across distinct commands in one script
 - #4141 Quoted comsub with piped heredoc leaks the delimiter line (with 0x1c) into output
 
-#### 数组/assoc（2 单）
+#### arrays/assoc (2 issues)
 
-- #4098 数组元素赋值不应用重定向（入向静默 rc=0、出向不建文件）
-- #4102 导入 GROUPS 的元素面仍走 live 组数组（${GROUPS[0]} / GROUPS[0]=e）
+- #4098 Array-element assignment does not apply redirections (inbound silently rc=0, outbound creates no file)
+- #4102 Imported GROUPS element face still goes through the live group array (${GROUPS[0]} / GROUPS[0]=e)
 
-#### `[[ ]]`（2 单）
+#### `[[ ]]` (2 issues)
 
 - #4125 `[[ =~ ]]`: `BASH_REMATCH` drops or rewrites the bytes 0x11, 0x17, 0x18, 0x1a, 0x1c, 0x1f
 - #4133 [gnu-baseline] [[ =~ ]] under LC_ALL=C re-encodes subject bytes 0x80-0xff as UTF-8 (split from #4125)
 
-#### procsub（6 单）
+#### procsub (6 issues)
 
 - #3094 [design] process substitution yields /dev/fd/N: enumerated cases of where that path resolves and where it does not
 - #4092 [longtail G8] compound procsub diagnostic reports the compound's own line instead of the ambient frame line
-- #4103 /dev/fd procsub 管道同秒内建时 -nt/-ot 视 mtime 有严格序（GNU 视其相等）
+- #4103 When a /dev/fd procsub pipe is built within the same second, -nt/-ot treat mtimes as strictly ordered (GNU treats them as equal)
 - #4127 Windows: inside `<(…)`, `>(…)` and `coproc`, variables whose names differ only in case become one variable
 - #4129 `>(…)`: the consumer ignores the fd 1 / fd 2 redirections around the command — its output escapes `$( )`, `{ …; } > file`, `2> file` and `exec >`
 - #4135 `<(…)`: the producer ignores the fd 0 / fd 2 redirections around the command — its stderr escapes `{ …; } 2> file`, `$( … 2>&1)`, `f 2> file` and `exec 2>`
 
-#### trap（1 单）
+#### trap (1 issues)
 
 - #4096 ERR trap: pipeline region adjudication in a subshell function reports the body line instead of the region (close-paren) line
 
-#### 其他（6 单）
+#### other (6 issues)
 
-- #2812 [perf] 测量专用构建变体：feature 门控的分配计数，计时与分配两轴分离
+- #2812 [perf] Measurement-only build variant: feature-gated allocation counting, with timing and allocation kept on separate axes
 - #4094 empty HOME: cd ~ must fail with 'null directory'; pushd ~ / pushd -n ~ empty-expansion faces
 - #4095 type -a under-reports ./ matches for repeated empty PATH elements (visit/fold accounting missing)
-- #4105 Windows 原生路径转换改写导出 POSIX 路径（issue149 基线红）
+- #4105 Windows native path conversion rewrites exported POSIX paths (issue149 baseline is red)
 - #4150 `mkdir -p C:/x` (or `/c/x`) creates a stray `C:` directory in the current directory
 - #4154 env-value conversion (#4064) collides with the #149 verbatim export contract — boundary ruling needed
 
 ## [1.5.1] - 2026-11-22
 
-### 修复
+### Fixed
 
-- **深审修复波（1.5.1 向，2026-11-04）**：两轮深度审计（约 214 条经队长复核的发现）中可局部修复项全部落地——解析器诊断归因对齐 GNU（case/if/函数/算术-for/命令替换/EOF 各形态的报错令牌与行号，#2739–#2754、#2679）；heredoc 展开上下文统一（#2676、#2681）；解析器挂死与解析期代码执行两处高危关闭（#2682、#2686）；状态变更内建在重定向失败时不再执行（#2692）；环境导入不再误剥小写变量的导出标记（#2723）；compspec 锚定与补全分发面修正（#2724、#2726、#2727）；词法/展开/作用域多处 GNU 对齐（#2668–#2675、#2756–#2767、#2778）。每条修复均带以 issue 号命名的回归钉。结构性余项（单一展开管线、fdwalk 等）按 1.5.1 专项六件工程推进，残差均已逐条立单。
-- **GNU 差分修复波（2026-11-04 – 11-22）**：2026-11-03 至 11-22 窗口内本仓共关闭 703 单（其中挂 1.5.1 里程碑 456 单；四仓同期合计关闭 926 单、合并 PR 1060 张），全部以 GNU Bash 5.3.20 为规范源、经真 oracle 逐形差分定谳后修复，每条均带以 issue 号命名的回归钉。按主题机械归类（每单只计一族）：fd/重定向 80、解析与诊断 68、引号与词法 28、执行与子进程 59、展开 10、declare/readonly/local 33、算术 28、参数展开 38、作业控制与 wait 40、case 23、补全 16、heredoc/herestring 23、数组/assoc 31、[[ ]] 18、procsub 19、nounset 13、glob 8、trap 19、coproc 18、其他 131，合计 703（完整清单见下）。冻结头为 master `eeb424da`（#4067 合入点）；已知轮换/环境性 census 红与 goldens #4038 切片非确定性均已逐项定性、不属本版回归（见发版卷宗冻结头测试总表）。
+- **Deep-audit fix wave (toward 1.5.1, 2026-11-04)**: every locally-fixable item from two deep-audit rounds (~214 captain-reviewed findings) has landed — parser diagnostic attribution aligned with GNU (error tokens and line numbers for case/if/function/arithmetic-for/command-substitution/EOF forms, #2739–#2754, #2679); heredoc expansion context unified (#2676, #2681); two high-risk parser-hang and parse-time-code-execution holes closed (#2682, #2686); state-changing builtins no longer execute on redirect failure (#2692); environment import no longer mis-strips the export mark from lowercase variables (#2723); compspec anchoring and completion dispatch surface corrected (#2724, #2726, #2727); multiple lexing/expansion/scoping GNU alignments (#2668–#2675, #2756–#2767, #2778). Every fix carries an issue-named regression pin. Structural residuals (single expansion pipeline, fdwalk, etc.) proceed as the six 1.5.1-dedicated workstreams, each residual individually filed.
+- **GNU differential fix wave (2026-11-04 – 11-22)**: 703 issues closed in this repo in the 2026-11-03 to 11-22 window (456 of them under the 1.5.1 milestone; 926 closed and 1060 PRs merged across the four repos in the same period), all fixed against GNU Bash 5.3.20 as the normative source via true-oracle per-shape differentials, each carrying an issue-named regression pin. Mechanically classified by theme (each issue counted in one family only): fd/redirects 80, parsing & diagnostics 68, quoting & lexing 28, execution & subprocesses 59, expansion 10, declare/readonly/local 33, arithmetic 28, parameter expansion 38, job control & wait 40, case 23, completion 16, heredoc/herestring 23, arrays/assoc 31, [[ ]] 18, procsub 19, nounset 13, glob 8, trap 19, coproc 18, other 131 — 703 total (full list below). Frozen head is master `eeb424da` (#4067 merge point); known rotation/environmental census reds and the goldens #4038 slice nondeterminism are each characterized and are not regressions of this release (see the frozen-head test summary in the release dossier).
 
-### 完整清单
+### Full list
 
-窗口（2026-11-03 – 11-22）内关闭的 703 单按主题机械归类如下（每单只计一族，标题逐字取自 issue 原文）：
+The 703 issues closed in the window (2026-11-03 – 11-22), mechanically classified by theme (each issue counted in one family only; titles verbatim from the original issues):
 
-#### fd/重定向（80 单）
+#### fd/redirects（80 issues)
 
 - #2395 [bug] exec 接管道 stdin 时物化残留临时文件且重定向丢失
 - #2613 [fd] 管道 stage 子进程根本不交付 {var} 绑定（EBADF，W3 stage 方言）
@@ -325,7 +350,7 @@
 - #4044 [gnu-baseline] exec walk inside a nested context closing fd 1 also kills the parent shell's fd 1
 - #4054 [test-infra] issue3997 fd-enumeration pins assume a clean ancestor fd set — harden against harness-held fds
 
-#### 解析与诊断（68 单）
+#### parsing & diagnostics（68 issues)
 
 - #2635 [bug] RLIMIT_NOFILE 软限内重定向目标 fd ≥ 限额时不报错（GNU: Bad file descriptor, rc 1）
 - #2637 [bug] history -c 带多余操作数时报错且不清表（GNU 静默 rc 0 清空）
@@ -396,7 +421,7 @@
 - #4028 [gnu-baseline] move 显式命名 fd 10（8>&10-）时 GNU 有 undo 期 Bad file descriptor 诊断，rubash 无
 - #4047 redirect failures inside async subshell bodies are swallowed whole (rc=0, no diagnostic)
 
-#### 引号与词法（28 单）
+#### quoting & lexing（28 issues)
 
 - #2684 [A1-F12] Single-quoted double-quote inside $() inside double quotes breaks the scanner
 - #2706 [B1-04] Quoted expansion results lose IFS protection in mixed words ($a"$b" splits inside the quoted part)
@@ -427,7 +452,7 @@
 - #3859 [bug] $(...) body walkers: ANSI-C $'...' escaped quote hides ')' — bare comsub EOF error, quoted comsub wrong value
 - #3904 unclosed-construct diagnostic fidelity: token-error wording (v=(a (echo) and closer char (v=(a[1 reports ')' for ']')
 
-#### 执行与子进程（59 单）
+#### execution & subprocesses（59 issues)
 
 - #2565 [env] 导入的已导出 LINES 不进子进程 env，COLUMNS 进（组合/导入链路不同形）
 - #2636 [bug] 子 shell 内的 ulimit 改动泄漏回父 shell（GNU 外层不变）
@@ -489,7 +514,7 @@
 - #3962 `exit` in a subshell stops the rest of the script when the sourced file has a multi-line string containing `<<`
 - #3965 [bug] 外部命令 spawn 组合路径把 env 值中的 0xFF 字节宽化为 U+00FF（字节不保真）
 
-#### 展开（10 单）
+#### 展开（10 issues)
 
 - #2629 [fd] stage 括号 applier 对带副作用的 {var} 目标词重复展开（GNU 只展开一次）
 - #2651 [upstream] Expansion: POSIX mode rescans and re-expands the tilde result in an eval'd assignment (double expansion)
@@ -502,7 +527,7 @@
 - #3651 [expansion] junit formatter XML leaves `[0m[K` remnant where GNU strips the CSI sequence
 - #3826 [bug] commands are not found via a "~/..." entry in PATH: tilde is not expanded during PATH lookup (GNU expands it)
 
-#### declare/readonly/local（33 单）
+#### declare/readonly/local（33 issues)
 
 - #2658 [upstream] Attributes: readonly error inside a function is diagnosed twice and does not abort the function
 - #2700 [A3-DYN] Filtered declare listings omit dynamic variables and show a phantom BASH_LINENO cell
@@ -538,7 +563,7 @@
 - #3946 [bug] `declare -p` and `${x@Q}` print U+2028/U+2029 raw instead of GNU's `$'...'` octal form
 - #4060 [gnu-baseline] assignment/unset/local on imported bash-managed scalar names rejected by static att_noassign table
 
-#### 算术（28 单）
+#### arithmetic（28 issues)
 
 - #2641 [bug] let 对只读变量的报错绕过命令级 stderr 重定向（2>&1 / 2>file / 2>/dev/null 均失效）
 - #2648 [upstream] Arithmetic expansion: parenthesised operand after `<`/`>` inside `$(( ))` is also executed as a command
@@ -569,7 +594,7 @@
 - #3541 [bug] ${a[$(...)]:?err}: an arithmetic error in the subscript still emits the :? report
 - #3649 [expansion] arithmetic write side effect lost in list-subject substring expansion (`a[@]`/`@`)
 
-#### 参数展开（38 单）
+#### parameter expansion（38 issues)
 
 - #2649 [upstream] Expansion: `${!*}` / `${!@}` rejected as "bad substitution" instead of performing indirect expansion
 - #2650 [upstream] Expansion: nested `$'name'` (extquote) as a parameter name is rejected inside `${...#...}` patterns
@@ -610,7 +635,7 @@
 - #4062 [gnu-baseline] ${name:-default} treats import-preserved bash-managed scalars as unset
 - #4080 [gnu-baseline] 未闭合 ${ 的诊断文本与 GNU 分歧：GNU 报 token 语法错误，rubash 报 unexpected EOF
 
-#### 作业控制与 wait（40 单）
+#### job control & wait（40 issues)
 
 - #2340 [bug] kill + wait 后已终止作业条目的保留与 GNU 不一致（jobs 计数 0 vs 1）
 - #2660 [upstream] Async: background job inside a redirected compound command keeps the outer stdout (compound redirections not inherited)
@@ -653,7 +678,7 @@
 - #3802 Windows: jobs table renders signal-killed job as `Exit 137` instead of `Killed`
 - #3803 Windows: immediate wait after a job's death prints no signal-death notice
 
-#### case（23 单）
+#### case（23 issues)
 
 - #2678 [A1-F04] Tokens after case ;& / ;;& parsed as a new command instead of clause patterns
 - #2679 [A1-F05] Case-header parse errors blame the wrong token and drop file:line source context
@@ -679,7 +704,7 @@
 - #3790 [bug] declare -l/-u apply full Unicode case mappings (İ→i+dot, ß→SS, ﬀ→FF) and convert in the C locale; GNU uses locale-aware simple mappings
 - #3834 comsub 内含 case + 尾随文本（body 位）仍报 syntax error：GNU rc0 / master rc2
 
-#### 补全（16 单）
+#### completion（16 issues)
 
 - #2610 [complete] alias 跳后 -F/-C 绑定的 $1 仍是原敲词（GNU 传重建行首词）
 - #2611 [compgen] 内建 -F 执行不绑定 pcomp_curcs，函数内 compopt 误报未在补全函数中
@@ -698,7 +723,7 @@
 - #3125 [bug] interactive source does not push a BASH_SOURCE frame (REPL-sourced file sees empty stack; blocks bash-completion suite fixture)
 - #3951 [bug] `env` is registered as a shell builtin (compgen/enable/hash/builtin disagree with GNU)
 
-#### heredoc/herestring（23 单）
+#### heredoc/herestring（23 issues)
 
 - #2676 [A1-F01] Heredoc body expansion applies := before :- (operator order differs from argument expansion)
 - #2681 [A1-F08] ${x:=...} in a heredoc feeding an external command persists in the parent shell
@@ -724,7 +749,7 @@
 - #3964 `$(</dev/stdin)` and `cat /dev/stdin` read nothing from a pipe or here-string in some positions
 - #3967 `<<<` inside `$( )` is read as a here-document within a top-level `{ }` group
 
-#### 数组/assoc（31 单）
+#### arrays/assoc（31 issues)
 
 - #2595 [expand] 预扫描 :? 臂对下标内命令替换仍双重执行（#2558 残面）
 - #2596 [expand] :? 嵌套进 :-/:+ 词内误致命（预扫描算子解析，字面下标+已 set 亦中招）
@@ -758,7 +783,7 @@
 - #3950 [bug] `compgen -A arrayvar` / `-A variable` list declared-but-never-assigned arrays
 - #3969 [bug] brace 反引号积粘连时 GNU 重扫报 bad substitution，rubash 字面保留/数组路径跨积配对执行
 
-#### [[ ]]（18 单）
+#### [[ ]]（18 issues)
 
 - #2646 [upstream] Parser: reserved word `then` not accepted directly after `(( ))` / `[[ ]]`
 - #2683 [A1-F10] Same-line shopt -s extglob not seen by a later [[ ]] on that line
@@ -779,7 +804,7 @@
 - #3783 [bug] test -v / [[ -v ]] reject positional parameter names (all-digit operands)
 - #3791 [bug] [[ =~ ]] rejects bracket expressions containing non-ASCII characters in the C locale ("invalid regular expression")
 
-#### procsub（19 单）
+#### procsub（19 issues)
 
 - #2234 链式输出 procsub > >(A) > >(B) 载荷不穿链（GNU 穿链，物化模型边界）
 - #2526 [procsub] 被弃生产者在命令边界被等满全程（10.3s vs GNU 立即返回）（#1959 残面）
@@ -801,7 +826,7 @@
 - #3994 [gnu-baseline] procsub redirect on a command-less assignment is bogusly diagnosed ENOENT (x=1 < <(sleep 1))
 - #4007 `case` subject: `<(…)` / `>(…)` text in a variable's value is run as a process substitution
 
-#### nounset（13 单）
+#### nounset（13 issues)
 
 - #3199 算术下标内 $ 展开绕过 nounset（(( b[$undef]++ )) 静默，GNU 报 unbound variable）
 - #3200 算术元素值递归求值不触发 nounset（(( b[i]++ ))，b=(x y)，GNU 报 y: unbound variable）
@@ -817,7 +842,7 @@
 - #3563 算术 nounset 同族残差：[[ ]] 操作数文本扫描、预扫描不见 $((k=1)) 绑定、nameref/declare -i/元素赋值诊断
 - #4001 [gnu-baseline] nounset (set -u) in redirect words: residual cluster 535/3429/1915 pins still red after closures
 
-#### glob（8 单）
+#### glob（8 issues)
 
 - #2647 [upstream] Parser: unbalanced `[` inside an extglob group is a fatal parse error and silently truncates the script
 - #2664 [upstream] Glob: extglob alternative may match `/` in pathname expansion; slash-in-bracket cases halt output entirely
@@ -828,7 +853,7 @@
 - #3224 extglob 反向泄漏：门开读入的模式节点被执行期 shopt -u 实时态臂拒绝，GNU 回退字面展开（#3205 残余）
 - #3229 未闭合 extglob 组的解析诊断归属错误：报 ( 语法错而非 )-EOF
 
-#### trap（19 单）
+#### trap（19 issues)
 
 - #2630 [perf] trap disposition reconcile fast path dead under entry-ignored signals (~2x per-command tax); multi_session_isolation crawl is this, not a deadlock
 - #2638 [bug] trap -p 遇无效信号规格时整批丢弃有效项（GNU 逐项处理）
@@ -850,7 +875,7 @@
 - #3641 [bug] Trap action reparse silently accepts unclosed quotes (EXIT/ERR/DEBUG)
 - #4002 [gnu-baseline] signal/trap deferral residual cluster: 1034/1035/1036/698/977 pins still red after closures
 
-#### coproc（18 单）
+#### coproc（18 issues)
 
 - #2695 [A2-10] Coproc death is not noticed until wait (stale COPROC fds read as EOF)
 - #2746 [B6-R8] Bare `coproc` falls through to external-command lookup instead of a syntax error
@@ -871,7 +896,7 @@
 - #3949 [bug] `coproc cmd &` (trailing ampersand) does not establish COPROC/COPROC_PID
 - #4008 `coproc … >file`: reading `${COPROC[0]}` never sees EOF
 
-#### 其他（131 单）
+#### other（131 issues)
 
 - #2606 [bind] 注册表以书写字符串为键，同一键的 \C-u 与 $'\025' 拼写并存（GNU 以字节序列 canonical 化）
 - #2653 [upstream] Alias: alias whose value contains a newline is registered but never expanded
@@ -1007,13 +1032,13 @@
 
 ## [1.4.3] - 2026-10-22
 
-### 修复
+### Fixed
 
 - **命令词干大小写折叠**（#998/#1000）：System32 的盘上真名全大写（`PING.EXE`/`NETSTAT.EXE`/`TRACERT.EXE`/`HOSTNAME.EXE`），#799 的词干字节精确契约使小写 `ping`/`netstat`/`tracert` 全部 `command not found`（`PING` 大写反而能跑、`which`/`command -v` 两张脸不一致）。fold 臂改为 stem ASCII 大小写折叠（字节相等仍优先；无扩展名盘名保持字节精确；解析拼写恒报盘上真名）——与 CMD/PowerShell/msys 全生态一致；#799 的 harvest 误抬面（小写 `r` 抬 `R.exe`）按 Windows 生态惯例重新接受。tests/issue799 套件改写为新契约并新增 System32 大写盘名回归。
 - **行编辑器 `${v^^}`/`${v:1:3}` 崩溃**（niubash#503，c143699c）：下标 walker 里不可达的 `LEX_WASDOL` `${` 臂被以裸 `{` 语义消费，交互输入含上述序列触发 6 GiB 分配失败（MSIX 与 NSIS 1.4.1 双复现）。删除该臂。
 - **cli_tests 与宿主 Winuxsh 安装面隔离**（#996）：测试 spawn 不再被宿主安装的环境变量污染。
 
-### 性能
+### Performance
 
 - **splits_unquoted no-IFS 短路重落地**（#995/#1002）：#992 门因空展开折叠语义回退（无引号空展开把一个字段折叠为零、词消失），重落地版加入 `!expanded.is_empty()` 准入；splits_gate 4 万对抗输入 × 5 IFS 态差分网兜底，Linux 13/13 upstream 套件与基线逐字节一致。
 - **assoc 交错访问固定成本**（#914）：`k[i]`/`k$i` 交错写读尾部的每操作固定开销削减；export/unset 交错循环二段身体削减（#984/#986/#920 后续）。
@@ -1021,13 +1046,13 @@
 - **`[ $VAR -op N ]` 整数比较快展开**：测试面热路径。
 - **裸 `**` 全局排序、mapfile 批量拆分/存储、数组元素 quote 单分配**等 #607-#609/#661-#680 系列切片全部落定（详见下方各条）。
 
-### 新增
+### Added
 
 - **仓库 logo**（#988）：青色 rotor-r 引擎标识。
 
 ## [1.5.0] - 2026-11-03
 
-### 新增
+### Added
 
 - **脚本级函数级性能剖析器**（#815）：`niu --profile <script> [--profile-output <base>]`——解释器确定性插桩（非采样），在函数入口/出口（`execute_cmd.c:5200 execute_function` 家族）、简单命令分发点（`execute_cmd.c:624`，试探帧由真实分发自分类：函数/外部派发取消、其余确认为内建——无第二准入表）、外部 spawn 面、`( )` 子壳与 `$()` 命令替换独立栈帧（subst.c:7143）挂 Drop 守卫；return/exit/展开失败等中止形态经栈展开正确归因。运行时为 thread_local 调用树（self=elapsed−children，唯一 collapsed 路径聚合 count/self/total），归因三分离（内建/外部 spawn/子壳，self-time 切分面总和=100%）。输出文本调用树（self/children/calls 排序）+ collapsed-stack（flamegraph/speedscope 可渲染）；报告只写文件（默认进程 temp 目录，绝不 stdout/stderr）——profile 开启时 stdout/stderr/rc 与关闭逐字节一致。关闭路径开销=每缝一次 relaxed AtomicBool load，#607-#609 热路探针 A/B（master 对比）零回退。招牌验收：83 套件 GNU 差分全集 profiler 开启重跑，失败集与基线双向一致（scripts/check-profile-differential.sh 脚本化）。
 
@@ -1036,7 +1061,7 @@
 - **wrapper 重spawn 的 argv 握手旗标按消费者在位门控**（#873 后续）：`--internal-bg-wrapper=<nonce>` 是 niu CLI 专属旗标，此前 wrapper 重spawn 无条件附加——嵌入式宿主（niubash 的 niu 启动器）与任何不经 `consume_background_wrapper_handshake` 的 CLI 会把它当未知选项拒收（`bash: --internal-bg-wrapper=<nonce>: invalid option` + usage），后台命令 spawn 即死（niubash master CI background_spawn_args 两红）。现旗标仅当本进程 CLI 在启动时调用过 consume（`background_wrapper_flag_consumer_present()`，rubash main.rs 每次启动必调）才附加；非消费者宿主得到 env-nonce-only 重spawn——env 键对非消费者惰性（不被读、消费者启动即清洗），单通道永不 arm（#866 契约不变）。rubash 本体行为逐 spawn 等价（消费者恒在位）；宿主采纳 consume 即恢复完整双通道握手与 #737 cascade。
 - **Windows 无宿主 sudo 回落 PATH 执行**（#810 行为变化披露，#813 补记）：`sudo cmd` 在 Windows 且嵌入宿主**未注册 elevation handler** 时，曾一律由 host builtin 应答 "elevation handler is not configured"（rc 1），PATH 从不被咨询；自 #810 起该名字按外部命令走 PATH 解析——有 sudo.exe 的机器（Win11 System32）真实提升执行，没有的报 command-not-found rc 127，`builtin sudo` 无 handler 时报 `builtin: sudo: not a shell builtin`（rc 1）。introspection 契约不变：`command -v`/`type -a`/`enable -a`/`compgen -b` 依旧把 sudo 报告为外部命令（docs/builtins.md §3 隐藏 builtin 条款）。方向与 GNU 更近（GNU 无 sudo builtin）。#813 以两条 windows-only 测试钉死两臂执行路由（假 sudo PATH 实跑、`builtin sudo` rc 1）。
 
-### 性能
+### Performance
 
 - **字面单命令跳过词展开重建**（#607，PR #665）：每个简单命令在 `expand_command_words` 里付一次全量 `CommandNode` 重建（~1.34µs/次），裸 `:` 的展开恒为 identity。GNU 从不重建（`execute_cmd.c:4468` 跑存储的 SIMPLE_COM；`subst.c:13219` 无触发器文本无事可做）。白名单准入（单字面词、全部结构/重定向/赋值通道为空，`[`/`[[`/分发动词除外），共享 `preserves_word_metadata` 谓词（提取复用、永不复制），契约测试逐词锁定 fast==pipeline。`:` 循环 2.03x→1.77x GNU（~0.74µs/iter），`true` 1.86x→1.67x；`((1))` 路径按设计不动。门禁与 niubash 产品 A/B 零差异。
 - **大小写改写去分配+首字符短路**（#608，PR #666）：`apply_parameter_case_mod` 曾对每个字符跑一次 glob matcher 并 `to_string()` 堆分配；First 算子（`^ , ~`）按 GNU `subst.c case_transform` 只测首字符，空 pattern 即 `?`。First 算子现只测/改首字符后原文追加（栈缓冲零分配），空 `~~` 走直接翻转，主循环改栈缓冲。`${s^}` 500ch x20000 ~1.42s→~0.24s（~6x），`${s~~}` ~10%。33 例 GNU 差分电池 33/33；门禁与产品 A/B 零差异。
@@ -1065,7 +1090,7 @@
 - **关联数组元素写不再全量重渲染**（#618，PR #650）：`m[k]=v` 每次写曾做三次 O(keys) 操作（镜像字符串克隆、解析 memo 的 Vec 深拷贝、全量重渲染），填充数组是 O(n²)，K=5000 时单次写比 GNU 慢 433 倍。现改为 O(1) 追加一段 `[k]=v`，预算触发规范渲染压缩重复段（均摊 O(1)，串长不超 2 倍规范长度）；读路径零改动（追加永不过期）。K=5000 单次写快 45 倍，与 GNU 差距 445x→9.9x，key 数涨 5000 倍单次写仅漂 1.14x。附带修好一个 O(n²) tokenizer（每段 collect 整个剩余输入，10001 段真解析 563ms→17.8ms 线性）。50 例 GNU 差分电池 50/50；全量 failure-set 门禁与 niubash 产品 A/B 零差异。
 - **索引数组覆盖写不再全量重渲染**（#616，PR #652）：`a[i]=v` 同理 O(n²)，K=5000 时 674x。覆盖/稀疏跳跃同样 O(1) 追加（indexed 读路径天然折叠重复，BTreeMap last-wins，无需改解析/渲染；每次追加同步 typed cell；`declare -p` 等原文打印在有重复时才折叠重渲染）。K=5000 快 177 倍，与 GNU 差距 674x→3.8x。附带修好 `declare -a a=([5]=x [2]=y)` 种下 dense cell 导致后续元素写复刻的正确性 bug（另见 #651）。50 例差分电池 49/50（唯一分歧即 #651）；门禁与产品 A/B 零差异。
 
-### 修复
+### Fixed
 
 - **`mark_quoted_ifs_from_raw` 模拟器补上 carrier 字节识别，per-char IFS 标记不再被 carrier 词静默跳过**（#868）：`mark_quoted_ifs_from_raw`（`src/executor/command_prepare.rs`，#743 的实现核心）用平行状态机重读 raw 词、模拟 quote removal，仅在模拟结果与 cooked 词逐字符相等时才落 `\x1c` per-char 标记，失配即静默 bail 退回粗粒度整拆/整不拆——而模拟器把 cook 产出的每个 markers.rs carrier（`$'...'` 解码输出、`$"..."` 体、逃逸引号、逃逸 IFS 空白/模式字符）都当普通数据字节，carrier 词逐字符必失配，最需要 per-char 规则的词恰恰被静默降级。现按 lexer 权威 walk（`lexer/quotes.rs` cursor 系列）逐臂复刻 carrier 变换：逃逸符在引号内外分别 cook 成 DATA_DOLLAR/DATA_BACKTICK/DATA_SQUOTE/DATA_BACKSLASH/DATA_DQUOTE、逃逸 IFS 空白 cook 成 ANSI_C_IFS_GUARD 对（自护形，不另记位）、逃逸模式字符 cook 成 CTLESC 对；`'...'` 体内 `$`/`` ` ``/`"` 成 DATA_*；`"..."` 体内另加 `'`→DATA_SQUOTE、glob 集→CTLESC 对、非展开 `$`→DATA_DOLLAR（parse.y skip_double_quoted）；`$'...'` 直走权威 ANSI-C 管线（`decode_ansi_c_quoted`+`escape_decoded_ansi_c_quotes`）；`$"..."` 去掉 `$` 进双引号规则；非花括 `$name` 复刻 walk 的 pending_name 协议（下一 `$`/`'`/`"`/`\` 触发臂先发 PARAM_NAME_END_MARKER）。同轮修出同函数 apply 环的双重 `\x1c` 缺陷：`mark_literal_ifs_chars` 已护字符再叠一层 glue 时，splitter 把第一层 glue 花在第二层上、IFS 字符反被释放——`IFS=:; printf '<%s>' "a:b"$w`（含纯 ASCII `'a:b'$w` 家族）曾把带引号的 `:` 拆开；现在已护位不重标。失配 bail 安全网保留（真分歧形状仍粗回退，不产生错位标记）。WSL GNU 5.3.0(1) 双侧逐字节：45 形电池（carrier 在 IFS 值内/外、嵌套引号、多分隔符、纯 carrier 词、unset 展开）本层 42 形全对，3 处残差（解码引号×引号入 IFS、相邻引用态 `$w` 尾拆）经 base A/B 确认为其他层既有缺口、base 一致或更近，不属本票；回归 `tests/issue868_carrier_ifs_mark_regressions.rs`（7 例）+ `scripts/regression-catalog` case `issue-868`（base 分叉、修复侧 must-match）。#298/#795/#843/marker_leak_golden 等 9 套件家族 102 例全绿。
 - **`${var@P}` prompt 变换通道不再泄漏命令替换状态**（#813）：`PS1='x$(false)y'; p=${PS1@P}; echo $?` 曾打印 1——`@P` 算子通道（`apply_parameter_transform_value` 的 Prompt 臂）内嵌 `$( )` 的收割状态经替换状态 cell 被赋值边界当作替换退出规则发布。GNU 律（parse.y:6684-6697）：`decode_prompt_string` 在 promptvars 遍历（`expand_prompt_string`，parse.y:6689）前后快照/恢复 `last_command_exit_value` 与 `last_command_subst_status`（subst.c string_transform 'P' 走同一 `decode_prompt_string`，`${var@P}` 同受覆盖）；#604 修的是交互渲染通道（`expand_prompt_string_mut` 快照恢复 rc/PIPESTATUS），本修复把同一律落到共享 prompt 遍历引擎（`expand_embedded_parameters_double_quoted` 快照/恢复替换状态 cell，含管道 `-i` 渲染通道）与 mut 渲染通道的 cell 残留。恢复取遍历前值（保真恢复而非清零）：`w=$(false)${PS1@P}` 的词自身替换状态照常发布（GNU rc=1）。WSL GNU 5.3.0 探针 `true; p=${PS1@P}`→rc 0、`false; q=${PS1@P}`→rc 0、混合 RHS→rc 1 逐一对齐；回归 `tests/issue813_prompt_transform_status_regressions.rs`（3 例）。
@@ -1088,14 +1113,14 @@
 - **fd 偏移测试经 PATH 解析外部 true**（#655 后续，PR #687）：硬编码 `/usr/bin/true` 在 Android（无 /usr/bin）上 127。测试时经 PATH 解析（绝对路径绕过 builtin 仍是外部 spawn），缺席则跳过。双测 Android 绿。纯测试改动。
 - **prompt 渲染不再破坏读者的 `$?`/PIPESTATUS**（#604）：交互驱动（niu 原生控制台通道，`expand_prompt_string_mut`）渲染 `PS1`/`PS2`/`PS0` 时，内嵌 `$(false)` 等命令替换的退出状态此前经赋值展开引擎的替换边界写入 `exit_code`，下一个命令的 `$?` 读到 1；GNU 的 prompt 渲染是读侧操作，从不动读者的状态（WSL GNU Bash 5.3.0 piped-`-i` 探针：`PS1='$(false)'` 渲染后 `echo $?` 仍打印渲染前的值）。修复：渲染通道快照并在收尾恢复 `$?` 与 PIPESTATUS——赋值 RHS 通道（`v=$(false)` → rc=1 的 POSIX 赋值退出规则）不受影响。附带 #604 的通道 parity 回归与相对性能上限测试（PS1 渲染路径 vs PROMPT_COMMAND 路径的中位耗时比值上限），并按 profile 数据澄清该 issue 的主刀：四主题 rr 成本为外部 spawn 数 × Windows spawn 地板（每次渲染 4-6 次 git spawn；裸 `std::process::Command` 对同一 git.exe 需 208.9ms，rubash 会话内 217.6ms），两条引擎通道执行同一替换体为 parity（同进程 dev 计 47/49/68ms，release 会话内逐次 git 209.7/217.6ms）。
 
-### 构建
+### Build
 
 - **发行来源戳记补 dirty 工作树摘要**（#827 建议 3）：`--version` 的 `build:` 指纹此前只铸 `git rev-parse --short HEAD`——哈希诚实但不担保内容，v1.4.0 事故正是"banner 报某 commit、二进制实际编译了该 commit 加未提交改动"（#488 家族盲区：哈希可见、工作树内容不可验证）。现携带未提交改动的树铸 `<rev>-dirty-<8 hex>`，digest 为 `git diff HEAD --binary` 的 SHA-256 前 4 字节（暂存/未暂存改动皆入；未跟踪文件不置 dirty，同 `git describe --dirty`/`diff-index --quiet HEAD` 语义）：同内容同 digest，任何改动必改 banner，两个不同脏树不再可能印出同一戳。`RUBASH_BUILD_HASH` 显式钉值不能洗白脏树——钉值由 crate 侧 `option_env!` 直读（rustc dep-info 自带失效跟踪，改钉即重编），build.rs 把 git 派生戳发在独立变量 `RUBASH_GIT_STAMP`、脏半段单发 `RUBASH_GIT_DIRTY_SUFFIX`；钉值只赢修订半段，仓库在场时 `-dirty[-<digest>]` 仍追加。build.rs 不发任何 `cargo:rerun-if-*` 指令——任何一条（含 `rerun-if-env-changed`）都会让 cargo 退出默认整包扫描，增量重建即把陈旧戳烙进已变更的树（PR #939 评审复现的 #827 事故形：脏树增量构建仍印裸 HEAD）。`tests/build_rs_dirty.rs` 7 例 fixture（净树裸哈希、脏树 digest 稳定且随内容变、已暂存算脏、未跟踪不算脏、脏后缀恰为戳尾、源码级禁 rerun-if 守卫、还原恢复裸戳），与 niubash `tests/build_rs_dirty.rs` 同源。
 - **命令替换 pipeline-filter 死链删除**（#710）：`command_substitution_pipeline_filter` 的 8 条 filter 臂（sort/sed/tr/head/grep/wc/tail/uniq）连同其唯一调用链——`command_substitution_pipeline_output`、`timed_command_substitution_inner` 的 `|` 臂、`command_substitution_pipeline_first_stage`、孤儿助手 `split_pipeline_words`/`echo_raw_output`——自 rubash#117 平凡性 gate 之后不可达：gate 字节白名单拒绝 `|`，能抵达 filter 的替换体不可能含管线；且该链还只住在 `time` 前缀快捷方式内，进一步收窄。运行时复核：入口探针在 producer×filter 电池（含反引号、嵌套 comsub、alias 注入 `|`、`cat`/generic 首段、`time` 前缀形）上零命中；阳性对照（gate 临时放行 `|`）全部探针命中并复现休眠特征（`$(…|wc)` 默认单列 `1`，而活跃路径是三列）。`$( … | … )` 的可观测行为本就由真执行器管线（pipeline_exec）与外部二进制产出，删除零行为差；同步移除孤儿 doc-sync 测试与 `docs/builtins.md` 的 `substitution-fastpath-list` 机器块（审计 §2.5 加 resolution 注记）。新增 `tests/issue710_comsub_pipeline_reachability.rs` 钉住路由（wc 默认三列、echo 引导管线不吞、八 filter 走真执行器、time 前缀管线、末段状态语义），期望值与 WSL GNU 5.3.0 逐字节一致；全量失败集与基线双向一致。
 
 ## [1.4.2] - 2026-10-21
 
-### 修复
+### Fixed
 
 - **env unbind 丢弃继承的进程 env 副本**（#917 rework，#943）：unbind 面残留清理。
 - **read 对 fd-0 自 dup 走普通 fd-0 通道**（#975）。
@@ -1106,13 +1131,13 @@
 
 - **BASH_COMPAT 广告位跟随 vendored PATCHLEVEL 20**（#957/#895 链）。
 
-### 性能
+### Performance
 
 - expand 面：多字面量快路径镜像加固、walker 入口链去重、procsub 扫描白名单跳过；vartable P1a 脏写收口。
 
 ## [1.4.1] - 2026-10-19
 
-### 修复
+### Fixed
 
 - **patsub 替换管道中的用户 PUA 码点 E400 转义**（#843）。
 - **下标 ANSI-C 跨度的双引号态 + unset 操作数引号剥除**（#847）。
@@ -1130,7 +1155,7 @@
 
 GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427 行降至 2072 行（−40%），零差套件从 31 增至 32。
 
-### 新增
+### Added
 
 - **登录 shell 启动链**（#487，PR #489）：argv[0] 首字符 `-` 或 `-l`/`--login`（含 `-lc` 组合形态）置 login 标志后，Unix（`not(windows)` 门，覆盖 Linux 与 macOS）上登录 shell 依次 source /etc/profile → 首个存在的 ~/.bash_profile | ~/.bash_login | ~/.profile；非登录交互 shell 依次 source /etc/bash.bashrc（存在时）+ ~/.bashrc（--rcfile/--init-file 只替换个人 rc）；启动文件中 `exit` 终止 shell 且后续不执行（与 --rcfile 一致）。`--noprofile`/`--norc` 分别抑制对应分支。Windows 无真实登录概念：-l/--login 接受且行为与现状完全一致（不读任何链文件）。链顺序/fallback 以注入式存在性检查做单元测试；Linux/macOS 端到端由 CI 对应 job 验证。
 - **真 readline REPL**（#419 readline 腿，PR #482）：裸 `rubash.exe` 真控制台交互补齐 readline 行编辑——此前控制台分支 stdin 留在 cooked 行输入模式，编辑由 conhost 代管，shell 历史（↑/↓、C-p/C-n）、行内光标移动（C-a/C-e/←/→）与 C-r 反向搜索全部失效。新增 `RawConsole`（`src/console_readline.rs`）：提示符与接受行之间切 raw 模式，按键逐事件翻译成引擎编辑分派器已有的字符流，编辑行每键重绘（raw 模式下终端不再回显）；命令执行前恢复 cooked 模式，子进程仍见正常行纪律控制台。编辑分派器从读循环抽出为 `apply_edit_char`，cooked 字节流路径（#434 桥接语义不变）与 raw 控制台路径共享同一套绑定；PS1/PS2（含 `--rcfile`）渲染共用。补全（Tab）与 i-search 的 raw 态渲染为后续分层。
@@ -1140,7 +1165,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 - **`stty` builtin** (PR #567): console mode queries and mutations without leaving the shell (`stty size`, `stty raw -echo`, ...), complementing the `read` fd-semantics work below.
 - **`bash --help` / `sh --help` fork to the GNU usage contract** (#585, PR #596): the help screen follows the invocation name and prints GNU's usage contract — option table and exit status — instead of a product-generic help screen.
 
-### 修复
+### Fixed
 
 - **命令替换的退出状态在展开期内即刻成为 `$?`**（#485，PR #491/#494）：GNU 在父壳回收替换子进程时就把其状态写入 last_command_exit_value，同一命令行内后置的 `$?`（后续词、同词后缀片段、同一简单命令的后续赋值 RHS）都看得见，成功的替换同样覆盖（`echo "$(cd nope && pwd)" $?` 报 1、`false; echo "$(true) $?"` 报 0、`v="$(exit 3)$?"` 得 v=3 且 rc=3），命令自身执行后照常覆盖。此前 rubash 只把状态记进 `last_command_substitution_status` 单元、仅在空词/赋值收尾时提升，词展开路径上丢失该时序。修复：AST/function 替换与 `&self` 包装器三个回落点的父侧回收处直接写 `exit_code`（fork 模型保存/恢复中的 `saved_exit_code` 不再回退状态），整词引号 `"$( )"` 快路径发布同一状态；反引号嵌词从遗留 `&self` 展开器改道可变嵌入 walker（与 `$()` 词共用生产路径与同一批提升点）。`local` 屏蔽赋值状态、`set -e` 下替换赋值失败中止（rc=1）而词内替换失败不中止（echo 自身 rc=0）均保持 GNU 一致。
 - **函数定义与花括号组的同行 `#` 尾注释不再解析失败**（#118）：`f() { # note`、`f() { echo x; } # note`、`{ echo x; } # note`、`function f { … } # note`、TAB/空注释等形态此前被 lexer 把注释切进花括号组 token（`{ # note`），parser 因 `function_command.rs` 的 `value.trim() == "{"` 判定失败而回落成 `syntax error near unexpected token `('`。`skip_brace` 现在汇报配对 `}` 是否命中以及组内顶层注释起点，scanner 只把注释之前的文本作为 token 并把位置回退到注释处；`brace_close_can_end_compact_group` 也把 `}` 之后的行内 `#` 视为组结束。另修正 `skip_brace` 的 `comment_start` 初值，`f() {#note` 仍按 GNU 报语法错误而非静默接受。
@@ -1202,7 +1227,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 - **Windows path contract** — POSIX drive-form operand pre-translation now covers every non-shell-wrapped child class with context/position/existence invariance: `/d/...` operands work the same inside loops, subshells, functions, pipelines and command substitution, for to-be-created targets and flag values, while data operands (grep/sed/awk patterns, `basename`/`dirname`) stay verbatim (#592, PR #600); `/mnt/c` is retired from the verbatim loop per the #568 adjudication (PR #574); bare drive-root POSIX forms are accepted (#566, PR #577).
 - 回归钉子（无用户可见行为变化）：sourced `exit N` 终止语义（PR #457）、函数定义花括号行 token 语义（PR #459）、#424 重定向目标拒绝与 procsub 输入侧（PR #464）。
 
-### 性能
+### Performance
 
 性能三连（#437/#281/#242）与 bats-core 热点（#375）推进：
 
@@ -1223,7 +1248,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 - **信号编号统一**：rubash 全表从 BSD/Cygwin 风格切换到 Linux 表（USR1=10、CHLD=17、RTMIN=34），与 GNU 5.3.0 WSL 契约一致；kill -l/trap -l 输出逐字节对齐。
 - Residual Windows assumptions are gated outside `cfg(windows)` so non-Windows builds stay honest (PR #499).
 
-### 构建
+### Build
 
 - **crates.io 打包瘦身**：发布包不再携带 `tests/` 与 `third_party/`（参考源码与测试语料，仅本地开发/CI 需要），包内容 2053 个文件 / 15.6 MB → 400 个文件 / 8.9 MB，回到 crates.io 10 MiB 上限之内；`exclude` 同步移除失效的 `!third_party/bash/tests/*.right` 反规则。功能与构建不受影响（`cargo publish --dry-run` 验证通过）。
 - Internal: twelve ghost module skeletons that never entered the compile tree are removed (PR #597); stale regression snapshots are re-baselined with an airtight snapshot env and a CI golden-refresh artifact (PR #496).
@@ -1241,7 +1266,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 
 本版本将项目版本、兼容性证据和近期 Bash 语义修复同步到当前源码状态。
 
-### 修复
+### Fixed
 
 - 修正关联数组算术下标的引号处理；带引号的 `$()` 和算术下标不再被错误地预展开。
 - 改进数组元素下标诊断，对空、`*` 和负下标报告与 Bash 一致的错误，同时保留参数展开的非致命行为。
@@ -1255,12 +1280,12 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 - 更新 Windows-native 路径、bashdb 调试边界及 GNU Bash 源码语义映射说明。
 - 明确 `cargo` 包版本为 `0.3.0`；上游 `run-*` 的 `87/87` 仅表示旧 `.right` 期望通过，不代表真实输出已经 83/83 对齐。
 
-### 构建
+### Build
 
 - CI 在推送 `vN.N.0` 发布 tag 后，会等待测试通过并自动创建 GitHub Release。
 - Release workflow 支持在 Actions 页面手动输入发布 tag 触发，并会校验 tag、checkout 提交和 Cargo 版本一致。
 
-### 修复
+### Fixed
 
 - alias 展开为 `if ...; then`、`while ...; do`、`for ...; do` 等复合语句前缀时，会继续拼接到匹配的 `fi`/`done` 后重解析执行，补齐更接近 Bash 的 parser-level alias 行为。
 - 赋值 RHS 紧邻 `<(...)` 进程替换时会作为赋值值解析并物化为可读路径，补齐 `p=<(cmd); cat "$p"` 这类 Bash 语法框架。
@@ -1371,7 +1396,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 
 ## [0.2.0] - 2026-07-17
 
-### 新增
+### Added
 
 - 补齐复合数组赋值中的未引用命令替换拆词行为，并在拆出的字段上继续执行
   pathname expansion。
@@ -1379,7 +1404,7 @@ GNU Bash 5.3.0 兼容性大幅推进。83 套件 true-baseline 总差异从 3427
 - 复合数组赋值普通元素支持 brace expansion，并遵守 `set +B` 对 brace expansion
   的关闭状态。
 
-### 修复
+### Fixed
 
 - quoted parameter expansion 后不再误触发 pathname expansion，行为更接近 Bash。
 

@@ -24,7 +24,7 @@ pub use revision::{dirty_suffix_for_checkout, revision_label_for_checkout};
 /// uncommitted tracked changes, or `unknown` when the build had no git
 /// (source tarball, sandboxed checkout).
 pub fn stamp() -> &'static str {
-    env!("BUILD_INFO_STAMP")
+    option_env!("BUILD_INFO_STAMP").unwrap_or("unknown")
 }
 
 /// The dirty half of [`stamp()`] — `-dirty[-<8 hex digest>]` or `""` — as
@@ -32,5 +32,5 @@ pub fn stamp() -> &'static str {
 /// pin so the pin wins only the revision half: a pin must not launder
 /// edits it did not name (#488/#827).
 pub fn dirty_suffix() -> &'static str {
-    env!("BUILD_INFO_DIRTY")
+    option_env!("BUILD_INFO_DIRTY").unwrap_or("")
 }

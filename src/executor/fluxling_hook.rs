@@ -37,6 +37,13 @@ fn hook_depth() -> u32 {
 }
 
 pub fn enabled() -> bool {
+    // Doctor probe children are the sanctioned fluxling test surface:
+    // they always carry lineage depth >= 1 (probe() leases them), so
+    // the depth suppression below would make fluxling.* doctor cells
+    // unpassable inside any governed session (live FAIL 2026-12-15).
+    if std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some() {
+        return std::env::var_os("FORKLESS_NO_FLUXLING").is_none();
+    }
     // Governor lineage supersedes the legacy depth env: a hook-lookup
     // lease at depth >= 1 in the causal chain means we are already
     // inside a hook-spawned shell. Depth env kept as compat floor
@@ -85,30 +92,13 @@ PY\n"
     // silently failed every time before this (2026-12-13 live proof:
     // `hed` produced no suggestions). Resolution order: RSH env override,
     // ~/.local/bin/rsh, then bare name as last resort.
-    let rsh_prog = std::env::var("RSH")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.exists())
-        .or_else(|| {
-            let p = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".local")
-                .join("bin")
-                .join("rsh");
-            p.exists().then_some(p)
-        });
-    // Extensionless scripts cannot be CreateProcess'd on Windows; run
-    // rsh through this very forkless binary (`forkless rsh`) so its
-    // script resolution applies. Falls back to bare rsh name.
-    let mut cmd = match &rsh_prog {
-        Some(p) => {
-            let selfexe = std::env::current_exe().unwrap_or_default();
-            let mut c = Command::new(selfexe);
-            c.arg(p.to_string_lossy().into_owned());
-            c
-        }
-        None => Command::new("rsh"),
-    };
+    // Transport (fixed 2026-12-15): native pens face (`forkless pens
+    // run`, script on stdin) — the actual integration route
+    // (native face parity-proven 2026-12-15). The previous rsh-shim spawn silently
+    // failed live (shim argv-form mismatch), so every lookup failed
+    // open with zero suggestions (the noop class).
+    let mut cmd = Command::new(std::env::current_exe().unwrap_or_default());
+    cmd.arg("pens").arg("run");
     // Governor lease (mutated plan): the hook spawn propagates a
     // causal lineage token; admission denies chaining outright
     // (HookLookup depth cap 1 + cycle check), so the inner shell's
@@ -265,6 +255,280 @@ pub fn render(failed: &str, sugg: &[Suggestion]) -> String {
 /// Auto-step entry: called at every CommandNotFound (127) site.
 /// Prints close matches to stderr only; never executes anything;
 /// fail-open (any error = normal 127 path unchanged).
+/// Stupid-script patterns fluxling flags before dispatch: shapes that
+/// waste the agent's turn or hide failures (inline code blobs,
+/// sleep-polling, truncation reads, noop lines). Detection is pure
+/// command-shape classification; the warning is advisory (execution
+/// proceeds unchanged) and loud — never a silent noop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StupidKind {
+    InlineCode,
+    SleepPoll,
+    Truncation,
+    NoopLine,
+}
+
+impl StupidKind {
+    fn label(self) -> &'static str {
+        match self {
+            StupidKind::InlineCode => "inline-code",
+            StupidKind::SleepPoll => "sleep-poll",
+            StupidKind::Truncation => "truncation-read",
+            StupidKind::NoopLine => "noop-line",
+        }
+    }
+    fn hint(self) -> &'static str {
+        match self {
+            StupidKind::InlineCode => {
+                "write the script to a file and run the file (whole, citable, resumable)"
+            }
+            StupidKind::SleepPoll => {
+                "sleep-polling stalls the turn; use the wait tool / observable-state probes instead"
+            }
+            StupidKind::Truncation => {
+                "head/tail truncation hides evidence; read the whole output (artifact file + paging)"
+            }
+            StupidKind::NoopLine => "line does nothing; remove it or say what it proves",
+        }
+    }
+}
+
+fn command_word_present(command: &str, word: &str) -> bool {
+    for seg in command.split(|c| c == ';' || c == '|' || c == '&' || c == '\n') {
+        let seg = seg.trim();
+        if seg.split_whitespace().next() == Some(word) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Classify a command line into a stupid-script pattern, if any.
+pub fn classify_stupid(command: &str) -> Option<StupidKind> {
+    let trimmed = command.trim();
+    if trimmed.is_empty() || trimmed == ":" || trimmed == "true" || trimmed.starts_with('#') {
+        return Some(StupidKind::NoopLine);
+    }
+    for pat in [
+        "python3 -c",
+        "python -c",
+        "bun -e",
+        "node -e",
+        "perl -e",
+        "ruby -e",
+        "python3 - <<",
+        "python - <<",
+        "bun - <<",
+        "node - <<",
+    ] {
+        if command.contains(pat) {
+            return Some(StupidKind::InlineCode);
+        }
+    }
+    if command_word_present(command, "sleep") {
+        return Some(StupidKind::SleepPoll);
+    }
+    if command_word_present(command, "head") || command_word_present(command, "tail") {
+        return Some(StupidKind::Truncation);
+    }
+    None
+}
+
+/// Pre-dispatch stupid-script watch: loud rewrite hint on stderr when
+/// the command matches a known turn-wasting shape. Advisory only —
+/// the command still runs unchanged. Returns the kind for callers
+/// (doctor probes, tests) regardless of the enabled gate.
+pub fn warn_stupid(command: &str) -> Option<StupidKind> {
+    let kind = classify_stupid(command)?;
+    if enabled() {
+        let shown: String = command.chars().take(80).collect();
+        eprintln!(
+            "[fluxling: stupid-script pattern {} in `{}` — {} (nothing auto-run; FORKLESS_NO_FLUXLING=1 silences)]",
+            kind.label(),
+            shown,
+            kind.hint()
+        );
+    }
+    Some(kind)
+}
+
+/// Forceful pre-dispatch deny (2026-12-15, user: warn-only is too weak —
+/// "maybe not forceful enough if has to be warned"): stupid shapes are
+/// refused at the dispatch site (exit 126) with a loud fluxling rewrite
+/// line. Gated to governed sessions (governor token present, or doctor
+/// probes) so interactive human shells and upstream tests that use
+/// `sleep` legitimately are unaffected. FORKLESS_NO_FLUXLING=1 opts out.
+pub fn deny_stupid(command: &str) -> Option<StupidKind> {
+    let kind = classify_stupid(command)?;
+    let governed = std::env::var_os(crate::governor::GOV_TOKEN_ENV).is_some()
+        || std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some();
+    if enabled() && governed {
+        let shown: String = command.chars().take(80).collect();
+        eprintln!(
+            "[fluxling: stupid-script pattern {} DENIED in `{}` — {} (rewrite it; FORKLESS_NO_FLUXLING=1 allows once)]",
+            kind.label(),
+            shown,
+            kind.hint()
+        );
+        Some(kind)
+    } else {
+        None
+    }
+}
+
+/// Acquire a HookLookup lease for a pens-face hook spawn (bounded
+/// replan: one Waiting retry). None = declined (recorded loud).
+fn hook_lease() -> Option<crate::governor::Lease> {
+    let lineage = crate::governor::current_lineage();
+    match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::HookLookup,
+        "rsh-rewrite",
+        &lineage,
+    ) {
+        crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+        crate::governor::AdmitVerdict::Waiting { retry_after_ms, .. } => {
+            std::thread::sleep(std::time::Duration::from_millis(retry_after_ms.min(250)));
+            match crate::governor::admit_verdict(
+                crate::governor::SpawnKind::HookLookup,
+                "rsh-rewrite",
+                &lineage,
+            ) {
+                crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
+                crate::governor::AdmitVerdict::Waiting { .. } => {
+                    crate::governor::record_decline(crate::governor::SpawnKind::HookLookup, "waiting");
+                    None
+                }
+                crate::governor::AdmitVerdict::Forbidden(reason) => {
+                    crate::governor::record_decline(
+                        crate::governor::SpawnKind::HookLookup,
+                        reason.as_str(),
+                    );
+                    None
+                }
+            }
+        }
+        crate::governor::AdmitVerdict::Forbidden(reason) => {
+            crate::governor::record_decline(crate::governor::SpawnKind::HookLookup, reason.as_str());
+            None
+        }
+    }
+}
+
+/// Run a bash script on pens via the native pens face under a
+/// HookLookup lease; returns stdout text. None on any failure.
+fn pens_face_run(script: &str, timeout: Duration) -> Option<String> {
+    let lease = hook_lease()?;
+    let mut cmd = Command::new(std::env::current_exe().unwrap_or_default());
+    cmd.arg("pens").arg("run");
+    cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    cmd.env("FORKLESS_FLUXLING_HOOK_DEPTH", lease.depth().to_string());
+    let out = cmd
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .and_then(|child| {
+            crate::governor::mark_executed(&lease);
+            run_with_timeout(child, script.as_bytes(), timeout)
+        });
+    let bytes = out.ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn shq(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Agentic rewrite via fluxling `ask` (raceChat hedged core on pens):
+/// the model rewrites the stupid command; forkless executes the
+/// rewrite. Returns the rewritten one-line command when usable.
+pub fn rewrite_command(command: &str) -> Option<String> {
+    let doctrine = "You rewrite stupid shell commands into correct ones. Rules: no inline -c/-e interpreter code (write a script file and run the file instead), no sleep polling (use observable-state probes or wait tools), no head/tail truncation (read whole output), no noop lines. Output ONLY the rewritten command on one line. No explanation, no code fences.";
+    let goal = format!(
+        "Rewrite this shell command into a single equivalent non-stupid command: {command}"
+    );
+    let script = format!(
+        "#!/bin/bash\nbun /home/toxic/pens/flux/product/fluxling/bin/fluxling.ts ask {} --system {} --timeout-ms 25000 --max-tokens 500\n",
+        shq(&goal),
+        shq(doctrine)
+    );
+    let text = pens_face_run(&script, Duration::from_secs(35))?;
+    let line = text.lines().map(|l| l.trim()).find(|l| !l.is_empty())?;
+    let cleaned = line.trim_matches('`').trim();
+    if cleaned.is_empty() || cleaned == command {
+        None
+    } else {
+        Some(cleaned.to_string())
+    }
+}
+
+pub enum FluxGate {
+    Allow,
+    Deny,
+    Run(String),
+}
+
+/// The fluxling gate for a command about to dispatch: stupid shapes in
+/// governed sessions are agentic-rewritten via fluxling (Run), denied
+/// when the rewrite is unavailable or still stupid (Deny), and allowed
+/// otherwise (Allow — ungoverned shells keep the advisory warn).
+pub fn fluxling_gate(command: &str) -> FluxGate {
+    let Some(kind) = classify_stupid(command) else {
+        return FluxGate::Allow;
+    };
+    let governed = std::env::var_os(crate::governor::GOV_TOKEN_ENV).is_some()
+        || std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some();
+    if !enabled() || !governed {
+        return FluxGate::Allow;
+    }
+    match rewrite_command(command) {
+        Some(new) if classify_stupid(&new).is_none() => {
+            let shown: String = command.chars().take(80).collect();
+            eprintln!(
+                "[fluxling: rewrote stupid-script pattern {} `{}` -> `{}`]",
+                kind.label(),
+                shown,
+                new
+            );
+            FluxGate::Run(new)
+        }
+        _ => {
+            let shown: String = command.chars().take(80).collect();
+            eprintln!(
+                "[fluxling: stupid-script pattern {} DENIED in `{}` — {} (fluxling rewrite unavailable or still stupid; FORKLESS_NO_FLUXLING=1 allows once)]",
+                kind.label(),
+                shown,
+                kind.hint()
+            );
+            FluxGate::Deny
+        }
+    }
+}
+
+/// Execute a fluxling-rewritten command via a governed child shell;
+/// returns its exit code.
+pub fn run_rewritten(command: &str) -> Option<i32> {
+    let lineage = crate::governor::current_lineage();
+    let lease = match crate::governor::admit_verdict(
+        crate::governor::SpawnKind::External,
+        "fluxling-rewrite-run",
+        &lineage,
+    ) {
+        crate::governor::AdmitVerdict::Ready(l) => l,
+        _ => return None,
+    };
+    let mut cmd = Command::new(std::env::current_exe().unwrap_or_default());
+    cmd.arg("-c").arg(command);
+    cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+    cmd.stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit());
+    let mut child = cmd.spawn().ok()?;
+    crate::governor::mark_executed(&lease);
+    let status = child.wait().ok()?;
+    Some(status.code().unwrap_or(1))
+}
+
 pub fn notify_failed(failed: &str) {
     if !enabled() || failed.len() < 3 || failed.contains('/') {
         return;
@@ -273,6 +537,62 @@ pub fn notify_failed(failed: &str) {
     if !sugg.is_empty() {
         eprint!("{}", render(failed, &sugg));
     }
+}
+
+/// Supertool digest intake (TB-047): every ENOENT stamps one ledger
+/// line (name + top candidate + score) to the universal pens receipt
+/// file `~/pens/scripts/.fluxling-intake.log` (append-only, ≤1
+/// line/call). Universal across all pens products — not scoped to any
+/// one pen/product. Fail-open: any IO error is swallowed — the 127
+/// path must never break on intake. This is the "missing command
+/// auto-forwarded to fluxling" loop made durable: lanes read the
+/// ledger to see what the fleet could not find.
+pub fn intake_failed(failed: &str) {
+    // NOTE: intentionally NOT gated on enabled() — intake is a ledger
+    // stamp, not a suggestion spawn; governed sessions (depth >= 1,
+    // where enabled() is false to prevent self-spawn chains) are
+    // exactly where ENOENT intake must fire. Only the explicit
+    // opt-outs apply.
+    if std::env::var_os("FORKLESS_NO_FLUXLING").is_some()
+        || matches!(std::env::var("FORKLESS_FLUXLING").ok().as_deref(), Some("0") | Some("off"))
+        || failed.len() < 3
+        || failed.contains('/')
+    {
+        return;
+    }
+    let sugg = suggest(failed);
+    let (cand, score) = sugg
+        .first()
+        .map(|s| (s.command.as_str(), s.score))
+        .unwrap_or(("", 0.0f32));
+    let home = std::env::var_os("HOME")
+        .map(|h| h.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ledger_path = format!("{home}/pens/scripts/.fluxling-intake.log");
+    let ledger = std::path::Path::new(&ledger_path);
+    let line = format!(
+        "{} enoent={} top={} score={:.3}\n",
+        chrono_now_stamp(),
+        failed,
+        cand,
+        score
+    );
+    if let Some(parent) = ledger.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(ledger) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+fn chrono_now_stamp() -> String {
+    // No chrono dep in this crate slice: epoch seconds via SystemTime.
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format!("{secs}")
 }
 
 pub fn hook_timeout() -> Duration {
@@ -296,6 +616,21 @@ mod tests {
     /// process-global, so parallel tests setting depth/RSH/timeout
     /// would otherwise race each other's `enabled()`/`suggest()`.
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[test]
+    fn classify_stupid_table() {
+        use crate::executor::fluxling_hook::{classify_stupid, StupidKind};
+        assert_eq!(classify_stupid("python3 -c 'print(1)'"), Some(StupidKind::InlineCode));
+        assert_eq!(classify_stupid("bun -e 'console.log(1)'"), Some(StupidKind::InlineCode));
+        assert_eq!(classify_stupid("sleep 5"), Some(StupidKind::SleepPoll));
+        assert_eq!(classify_stupid("echo hi | head -n 3"), Some(StupidKind::Truncation));
+        assert_eq!(classify_stupid("tail -f log.txt"), Some(StupidKind::Truncation));
+        assert_eq!(classify_stupid(":"), Some(StupidKind::NoopLine));
+        assert_eq!(classify_stupid("true"), Some(StupidKind::NoopLine));
+        assert_eq!(classify_stupid("git status"), None);
+        assert_eq!(classify_stupid("headache medicine"), None);
+        assert_eq!(classify_stupid("sleepy hollow"), None);
+    }
+
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
         ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }

@@ -22,6 +22,7 @@ pub(crate) mod fault_injection;
 #[cfg(any(windows, unix))]
 pub(crate) mod fd;
 pub mod governor;
+pub mod govqueue;
 pub mod pens_remote;
 pub mod history;
 pub mod history_expand;
@@ -35,6 +36,7 @@ pub mod posix_errors;
 pub mod proc_vfs;
 pub mod readline_editor;
 pub mod script_driver;
+pub mod settle;
 pub mod shell;
 pub(crate) mod signals;
 pub mod special_paths;

@@ -9042,8 +9042,13 @@ impl Executor {
             }?;
             command.env(crate::governor::GOV_TOKEN_ENV, gov_lease.token());
             let spawned = command.spawn().ok();
-            if spawned.is_some() {
+            if let Some(child) = &spawned {
                 crate::governor::mark_executed(&gov_lease);
+                // Settle exemption (lib-G3-procsub): the detached
+                // body finisher is the persistent face's substitution
+                // reader — it must outlive this shell's exit exactly
+                // like the spawned consumer (rubash#4296/#4252).
+                crate::settle::register_settle_exempt(child.id());
             }
             spawned
         })();

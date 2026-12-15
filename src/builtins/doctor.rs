@@ -67,14 +67,24 @@ pub fn execute(args: &[String]) -> i32 {
         );
     }
     // Behavior probes: spawn THIS binary as a subprocess per probe and
-    // assert on captured stdout/rc. In-process execute() calls print to
-    // the real stdout and can only echo the spec back — both are lies.
+    // assert on rc + the channel the probed behavior asserts on.
+    // probe() returns stdout (purity assertions). probe_both() merges
+    // stdout+stderr for channels that are stderr by design (fluxling
+    // suggestion ring / stupid-gate loud line — both eprintln!, and
+    // the in-shell `2>&1` never captures them: the gate fires before
+    // redirect setup, notify_failed prints off-redirect). In-process
+    // execute() calls print to the real stdout and can only echo the
+    // spec back — both are lies.
     fn probe(script: &str) -> (String, i32) {
+        let (out, _err, rc) = probe_both(script);
+        (out, rc)
+    }
+    fn probe_both(script: &str) -> (String, String, i32) {
         let exe = std::env::current_exe().unwrap_or_default();
         // Recursion guard: a `doctor | ...` probe (or any probe whose
         // script mentions doctor) must not spawn doctor-in-doctor.
         if std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some() {
-            return (String::new(), -2);
+            return (String::new(), String::new(), -2);
         }
         let mut cmd = std::process::Command::new(&exe);
         cmd.arg("-c").arg(script).env("FORKLESS_DOCTOR_CHILD", "1");
@@ -94,19 +104,23 @@ pub fn execute(args: &[String]) -> i32 {
                 crate::builtins::face_out::err_line(&format!(
                     "[forkless doctor: governor waiting ({kind}, retry_after_ms={retry_after_ms}, obligation={obligation})]"
                 ));
-                return (String::new(), -1);
+                return (String::new(), String::new(), -1);
             }
             crate::governor::AdmitVerdict::Forbidden(reason) => {
                 crate::builtins::face_out::err_line(&format!(
                     "[forkless doctor: governor denied spawn ({})]",
                     reason.as_str()
                 ));
-                return (String::new(), -1);
+                return (String::new(), String::new(), -1);
             }
         };
         if let Some(lease) = &gov_lease {
             cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
         }
+        // Sanctioned test surface: probation + fluxling depth
+        // suppressions exempt doctor children (see governor.rs /
+        // fluxling_hook.rs enabled()).
+        cmd.env("FORKLESS_DOCTOR_CHILD", "1");
         match cmd.output() {
             Ok(o) => {
                 if let Some(lease) = &gov_lease {
@@ -114,6 +128,7 @@ pub fn execute(args: &[String]) -> i32 {
                 }
                 (
                     String::from_utf8_lossy(&o.stdout).into_owned(),
+                    String::from_utf8_lossy(&o.stderr).into_owned(),
                     o.status.code().unwrap_or(-1),
                 )
             }
@@ -121,7 +136,7 @@ pub fn execute(args: &[String]) -> i32 {
                 crate::builtins::face_out::err_line(&format!(
                     "[forkless doctor: probe spawn failed ({e})]"
                 ));
-                (String::new(), -1)
+                (String::new(), String::new(), -1)
             }
         }
     }
@@ -146,6 +161,41 @@ pub fn execute(args: &[String]) -> i32 {
         rc == 125,
         &format!("userland bare rc={rc}, want 125"),
     );
+    // Fluxling noop cells (2026-12-15): the suggestion hook must answer
+    // live over its pens transport, and the stupid-script watch must
+    // fire loudly before dispatch (DENIED gate line in governed doctor
+    // children; advisory warn elsewhere). A silent empty outcome here
+    // is the noop class — doctor FAILs it instead of letting it pass
+    // unnoticed. Both channels are stderr by design ("data channel
+    // stays pure"), so these probes read probe_both: the in-shell
+    // `2>&1` never captures the gate line (fires pre-redirect) nor
+    // the suggestion ring (printed off-redirect) — stdout-only
+    // probes were blind to live behavior (3 FAIL 2026-12-15 while
+    // all three behaviors proven live).
+    {
+        let (out, err, rc) = probe_both("hed");
+        check(
+            "fluxling.suggest.live",
+            rc == 127 && err.contains("[fluxling: 'hed' not found") && err.contains("head"),
+            &format!("hed rc={rc}, no fluxling suggestion (transport dead?) err={err:.120} out={out:.80}"),
+        );
+    }
+    {
+        let (out, err, _rc) = probe_both("sleep 0");
+        check(
+            "fluxling.stupid.sleep",
+            err.contains("stupid-script pattern sleep-poll"),
+            &format!("sleep 0 produced no fluxling warn: err={err:.120} out={out:.80}"),
+        );
+    }
+    {
+        let (out, err, _rc) = probe_both("python3 -c pass");
+        check(
+            "fluxling.stupid.inline",
+            err.contains("stupid-script pattern inline-code"),
+            &format!("python3 -c produced no fluxling warn: err={err:.120} out={out:.80}"),
+        );
+    }
     for spec in FACES {
         if spec.name == "userland" {
             continue; // covered by userland.usage above
@@ -305,11 +355,14 @@ pub fn execute(args: &[String]) -> i32 {
 /// deliberate emergent target differs from GNU, marked EMERGENT below:
 /// 05b/05c heredoc terminator tolerance, 08 NUL device, 11 NTFS case
 /// collision under the default directory policy. Cell 03 encodes the
-/// CURRENT GNU-exact expectation (rc127, BOM not stripped); S2 adopts
-/// emergent BOM stripping as a deliberate divergence, at which point
-/// this expectation must be switched intentionally (live forkless
-/// already strips BOM at offset 0 and exits 0 — observed 2026-12-13),
-/// so the cell reports DIVERGE against GNU-exact until then.
+/// adopted emergent target (one leading UTF-8 BOM stripped at the
+/// script-file boundary, rc0 — O10, see `strip_one_leading_utf8_bom`
+/// in script_driver.rs and `tests/bom_boundary_o10.rs`); GNU/bash
+/// keeps the BOM as command-name data and fails rc127, so this cell
+/// is a deliberate, documented divergence from GNU-exact. Cell 11
+/// pins `LC_ALL=C` for its child so the external GNU `ls` collation
+/// is byte-order deterministic (GNU sorts by `LC_COLLATE`; the
+/// ambient locale is environment-defined and must not leak in).
 ///
 /// Prints one `PASS wingnu-<cell>` / `DIVERGE wingnu-<cell>: ...` line
 /// per cell plus a summary. Exit code = number of DIVERGE cells
@@ -374,21 +427,6 @@ fn execute_wingnu() -> i32 {
         if std::fs::remove_dir_all(dir).is_err() {
             let _ = std::fs::remove_dir_all(verbatim(dir));
         }
-    }
-
-    fn msys_path(p: &Path) -> String {
-        let s = p.to_string_lossy().replace('\\', "/");
-        let mut chars = s.chars();
-        if let (Some(drive), Some(':')) = (chars.next(), chars.next()) {
-            if drive.is_ascii_alphabetic() {
-                let rest: String = chars.collect();
-                return format!(
-                    "/{drive_lower}{rest}",
-                    drive_lower = drive.to_ascii_lowercase()
-                );
-            }
-        }
-        s
     }
 
     fn setup_longpath(dir: &Path) {
@@ -462,6 +500,18 @@ fn execute_wingnu() -> i32 {
         };
         if let Some(lease) = &gov_lease {
             cmd.env(crate::governor::GOV_TOKEN_ENV, lease.token());
+        }
+        // Sanctioned test surface: probation + fluxling depth
+        // suppressions exempt doctor children (see governor.rs /
+        // fluxling_hook.rs enabled()).
+        cmd.env("FORKLESS_DOCTOR_CHILD", "1");
+        // Cell 11's subject is the NTFS case-collision emergent, not
+        // collation: pin C-locale byte order for the external GNU
+        // `ls` (sorts by LC_COLLATE; ambient locale is
+        // environment-defined) so `Foo.txt` precedes `case11.sh`
+        // deterministically on every host.
+        if cell.id == "11" {
+            cmd.env("LC_ALL", "C");
         }
         let mut child = match cmd.spawn() {
             Ok(c) => {
@@ -538,15 +588,17 @@ fn execute_wingnu() -> i32 {
         want_rc: 0,
         setup: noop_setup,
     });
-    // 03 UTF-8 BOM: GNU-exact rc127 (see S2 note on execute_wingnu).
-    // want_err embeds the script path and is filled in per-cell below.
+    // 03 UTF-8 BOM: emergent target — one leading BOM stripped at the
+    // script-file boundary (O10), script executes rc0. GNU/bash fails
+    // rc127 (`$'\357\273\277echo': command not found`); the divergence
+    // is deliberate (see execute_wingnu doc note + bom_boundary_o10).
     cells.push(Want {
         id: "03",
         script: b"\xef\xbb\xbfecho bom\n".to_vec(),
         stdin: Vec::new(),
-        want_out: Vec::new(),
+        want_out: b"bom\n".to_vec(),
         want_err: Vec::new(),
-        want_rc: 127,
+        want_rc: 0,
         setup: noop_setup,
     });
     // 04 shebang CRLF as script-file argument (comment line).
@@ -739,13 +791,6 @@ fn execute_wingnu() -> i32 {
         let script_path = dir.join(&script_name);
         // Dynamic cells: expectations/scripts embed this tempdir.
         match cell.id {
-            "03" => {
-                cell.want_err = format!(
-                    "{}: line 1: $'\\357\\273\\277echo': command not found\n",
-                    msys_path(&script_path)
-                )
-                .into_bytes();
-            }
             "10" => {
                 let fwd = dir.join("drive.txt").to_string_lossy().replace('\\', "/");
                 let back = dir.join("drive.txt").to_string_lossy().into_owned();

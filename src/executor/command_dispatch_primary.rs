@@ -128,6 +128,22 @@ impl Executor {
                 }
             }
             Some(PrimarySlot::Sleep) => {
+                // Fluxling agentic gate (2026-12-15): sleep-poll in
+                // governed sessions is rewritten by fluxling and the
+                // rewrite executed, or denied loud (126) — before any
+                // fast path.
+                match crate::executor::fluxling_hook::fluxling_gate(&cmd.words.join(" ")) {
+                    crate::executor::fluxling_hook::FluxGate::Run(new) => {
+                        self.exit_code =
+                            crate::executor::fluxling_hook::run_rewritten(&new).unwrap_or(126);
+                        return Ok(Some(Ok(())));
+                    }
+                    crate::executor::fluxling_hook::FluxGate::Deny => {
+                        self.exit_code = 126;
+                        return Ok(Some(Ok(())));
+                    }
+                    crate::executor::fluxling_hook::FluxGate::Allow => {}
+                }
                 if !self.emulated_external_stands_down("sleep")
                     // rubash#2398: with the job-control channel live,
                     // GNU's sleep is a real job-controlled child
@@ -333,7 +349,12 @@ impl Executor {
                 Ok(())
             }
             Some(PrimarySlot::Head) => {
-                if !crate::builtins::head::can_builtin(&cmd.words[1..]) {
+                // transport-shim-10fail (2026-12-15): byte shapes take
+                // over only for a script resolution (pass-through shim);
+                // a native-image head keeps the external stage.
+                let byte_gate = crate::builtins::head::args_carry_byte_count(&cmd.words[1..])
+                    && !self.resolved_is_script("head");
+                if !crate::builtins::head::can_builtin(&cmd.words[1..]) || byte_gate {
                     self.execute_external(cmd)
                 } else {
                     self.execute_status_builtin(cmd, |s, c| {
@@ -342,7 +363,9 @@ impl Executor {
                 }
             }
             Some(PrimarySlot::Tail) => {
-                if !crate::builtins::tail::can_execute(&cmd.words[1..]) {
+                let byte_gate = crate::builtins::head::args_carry_byte_count(&cmd.words[1..])
+                    && !self.resolved_is_script("tail");
+                if !crate::builtins::tail::can_execute(&cmd.words[1..]) || byte_gate {
                     self.execute_external(cmd)
                 } else {
                     self.execute_status_builtin(cmd, |s, c| {

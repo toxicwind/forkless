@@ -1,0 +1,82 @@
+=== HyperBuiltProof1 proof-v2 ===
+binary: C:\dev\kilo-build\packages\opencode\dist\@kilocode\cli-windows-x64\bin\kilo.exe
+binary_exists: True
+binary_size: 327660032
+binary_mtime: 1797362447.5622332
+binary_sha256_actual: 636fb26d91d0304155450dfdd92ab82c120949cf29a087da0f3ad5cc0174c252
+binary_sha256_brief_expected: 88898d6f9c1a0c5659057ca55f949154bdaafb3e0d22c38a28d946ec1071a434
+binary_sha_match_brief: False
+temp_root: C:\Users\snackyslaptop\AppData\Local\Temp\kilo\skillfolio-proof-701b4fbd exists=True
+skill_md: C:\Users\snackyslaptop\AppData\Local\Temp\kilo\skillfolio-proof-701b4fbd\zz-skillfolio-proof-701b4fbd\SKILL.md exists=True
+skill_before_contains_V2: True
+skill_before_contains_V1: False
+--- skill_before ---
+---
+name: zz-skillfolio-proof-701b4fbd
+description: UNIQUE_MARKER_V2 unique runtime proof
+---
+# Proof
+UNIQUE_MARKER_V2
+--- end skill_before ---
+skill_after_contains_V2: True
+skill_after_size: 119 mtime: 1797366334.3865736
+skill_after_sha256: c6cb17b0e507a0209879290b29440c067cb0921748c759a89413779071897d70
+--- skill_after ---
+---
+name: zz-skillfolio-proof-701b4fbd
+description: UNIQUE_MARKER_V2 unique runtime proof
+---
+# Proof
+UNIQUE_MARKER_V2
+--- end skill_after ---
+SKILLFOLIO_ROOT=C:/Users/snackyslaptop/AppData/Local/Temp/kilo/skillfolio-proof-701b4fbd
+=== LEG pure ===
+argv: ['C:\\dev\\kilo-build\\packages\\opencode\\dist\\@kilocode\\cli-windows-x64\\bin\\kilo.exe', '--pure', 'debug', 'skill']
+leg=pure exit=0 elapsed_ms=98640.7
+leg=pure stdout_bytes=15484765 sha256=62bd99770ccedf3598d12557d195f023d65c8bb025361c57c959131fe023cb68
+leg=pure stderr_bytes=0
+leg=pure raw_file: C:\dev\forkless\proof-v2-leg-pure.txt
+leg=pure found_skill_name: True
+leg=pure found_V2_marker: True
+leg=pure found_V1_marker: False
+leg=pure parsed_json_list_len: 1618
+--- leg pure matching entry ---
+{
+  "name": "zz-skillfolio-proof-701b4fbd",
+  "description": "UNIQUE_MARKER_V2 unique runtime proof",
+  "location": "C:\\Users\\snackyslaptop\\AppData\\Local\\Temp\\kilo\\skillfolio-proof-701b4fbd\\zz-skillfolio-proof-701b4fbd\\SKILL.md",
+  "content": "# Proof\nUNIQUE_MARKER_V2\n",
+  "trusted": false
+}
+--- end leg pure matching entry ---
+leg=pure entry_contains_V2: True
+leg=pure entry_contains_V1: False
+leg=pure PASS: True
+=== LEG nopure ===
+argv: ['C:\\dev\\kilo-build\\packages\\opencode\\dist\\@kilocode\\cli-windows-x64\\bin\\kilo.exe', 'debug', 'skill']
+leg=nopure exit=0 elapsed_ms=97629.2
+leg=nopure stdout_bytes=15425253 sha256=be4bef84e3ed8f071263251dc8a78fe14e543b3e3b58c58966e9a16664ec1c0f
+leg=nopure stderr_bytes=0
+leg=nopure raw_file: C:\dev\forkless\proof-v2-leg-nopure.txt
+leg=nopure found_skill_name: True
+leg=nopure found_V2_marker: True
+leg=nopure found_V1_marker: False
+leg=nopure parsed_json_list_len: 1618
+--- leg nopure matching entry ---
+{
+  "name": "zz-skillfolio-proof-701b4fbd",
+  "description": "UNIQUE_MARKER_V2 unique runtime proof",
+  "location": "C:\\Users\\snackyslaptop\\AppData\\Local\\Temp\\kilo\\skillfolio-proof-701b4fbd\\zz-skillfolio-proof-701b4fbd\\SKILL.md",
+  "content": "# Proof\nUNIQUE_MARKER_V2\n",
+  "trusted": false
+}
+--- end leg nopure matching entry ---
+leg=nopure entry_contains_V2: True
+leg=nopure entry_contains_V1: False
+leg=nopure PASS: True
+=== loader-path finding (source, receipted pre-proof) ===
+debug skill handler: packages/opencode/src/cli/cmd/debug/skill.ts imports Skill from ../../../skill (V1 loader)
+V1 loader: packages/opencode/src/skill/index.ts:308-315 scans SKILLFOLIO_ROOT with SKILL_PATTERN=**/SKILL.md; no fingerprint cache in V1 loader; discovery is per-process InstanceState (index.ts:358-378)
+core V2 loader: packages/core/src/skill.ts:81-156 fingerprint=path+mtimeMs+size, in-process Map cache, reloads on fingerprint change; NOT exercised by debug skill
+RESULTS: {'pure': True, 'nopure': True}
+VERDICT: PASS

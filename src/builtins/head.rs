@@ -4,30 +4,70 @@
 //! GNU head would, then — iff lines were dropped — one marker line:
 //!   [reflex: <dropped> of <total> lines omitted]
 //! Total counts newlines (wc -l semantics): a final line without a
-//! trailing newline is not a line. Byte forms (-c) and multiple files
-//! stand down to the external command (dispatch checks `can_builtin`).
+//! trailing newline is not a line. Multiple files stand down to the
+//! external command (dispatch checks `can_builtin`).
+//!
+//! transport-shim-10fail (2026-12-15): byte forms (`-c`/`--bytes`,
+//! signed operands per GNU) parse into `Opts::bytes` and run through
+//! the byte paths in `run` — stream-and-stop for the positive form,
+//! a hold-back ring for all-but-last. The primary dispatch gates the
+//! takeover on a script resolution (native coreutils keeps the
+//! external stage); this module only owns the shape.
 
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
+
+/// Byte-count selection (`-c`): first N bytes, or all but the last N
+/// bytes for a signed operand (GNU `head -c -N`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ByteCount {
+    First(usize),
+    AllButLast(usize),
+}
 
 pub struct Opts {
     pub n: usize,
     pub file: Option<String>,
+    pub bytes: Option<ByteCount>,
+}
+
+fn parse_byte_operand(value: &str) -> Option<ByteCount> {
+    let (negative, digits) = match value.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, value),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let count: usize = digits.parse().ok()?;
+    Some(if negative {
+        ByteCount::AllButLast(count)
+    } else {
+        ByteCount::First(count)
+    })
 }
 
 /// Parse the labelled forms: default 10, -n N, -nN, --lines=N,
-/// --lines N, -NUM, then at most one file operand (`-` = stdin).
+/// --lines N, -NUM, byte forms -c N, -cN, --bytes=N, --bytes N,
+/// then at most one file operand (`-` = stdin).
 pub fn parse(args: &[String]) -> Option<Opts> {
     let mut n: Option<usize> = None;
+    let mut bytes: Option<ByteCount> = None;
     let mut file: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
         if let Some(v) = a.strip_prefix("--lines=") {
             n = Some(v.parse().ok()?);
+        } else if let Some(v) = a.strip_prefix("--bytes=") {
+            bytes = Some(parse_byte_operand(v)?);
         } else if a == "--lines" || a == "-n" {
             let v = args.get(i + 1)?;
             n = Some(v.parse().ok()?);
+            i += 1;
+        } else if a == "--bytes" || a == "-c" {
+            let v = args.get(i + 1)?;
+            bytes = Some(parse_byte_operand(v)?);
             i += 1;
         } else if let Some(v) = a.strip_prefix("-n") {
             if v.is_empty() {
@@ -36,6 +76,14 @@ pub fn parse(args: &[String]) -> Option<Opts> {
                 i += 1;
             } else {
                 n = Some(v.parse().ok()?);
+            }
+        } else if let Some(v) = a.strip_prefix("-c") {
+            if v.is_empty() {
+                let v = args.get(i + 1)?;
+                bytes = Some(parse_byte_operand(v)?);
+                i += 1;
+            } else {
+                bytes = Some(parse_byte_operand(v)?);
             }
         } else if a.len() > 1 && a.starts_with('-') && a[1..].chars().all(|c| c.is_ascii_digit()) {
             n = Some(a[1..].parse().ok()?);
@@ -53,6 +101,7 @@ pub fn parse(args: &[String]) -> Option<Opts> {
     Some(Opts {
         n: n.unwrap_or(10),
         file,
+        bytes,
     })
 }
 
@@ -60,6 +109,14 @@ pub fn can_builtin(args: &[String]) -> bool {
     // --help/--version are face-owned (generated from FaceSpec); refusing
     // them here leaked to GNU head and broke the help/version contract.
     args.iter().any(|a| a == "--help" || a == "--version") || parse(args).is_some()
+}
+
+/// transport-shim-10fail (2026-12-15): whether `args` carry a byte-count
+/// option (`-c`/`--bytes` in any accepted spelling). The primary arms
+/// run the byte-mode faces only for script resolutions; a native-image
+/// resolution keeps declining to the external program.
+pub fn args_carry_byte_count(args: &[String]) -> bool {
+    parse(args).is_some_and(|opts| opts.bytes.is_some())
 }
 
 /// Pure cut core (unit-tested): given lines, return kept lines plus the
@@ -122,8 +179,96 @@ fn write_first_n_stream<R: BufRead, W: Write>(reader: &mut R, out: &mut W, n: us
     0
 }
 
+/// The face's stdin source (transport-shim-10fail): the executor stages
+/// the command's stdin text (`<file`, heredoc, pipeline carrier) as a
+/// mirror for emulated-external faces (`execute_face_with_mirror`); a
+/// face reading raw process stdin starves under `<file` (the mirror
+/// holds the file bytes). Nonempty mirror wins; the empty sentinel
+/// (dispatch engaged, no text) falls back to the process stdin, the
+/// timeout-face discipline.
+pub(crate) fn face_stdin() -> Box<dyn Read> {
+    if let Some(bytes) = crate::executor::take_stdin_mirror().filter(|b| !b.is_empty()) {
+        Box::new(io::Cursor::new(bytes))
+    } else {
+        Box::new(io::stdin())
+    }
+}
+
+/// Byte-mode runner (transport-shim-10fail): `First(n)` reads exactly
+/// n bytes and stops (never drains an unbounded producer — P4);
+/// `AllButLast(n)` holds the trailing n bytes in a ring and streams
+/// what falls out, terminating at EOF like GNU. No reflex marker in
+/// byte mode (the pinned transport contract: `head -c 3` prints 3
+/// bytes, nothing else).
+fn run_bytes(opts: &Opts, count: ByteCount) -> i32 {
+    let mut reader: Box<dyn Read> = match &opts.file {
+        Some(f) if f != "-" => match File::open(f) {
+            Ok(fh) => Box::new(fh),
+            Err(e) => {
+                crate::builtins::face_out::err_line(&format!(
+                    "head: cannot open '{}' for reading: {e}",
+                    f
+                ));
+                return 1;
+            }
+        },
+        _ => face_stdin(),
+    };
+    let mut out = crate::builtins::face_out::FaceOut;
+    match count {
+        ByteCount::First(mut remaining) => {
+            let mut buf = [0_u8; 8192];
+            while remaining > 0 {
+                let want = remaining.min(buf.len());
+                match reader.read(&mut buf[..want]) {
+                    Ok(0) => break,
+                    Ok(size) => {
+                        if out.write_all(&buf[..size]).is_err() {
+                            break;
+                        }
+                        remaining -= size;
+                    }
+                    Err(e) => {
+                        crate::builtins::face_out::err_line(&format!("read error: {e}"));
+                        return 1;
+                    }
+                }
+            }
+        }
+        ByteCount::AllButLast(drop_last) => {
+            let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+            let mut buf = [0_u8; 8192];
+            'outer: loop {
+                match reader.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(size) => {
+                        for &byte in &buf[..size] {
+                            ring.push_back(byte);
+                            if ring.len() > drop_last {
+                                let front = ring.pop_front().expect("ring len checked");
+                                if out.write_all(&[front]).is_err() {
+                                    break 'outer;
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        crate::builtins::face_out::err_line(&format!("read error: {e}"));
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    let _ = out.flush();
+    0
+}
+
 fn run(opts: &Opts) -> i32 {
     let tail = false;
+    if let Some(count) = opts.bytes {
+        return run_bytes(opts, count);
+    }
     // Stdin (pipe/stream): stream-and-stop. The reflex marker needs a
     // known total line count, which a stream cannot provide without
     // draining it — for stdin, GNU termination semantics win over the
@@ -131,7 +276,7 @@ fn run(opts: &Opts) -> i32 {
     // EOF is bounded).
     let stdin_stream = matches!(&opts.file, None) || opts.file.as_deref() == Some("-");
     if stdin_stream {
-        let mut reader = BufReader::new(io::stdin());
+        let mut reader = BufReader::new(face_stdin());
         let mut out = crate::builtins::face_out::FaceOut;
         return write_first_n_stream(&mut reader, &mut out, opts.n);
     }
@@ -147,7 +292,7 @@ fn run(opts: &Opts) -> i32 {
                 return 1;
             }
         },
-        _ => Box::new(BufReader::new(io::stdin())),
+        _ => Box::new(BufReader::new(face_stdin())),
     };
     let mut out = crate::builtins::face_out::FaceOut;
     // Stream: count newlines total while keeping only the needed window.
@@ -279,7 +424,7 @@ pub fn execute(args: &[String]) -> i32 {
         Some(opts) => run(&opts),
         None => {
             crate::builtins::face_out::err_line(&format!(
-                "head: unsupported form (byte count, multiple files, or bad option)"
+                "head: unsupported form (multiple files or bad option)"
             ));
             1
         }
@@ -351,7 +496,16 @@ mod tests {
         assert_eq!(parse(&["--lines=3".into()]).unwrap().n, 3);
         assert_eq!(parse(&["-3".into()]).unwrap().n, 3);
         assert_eq!(parse(&[]).unwrap().n, 10);
-        assert!(parse(&["-c".into(), "5".into()]).is_none());
+        // transport-shim-10fail: byte forms parse (signed operand =
+        // all-but-last, GNU grammar).
+        assert_eq!(
+            parse(&["-c".into(), "5".into()]).unwrap().bytes,
+            Some(ByteCount::First(5))
+        );
+        assert_eq!(
+            parse(&["-c-5".into()]).unwrap().bytes,
+            Some(ByteCount::AllButLast(5))
+        );
         assert!(parse(&["a".into(), "b".into()]).is_none());
     }
 }

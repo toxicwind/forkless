@@ -147,7 +147,16 @@ pub fn execute(args: &[String]) -> i32 {
     // (lsblk/head/...) dispatch in-process instead of 127ing on PATH
     // resolution, and so the whole tree stays killable via the child.
     let mut child_cmd = {
-        let selfexe = std::env::current_exe().unwrap_or_default();
+        // Same resolution as the trap-exec spawn: under
+        // `cargo test --lib` current_exe() is the libtest binary,
+        // which exits 101 on `-c` instead of running the command
+        // (pre-existing missing_command_is_127_face failure). The
+        // helpers return None outside test layouts, so production
+        // behaviour is unchanged.
+        let selfexe = crate::executor::test_rubash_binary_from_env()
+            .or_else(crate::executor::test_rubash_binary_from_current_exe)
+            .or_else(|| std::env::current_exe().ok())
+            .unwrap_or_default();
         let joined = opts
             .cmd
             .iter()
@@ -336,6 +345,13 @@ pub fn execute(args: &[String]) -> i32 {
             Ok(None) => {
                 if let Some(d) = deadline {
                     if Instant::now() >= d {
+                        // Kill the whole tree, not just the direct
+                        // child: grandchildren holding the pumped
+                        // pipes would otherwise survive the direct
+                        // kill, stall the pump joins below, and
+                        // outlive this shell (same orphan shape as
+                        // the 2026-12-14 settle-reap incident).
+                        crate::settle::kill_descendant_tree(child.id());
                         let _ = child.kill();
                         let _ = child.wait();
                         for h in pump_join {

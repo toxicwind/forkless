@@ -29,19 +29,30 @@ use std::process::{Command, Stdio};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Shell-form path (`/c/...`, `/cygdrive/c/...`) to process form.
+/// The drive letter is the second char (`/c/...`): `/` then an
+/// ASCII-alphabetic drive then `/`. `/cygdrive/c/...` carries the
+/// explicit `:` (`c:\...`), unlike the MSYS `/c/...` spelling whose
+/// colon is implicit.
 fn process_form(value: &str) -> PathBuf {
-    let mut chars = value.chars();
-    if value.starts_with("/cygdrive/") {
-        let rest: String = value.chars().skip("/cygdrive/".len()).collect();
-        return PathBuf::from(rest.replace('/', "\\"));
-    }
-    if value.starts_with('/') {
+    if let Some(rest) = value.strip_prefix("/cygdrive/") {
+        let mut chars = rest.chars();
         if let (Some(drive), Some('/')) = (chars.next(), chars.next()) {
             if drive.is_ascii_alphabetic() {
-                let rest: String = value.chars().skip(2).collect();
-                return PathBuf::from(format!("{drive}:{rest}").replace('/', "\\"));
+                let after: String = rest.chars().skip(2).collect();
+                return PathBuf::from(format!("{drive}:/{after}").replace('/', "\\"));
             }
         }
+        return PathBuf::from(value);
+    }
+    let bytes = value.as_bytes();
+    if bytes.len() >= 3
+        && bytes[0] == b'/'
+        && bytes[1].is_ascii_alphabetic()
+        && bytes[2] == b'/'
+    {
+        let drive = bytes[1] as char;
+        let rest: String = value.chars().skip(2).collect();
+        return PathBuf::from(format!("{drive}:{rest}").replace('/', "\\"));
     }
     PathBuf::from(value)
 }

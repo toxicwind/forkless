@@ -7,8 +7,8 @@
 //!
 //! Full census table (19 cells): the doctor harness encodes each
 //! cell's GNU-exact repr (or deliberate emergent target for
-//! 05b/05c/08/11, and GNU-exact rc127 for 03 pending the S2 BOM
-//! decision) and reports PASS/DIVERGE per cell; exit = DIVERGE count.
+//! 03/05b/05c/08/11) and reports PASS/DIVERGE per cell;
+//! exit = DIVERGE count.
 
 use std::fs;
 use std::io::Read;
@@ -109,10 +109,10 @@ fn verdict_of<'a>(out: &'a str, cell: &str) -> Option<&'a str> {
 
 /// Every census cell must be reported exactly once. Cells whose
 /// GNU-exact target sibling lanes are actively flipping (01 trailing
-/// CR, 03 BOM S2, 06 quoted CR, 09 trailing dot/space, 14 capture CR)
-/// are asserted present-as-PASS|DIVERGE; all other cells encode stable
+/// CR, 06 quoted CR, 09 trailing dot/space, 14 capture CR) are
+/// asserted present-as-PASS|DIVERGE; all other cells encode stable
 /// targets (GNU-exact, or the deliberate emergent targets for
-/// 05b/05c/08/11 documented in doctor.rs) and must PASS. Exit code
+/// 03/05b/05c/08/11 documented in doctor.rs) and must PASS. Exit code
 /// must equal the DIVERGE count (doctor wingnu semantics).
 #[test]
 fn wingnu_all_census_cells_reported() {
@@ -135,7 +135,8 @@ fn wingnu_all_census_cells_reported() {
         );
     }
     for cell in [
-        "02", "04", "05", "05b", "05c", "05d", "07", "08", "10", "11", "12", "13a", "13b", "13c",
+        "02", "03", "04", "05", "05b", "05c", "05d", "07", "08", "10", "11", "12", "13a", "13b",
+        "13c",
     ] {
         assert_eq!(
             verdict_of(&out, cell),
@@ -143,7 +144,7 @@ fn wingnu_all_census_cells_reported() {
             "cell {cell} must PASS against its encoded expectation; rc={rc} stdout={out:?} stderr={err:?}"
         );
     }
-    for cell in ["01", "03", "06", "09", "14"] {
+    for cell in ["01", "06", "09", "14"] {
         assert!(
             verdict_of(&out, cell).is_some(),
             "volatile GNU cell {cell} must be reported; rc={rc} stdout={out:?} stderr={err:?}"

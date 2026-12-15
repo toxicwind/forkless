@@ -1,0 +1,15 @@
+# Beast remote execution/cache (pens build beast, flux/product/beast).
+# Opt-in per invocation so laptop-local builds stay local:
+#   bazel build //:forkless --config=beast
+build:beast --bes_results_url=http://10.0.0.218:25217/invocation/
+build:beast --bes_backend=grpc://10.0.0.218:25218
+build:beast --remote_cache=grpc://10.0.0.218:25218
+# On pens itself, loopback endpoints also work (same beast):
+build:beast-pens --bes_results_url=http://127.0.0.1:25217/invocation/
+build:beast-pens --bes_backend=grpc://127.0.0.1:25218
+build:beast-pens --remote_cache=grpc://127.0.0.1:25218
+# Cross target: build FOR Windows while exec stays Arch/Linux (TB-055).
+# Combine: bazel build //:forkless --config=beast --config=windows
+build:windows --platforms=//platforms:windows_msvc
+build:linux --platforms=//platforms:linux_x86_64
+common --enable_platform_specific_config

@@ -1,0 +1,18 @@
+{
+	"mcpServers": {
+		"thresher-pens": {
+			"type": "http",
+			"url": "http://10.0.0.218:25127/mcp",
+			"tools": [
+				"*"
+			]
+		},
+		"thresher-snackyslaptop": {
+			"type": "http",
+			"url": "http://127.0.0.1:25128/mcp",
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

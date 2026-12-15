@@ -1245,13 +1245,16 @@ pub(crate) const COMMAND_REGISTRY: &[CommandRow] = &[
     // arms gate on tail::can_execute and decline to external
     // otherwise, the pipeline stage arm answers can_execute shapes
     // inline from the stage input. Row policy is the stage arm's
-    // (Replace/FailClosed), the head row's pair. Tail is not in
-    // PIPELINE_STANDIN (the table has exactly head/wc/yes) and not
-    // yet in PIPELINE_PRECHECK (see the precheck pin amendment).
+    // (Replace/FailClosed), the head row's pair. transport-shim-10fail
+    // (2026-12-15): tail joins PIPELINE_STANDIN (`--internal-tail`
+    // spawn stand-in) so a script-resolved tail member routes to the
+    // internal sentinel instead of a PATH pass-through shim; the
+    // row's PipelineStage impl stays the sequential arm. Still not in
+    // PIPELINE_PRECHECK (see the precheck pin amendment).
     CommandRow {
         name: "tail",
         class: ClaimClass::PipelineOnly,
-        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage arm (can_execute shapes from stage input; -f/-c and file-operand shapes decline to the external stage)")],
+        impls: &[ImplRef::new(Entry::SimpPrimary, "command_dispatch_primary -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::CmdPrimary, "command_no_alias -> builtins/tail (can_execute shapes; declines to external)"), ImplRef::new(Entry::PipelineStage, "pipeline_exec stage arm (can_execute shapes from stage input; -f/-c and file-operand shapes decline to the external stage)"), ImplRef::new(Entry::PipelineStandIn, "pipeline_exec spawn stand-in (sentinel program name)")],
         admission: Admission::Full,
         stand_down: StandDown::new(ResolvablePolicy::Replace, UnresolvablePolicy::FailClosed),
         function_shadow: FunctionShadow::Allow,
@@ -2026,7 +2029,7 @@ pub(crate) fn pipeline_precheck_claims(word: &str) -> bool {
 /// sorted: names the concurrent planner may replace with the
 /// internal sentinel program when only the hash table resolves
 /// them.
-pub(crate) const PIPELINE_STANDIN: &[&str] = &["head", "wc", "yes"];
+pub(crate) const PIPELINE_STANDIN: &[&str] = &["head", "tail", "wc", "yes"];
 
 /// Whether the spawn stand-in claims `word`.
 pub(crate) fn pipeline_standin_claims(word: &str) -> bool {
@@ -2756,14 +2759,16 @@ mod registry_consistency {
         // (doctor/lsblk/nohup/pgrep/pkill/ps/pstree/setsid/timeout/
         // userland/w, BH verdict successor) take Introspection::
         // Emulated with their Fastpath class, per this test's loop
-        // below. Deliberate pin extension, not drift.
+        // below. Deliberate pin extension, not drift. G1 drift fix
+        // 2026-12-15: `killall` row (024c4f67) joins the set with its
+        // Fastpath class.
         assert_eq!(
             emulated,
             set(&[
                 "uname", "arch", "stty", "sleep", "dirname", "basename", "cat", "chmod", "cp",
                 "env", "mkdir", "mkfifo", "rm", "rmdir", "sed", "touch", "tty", "tput", "doctor",
-                "git", "gitw", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree", "setsid",
-                "timeout", "userland", "w",
+                "git", "gitw", "killall", "lsblk", "nohup", "pgrep", "pkill", "ps", "pstree",
+                "setsid", "timeout", "userland", "w",
             ])
         );
         for row in COMMAND_REGISTRY {
@@ -2863,12 +2868,13 @@ mod registry_consistency {
         // setsid/timeout/userland/w) whose primary arms run
         // unconditionally — the BH-named projection debt. Their
         // HashRecord stays No (no fastpath hash route calls), so
-        // fastpath_hash_record_route_is_pinned is unchanged.
+        // fastpath_hash_record_route_is_pinned is unchanged. G1 drift
+        // fix 2026-12-15: `killall` row (024c4f67) joins the class.
         assert_eq!(
             class_rows(ClaimClass::Fastpath),
             set(&[
-                "sleep", "dirname", "basename", "doctor", "git", "gitw", "lsblk", "nohup", "pgrep",
-                "pkill", "ps", "pstree", "setsid", "timeout", "userland", "w",
+                "sleep", "dirname", "basename", "doctor", "git", "gitw", "killall", "lsblk",
+                "nohup", "pgrep", "pkill", "ps", "pstree", "setsid", "timeout", "userland", "w",
             ])
         );
     }

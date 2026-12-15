@@ -1818,6 +1818,24 @@ fn configured_compatible_shell<S: BuildHasher>(
     executable_candidate(&candidate, env_vars)
 }
 
+/// Whether the resolved candidate at `path` is a text script (first
+/// bytes `#!`) rather than a native image — the path-based twin of
+/// `Executor::resolved_candidate_is_script` (lookup_paths.rs), for
+/// callers that already hold the `find_user_command` result. An
+/// unreadable candidate answers false; the spawn it guards reports
+/// such errors itself. transport-shim-10fail (2026-12-15): the
+/// pipeline spec preference uses this to route script-resolved
+/// `head`/`tail` members to the internal sentinel instead of trusting
+/// a PATH pass-through shim with an unbounded producer.
+pub(crate) fn candidate_is_script(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut head = [0u8; 2];
+    file.read_exact(&mut head).is_ok() && &head == b"#!"
+}
+
 pub fn should_run_with_shell(path: &Path) -> bool {
     if cfg!(windows) {
         if matches!(
@@ -2361,7 +2379,9 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
     // gates the class with the rest of the Option B dialect, so the field
     // rollback restores the pre-exclusion funnel wholesale.
     #[cfg(windows)]
-    let namespace_bridge = !argv_dialect_legacy(env_vars) && is_namespace_bridge_program(program);
+    let namespace_bridge = !argv_dialect_legacy(env_vars)
+        && (is_namespace_bridge_program(program)
+            || is_forkless_pens_invocation(program, args));
     // unixwin/rubash#592: drive-form operands (`/d/x`, `/c/...`) translate
     // for the POSIX-aware class too, so the pre-translation is complete
     // across execution context, argument position and target existence. The
@@ -2513,7 +2533,7 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
         // spawn of the text batch file fails at CreateProcess
         // (not a PE image): honest refusal, the batch never runs,
         // and no cmd.exe is ever started for quarantined argv.
-        if batch_cmd_arg_violation(program, &native_args).is_some() {
+        if super::external_inner::batch_cmd_arg_violation(program, &native_args).is_some() {
             let mut command = Command::new(cmd_compatible_windows_path(program));
             push_external_args(&mut command, &native_args);
             return (command, false);
@@ -3402,6 +3422,22 @@ fn is_namespace_bridge_program(program: &Path) -> bool {
         .unwrap_or("")
         .to_ascii_lowercase();
     matches!(stem.as_str(), "wsl" | "ssh" | "scp" | "sftp")
+}
+
+/// Forkless `pens` face (rsh-fleet-onboard-path-drift 2026-12-15): the
+/// `forkless` program's pens face bridges into another filesystem
+/// namespace, so its payload is remote-namespace data rather than paths
+/// in the local namespace. Like the fixed bridge set above, every word
+/// of a pens invocation must cross verbatim; other `forkless`
+/// invocations are ordinary native children and keep the funnel.
+#[cfg(windows)]
+fn is_forkless_pens_invocation(program: &Path, args: &[String]) -> bool {
+    let stem = program
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    stem == "forkless" && args.first().is_some_and(|arg| arg == "pens")
 }
 
 /// Option B (niubash#124(b), the MSYS per-child dialect model): whether a
@@ -7665,7 +7701,14 @@ mod tests {
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
-        assert_eq!(actual, args);
+        // lib-G2-windows-paths: the `/C` switch must stay verbatim (never
+        // mapped into `__RUBASH_SHELL_ROOT` as a drive-root path). The
+        // space-bearing operand is stored raw-quoted by the single quoting
+        // owner (push_external_args): `get_args` surfaces that stored
+        // quoting while the child receives the decoded `echo child`
+        // token (CommandLineToArgvW; live-proven by the O3 argv-observer
+        // tests). Expecting the bare word here predates that owner.
+        assert_eq!(actual, vec!["/C".to_string(), "\"echo child\"".to_string()]);
     }
 
     #[cfg(windows)]
@@ -7815,10 +7858,17 @@ mod tests {
 
         assert!(!used_shell);
         assert_eq!(PathBuf::from(command.get_program()), pwsh);
+        // lib-G2-windows-paths: the ps1 branch also passes
+        // `-WindowStyle Hidden` (headless spawns never allocate a
+        // console window; CHANGELOG Unreleased windowless-spawn entry,
+        // paired with CREATE_NO_WINDOW on the same Command). This
+        // expectation predates that flag.
         assert_eq!(
             args,
             vec![
                 "-NoProfile".to_string(),
+                "-WindowStyle".to_string(),
+                "Hidden".to_string(),
                 "-ExecutionPolicy".to_string(),
                 "Bypass".to_string(),
                 "-File".to_string(),
@@ -8116,7 +8166,13 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert!(!used_shell);
-        assert_eq!(args, vec![" ".to_string(), r"\n".to_string()]);
+        // lib-G2-windows-paths: `\n` (backslash data) crosses verbatim —
+        // the assertion this test exists for. The single-space operand
+        // is stored raw-quoted by push_external_args (space-containing
+        // native args are quoted on the Windows command line), so
+        // `get_args` surfaces `" "` while the child still receives the
+        // one-space token; expecting the bare space predates that owner.
+        assert_eq!(args, vec!["\" \"".to_string(), r"\n".to_string()]);
     }
 
     #[cfg(windows)]
@@ -9107,6 +9163,33 @@ mod tests {
                 );
             }
         }
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pathmatrix_bridge_forkless_pens_payload_crosses_verbatim() {
+        // The forkless pens face interprets its payload in a remote
+        // namespace (rsh-fleet-onboard-path-drift 2026-12-15), so every
+        // word crosses verbatim; a forkless invocation without the pens
+        // face is an ordinary native child and still translates.
+        let root = i164_fixture_root();
+        let env_vars = i164_rooted_env(&root);
+        let forkless = PathBuf::from("forkless.exe");
+
+        let args = ["pens", "/tmp/x", "/home/u/x", "/usr/bin", "/c/Windows"];
+        assert_eq!(
+            child_argv(&forkless, &args, &env_vars),
+            args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            child_argv(&forkless, &["/tmp/x"], &env_vars),
+            vec![std::env::temp_dir()
+                .join("x")
+                .to_string_lossy()
+                .into_owned()]
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

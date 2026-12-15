@@ -4185,7 +4185,7 @@ impl Executor {
         {
             return None;
         }
-        let program =
+        let mut program =
             find_user_command(&expanded_name, &self.shell_state.env_vars).or_else(|| {
                 // rubash#1545: the internal-program stand-in may only
                 // stand in for a command GNU would resolve (findcmd.c
@@ -4212,6 +4212,22 @@ impl Executor {
         }
         let mut args: Vec<String> = first_fields.into_iter().skip(1).collect();
         args.extend(self.expand_stage_tail_words(command));
+        // transport-shim-10fail (2026-12-15): a stand-in name whose
+        // PATH resolution is a script (the reflex pipeline shim shape:
+        // `#!/bin/sh … exec cat`) must not be trusted with a pipeline
+        // member — the shim forwards unbounded streams and the
+        // producer never dies (GNU forks real pipes, execute_cmd.c:2620;
+        // the consumer owns termination, P4). When the invocation is a
+        // pipe shape the internal utility reproduces byte-exactly,
+        // prefer the sentinel over the script; a native-image
+        // resolution keeps the real program (byte-exact coreutils).
+        if pipeline_standin_claims(&expanded_name)
+            && internal_pipeline_program_name(&program).is_none()
+            && crate::executor::path::candidate_is_script(&program)
+            && internal_utility_representable(&args)
+        {
+            program = internal_pipeline_program(&expanded_name);
+        }
         // rubash#1540: the latch net described at the snapshot above —
         // a DISCARD-class failure raised anywhere in this member's
         // speculative expansion voids the spec.
@@ -6598,7 +6614,8 @@ impl Executor {
                 self.restore_spec_env(saved_env);
                 return Ok(None);
             }
-            let Some(program) = find_user_command(&expanded_name, &self.shell_state.env_vars)
+            let Some(mut program) =
+                find_user_command(&expanded_name, &self.shell_state.env_vars)
             else {
                 self.restore_spec_env(saved_env);
                 return Ok(None);
@@ -6608,6 +6625,16 @@ impl Executor {
             // Same child-argv carrier decode as the sequential spawn path.
             for arg in &mut args {
                 *arg = super::execution_misc::restore_command_substitution_output(arg);
+            }
+            // transport-shim-10fail twin of the preference in
+            // concurrent_external_stage_spec_inner: a script-resolved
+            // stand-in member routes to the internal sentinel.
+            if pipeline_standin_claims(&expanded_name)
+                && internal_pipeline_program_name(&program).is_none()
+                && crate::executor::path::candidate_is_script(&program)
+                && internal_utility_representable(&args)
+            {
+                program = internal_pipeline_program(&expanded_name);
             }
             // rubash#1564: the member's spec is built — roll the
             // speculative binds back before the next member expands,
@@ -9017,8 +9044,44 @@ impl Executor {
                 // Pipeline tail consumes the stage INPUT (not process
                 // stdin): last N lines + Reflex marker first, mirroring
                 // the Head arm's spec.apply(input) fast path. File
-                // operands and -f/-c decline to the external stage.
+                // operands and -f/-c decline to the external stage —
+                // except transport-shim-10fail (2026-12-15): a -c shape
+                // whose resolution is a script (pass-through shim)
+                // answers inline with the last-N-bytes selection (no
+                // marker in byte mode, the sequential line arm's word).
                 let args = self.expand_pipeline_stage_arg_words(command, 1);
+                // transport-shim-10fail: byte forms answer inline when
+                // the resolution is a script — checked BEFORE the line
+                // path (can_execute now accepts -c via the shared parse,
+                // so the old decline-only branch never sees them).
+                if crate::builtins::head::args_carry_byte_count(&args) {
+                    let script_candidate = find_user_command(
+                        "tail",
+                        &self.shell_state.env_vars,
+                    )
+                    .is_some_and(|program| {
+                        crate::executor::path::candidate_is_script(&program)
+                    });
+                    if script_candidate {
+                        if let Some(HeadLineCount::FirstBytes(count)) =
+                            parse_head_line_count(&args)
+                        {
+                            if let Some(status) = self.pipeline_prefix_arith_status(command) {
+                                return Ok(Some((String::new(), String::new(), status)));
+                            }
+                            let decoded = crate::executor::substitution_metadata::shell_text_to_raw_bytes(input);
+                            let keep = decoded.len().saturating_sub(count);
+                            let out = crate::executor::substitution_metadata::bytes_to_shell_text(&decoded[keep..]);
+                            return Ok(Some((out, String::new(), 0)));
+                        }
+                    }
+                    return self.execute_external_pipeline_stage(
+                        command,
+                        input,
+                        stdin_inherit,
+                        Some(&mut stage_preopened),
+                    );
+                }
                 if !crate::builtins::tail::can_execute(&args) {
                     return self.execute_external_pipeline_stage(
                         command,
@@ -9212,10 +9275,14 @@ impl Executor {
                     .collect::<Vec<_>>();
                 // GNU head with file operands ignores stdin and reads the
                 // files (`printf x | head -1 f*` prints the file header, not
-                // the pipe input), and byte mode has no line representation.
-                // Only the plain line-count shapes parse_head_line_count
-                // accepts may stay inline; every malformed/missing/negative
-                // count (niubash#708) declines so the real head reports it.
+                // the pipe input). Only the shapes parse_head_line_count
+                // accepts may stay inline; every malformed/missing count
+                // (niubash#708) declines so the real head reports it.
+                // transport-shim-10fail (2026-12-15): byte selections stay
+                // inline only when the resolution is a script (the reflex
+                // pass-through shim shape) — a native-image head keeps the
+                // external stage so coreutils' own byte/diagnostic surface
+                // is preserved byte-exactly.
                 let Some(spec) = parse_head_line_count(&args) else {
                     return self.execute_external_pipeline_stage(
                         command,
@@ -9224,6 +9291,26 @@ impl Executor {
                         Some(&mut stage_preopened),
                     );
                 };
+                if matches!(
+                    spec,
+                    HeadLineCount::FirstBytes(_) | HeadLineCount::AllButLastBytes(_)
+                ) {
+                    let script_candidate = find_user_command(
+                        "head",
+                        &self.shell_state.env_vars,
+                    )
+                    .is_some_and(|program| {
+                        crate::executor::path::candidate_is_script(&program)
+                    });
+                    if !script_candidate {
+                        return self.execute_external_pipeline_stage(
+                            command,
+                            input,
+                            stdin_inherit,
+                            Some(&mut stage_preopened),
+                        );
+                    }
+                }
                 // rubash#3456: committed to the inline arm — probe the prefix.
                 if let Some(status) = self.pipeline_prefix_arith_status(command) {
                     return Ok(Some((String::new(), String::new(), status)));
@@ -10633,21 +10720,42 @@ fn trap_stage_installs_exit(command: &CommandNode) -> bool {
 
 /// Line selection for the inline `head` arms. GNU `head -n -N` prints all but
 /// the last N lines, which a plain `usize` cannot represent, so the count
-/// carries its sign.
+/// carries its sign. transport-shim-10fail (2026-12-15): byte selections
+/// (`-c N` / `-c -N`) join the enum — the sequential arm represents them
+/// over the transport-decoded bytes (the `translate_tr` precedent) so a
+/// script-resolved `head` never has to spawn for `-c` shapes.
 pub(in crate::executor) enum HeadLineCount {
     First(usize),
     AllButLast(usize),
+    FirstBytes(usize),
+    AllButLastBytes(usize),
 }
 
 impl HeadLineCount {
     /// Apply the selection to transport text. Only `\n` (never a carrier byte)
-    /// delimits lines, so the split stays byte-exact.
+    /// delimits lines, so the split stays byte-exact. Byte selections run
+    /// over the decoded bytes and re-encode (carrier pairs are 2 units in
+    /// transport text but 1 byte on the wire — counting either alphabet
+    /// against the other's budget would mis-select).
     pub(in crate::executor) fn apply(&self, input: &str) -> String {
         match *self {
             HeadLineCount::First(count) => input.split_inclusive('\n').take(count).collect(),
             HeadLineCount::AllButLast(count) => {
                 let lines = input.split_inclusive('\n').collect::<Vec<_>>();
                 lines[..lines.len().saturating_sub(count)].concat()
+            }
+            HeadLineCount::FirstBytes(count) => {
+                let decoded =
+                    crate::executor::substitution_metadata::shell_text_to_raw_bytes(input);
+                crate::executor::substitution_metadata::bytes_to_shell_text(
+                    &decoded[..decoded.len().min(count)],
+                )
+            }
+            HeadLineCount::AllButLastBytes(count) => {
+                let decoded =
+                    crate::executor::substitution_metadata::shell_text_to_raw_bytes(input);
+                let keep = decoded.len().saturating_sub(count);
+                crate::executor::substitution_metadata::bytes_to_shell_text(&decoded[..keep])
             }
         }
     }
@@ -10669,6 +10777,23 @@ impl HeadLineCount {
                 let keep = lines.saturating_sub(count);
                 input.split_inclusive('\n').take(keep).map(str::len).sum()
             }
+            // Byte selections consume the wire prefix's transport length:
+            // decode, measure the kept bytes, and count their transport
+            // units (carrier pairs count 2) so the fold lands exactly.
+            HeadLineCount::FirstBytes(count) => {
+                let decoded =
+                    crate::executor::substitution_metadata::shell_text_to_raw_bytes(input);
+                let keep = decoded.len().min(count);
+                crate::executor::substitution_metadata::bytes_to_shell_text(&decoded[..keep])
+                    .len()
+            }
+            HeadLineCount::AllButLastBytes(count) => {
+                let decoded =
+                    crate::executor::substitution_metadata::shell_text_to_raw_bytes(input);
+                let keep = decoded.len().saturating_sub(count);
+                crate::executor::substitution_metadata::bytes_to_shell_text(&decoded[..keep])
+                    .len()
+            }
         }
     }
 }
@@ -10681,8 +10806,15 @@ impl HeadLineCount {
 /// count silently printed the first ten lines with rc 0. Only the count forms
 /// that this arm can reproduce faithfully keep the fast path: `-n N` / `-nN`
 /// / `--lines=N` / `--lines N` / `-N` for a non-negative `N`, plus the GNU
-/// negative form `-n -N` (all but the last N lines). `-c`/`--bytes`, any
-/// unknown option, any operand and a missing count operand decline.
+/// negative form `-n -N` (all but the last N lines). Any unknown option, any
+/// operand and a missing count operand decline.
+///
+/// transport-shim-10fail (2026-12-15): `-c N` / `-cN` / `--bytes[=]N` (with
+/// signed operands) parse into the byte selections — the arm reproduces
+/// them over the transport-decoded input, so a script-resolved `head`
+/// no longer needs to spawn for byte shapes. Callers gate the takeover:
+/// with a native-image resolution the external stage keeps the shape
+/// (byte-exact coreutils diagnostics still surface there).
 pub(in crate::executor) fn parse_head_line_count(args: &[String]) -> Option<HeadLineCount> {
     let mut count = None;
     let mut index = 0;
@@ -10692,13 +10824,20 @@ pub(in crate::executor) fn parse_head_line_count(args: &[String]) -> Option<Head
             // pipe; this arm only represents pipe input.
             return None;
         }
-        let value = if arg == "-n" || arg == "--lines" {
+        let (value, bytes) = if arg == "-n" || arg == "--lines" {
             index += 1;
-            args.get(index)?
+            (args.get(index)?.as_str(), false)
+        } else if arg == "-c" || arg == "--bytes" {
+            index += 1;
+            (args.get(index)?.as_str(), true)
         } else if let Some(value) = arg.strip_prefix("--lines=") {
-            value
+            (value, false)
+        } else if let Some(value) = arg.strip_prefix("--bytes=") {
+            (value, true)
         } else if let Some(value) = arg.strip_prefix("-n") {
-            value
+            (value, false)
+        } else if let Some(value) = arg.strip_prefix("-c") {
+            (value, true)
         } else if let Some(value) = arg.strip_prefix('-') {
             if value.is_empty() || !value.chars().all(|ch| ch.is_ascii_digit()) {
                 return None;
@@ -10710,13 +10849,80 @@ pub(in crate::executor) fn parse_head_line_count(args: &[String]) -> Option<Head
             // A bare operand (file or `-`) is not representable inline.
             return None;
         };
-        count = Some(parse_head_count_operand(value)?);
+        count = Some(parse_head_count_operand(value, bytes)?);
         index += 1;
     }
     Some(count.unwrap_or(HeadLineCount::First(10)))
 }
 
-fn parse_head_count_operand(value: &str) -> Option<HeadLineCount> {
+/// transport-shim-10fail (2026-12-15): whether `args` is a pipe-shaped
+/// invocation the internal head/tail utilities (`--internal-head` /
+/// `--internal-tail`, main.rs) reproduce byte-exactly: count options in
+/// the forms those utilities parse (`-n N`/`-nN`/`--lines[=]N`/`-N`,
+/// `-c N`/`-cN`/`--bytes[=]N`, operands optionally signed), no file
+/// operands, no `-f`/`-F` follow, no unknown options. Anything else
+/// keeps the real program (the spec preference declines; the
+/// sequential executor adjudicates).
+pub(in crate::executor) fn internal_utility_representable(args: &[String]) -> bool {
+    let mut index = 0;
+    while let Some(arg) = args.get(index) {
+        if arg == "--" {
+            // A trailing operand names a file — not pipe-representable.
+            return index + 1 == args.len();
+        }
+        if arg == "-n" || arg == "--lines" || arg == "-c" || arg == "--bytes" {
+            let Some(value) = args.get(index + 1) else {
+                return false;
+            };
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+                return false;
+            }
+            index += 2;
+            continue;
+        }
+        if let Some(value) = arg.strip_prefix("--lines=") {
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+                return false;
+            }
+        } else if let Some(value) = arg.strip_prefix("--bytes=") {
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+                return false;
+            }
+        } else if let Some(value) = arg.strip_prefix("-n") {
+            if value.is_empty() {
+                return false;
+            }
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+                return false;
+            }
+        } else if let Some(value) = arg.strip_prefix("-c") {
+            if value.is_empty() {
+                return false;
+            }
+            let digits = value.strip_prefix('-').unwrap_or(value);
+            if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+                return false;
+            }
+        } else if let Some(value) = arg.strip_prefix('-') {
+            if value.is_empty() || !value.chars().all(|ch| ch.is_ascii_digit()) {
+                // Unknown option (incl. -f/-F follow, -q/-v clusters):
+                // not representable inline.
+                return false;
+            }
+        } else {
+            // A bare operand names a file.
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+fn parse_head_count_operand(value: &str, bytes: bool) -> Option<HeadLineCount> {
     let (negative, digits) = match value.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, value),
@@ -10725,10 +10931,11 @@ fn parse_head_count_operand(value: &str) -> Option<HeadLineCount> {
         return None;
     }
     let count = digits.parse::<usize>().ok()?;
-    Some(if negative {
-        HeadLineCount::AllButLast(count)
-    } else {
-        HeadLineCount::First(count)
+    Some(match (bytes, negative) {
+        (false, false) => HeadLineCount::First(count),
+        (false, true) => HeadLineCount::AllButLast(count),
+        (true, false) => HeadLineCount::FirstBytes(count),
+        (true, true) => HeadLineCount::AllButLastBytes(count),
     })
 }
 
@@ -10844,7 +11051,7 @@ mod inline_tr_tests {
         assert!(!Executor::builtin_decline_blocks_concurrent(true, true));
         assert!(!Executor::builtin_decline_blocks_concurrent(false, true));
         assert!(!Executor::builtin_decline_blocks_concurrent(false, false));
-        for standin in ["head", "wc", "yes"] {
+        for standin in ["head", "tail", "wc", "yes"] {
             assert!(
                 pipeline_standin_claims(standin),
                 "{standin} must claim PipelineStandIn"

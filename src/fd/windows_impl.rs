@@ -2487,6 +2487,22 @@ impl SpawnedChild {
 mod tests {
     use super::*;
     use std::io::Write;
+    use std::sync::Mutex;
+
+    /// w12: serializes the raw-SOCKET probe tests below. Their
+    /// double-close assertion (`closesocket(stale_value) ==
+    /// SOCKET_ERROR`) observes a bare numeric SOCKET value: under
+    /// the parallel harness a sibling test can recycle that value
+    /// for its own live socket in the gap after this test drops its
+    /// `OwnedSocket`, so the probe would close the sibling's socket
+    /// (left 0) or misclassify the sibling's handle. The product
+    /// (`OwnedSocket` drop = closesocket, `try_clone` =
+    /// WSADuplicateSocket) is correct in isolation (6/6 green);
+    /// the race is in the test's stale-value probe, so EVERY test
+    /// in this module that creates/probes a SOCKET takes this lock
+    /// for its whole body (w12 stress: an unlocked live-socket test
+    /// lost its socket to a locked sibling's stale probe).
+    static SOCKET_PROBE_LOCK: Mutex<()> = Mutex::new(());
 
     fn make_file(name: &str, contents: &[u8]) -> String {
         let dir = std::env::temp_dir().join("fdtable-engine-tests");
@@ -2620,6 +2636,7 @@ mod tests {
 
     #[test]
     fn closesocket_used_for_socket_handles() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream};
         use std::os::windows::io::IntoRawSocket;
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
@@ -2654,6 +2671,7 @@ mod tests {
 
     #[test]
     fn redirect_file_from_stream_marks_socket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream, UdpSocket};
 
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -2682,6 +2700,7 @@ mod tests {
 
     #[test]
     fn redirect_file_socket_drop_runs_closesocket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream, UdpSocket};
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
 
@@ -2713,6 +2732,7 @@ mod tests {
 
     #[test]
     fn redirect_file_try_clone_duplicates_socket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream};
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
 
@@ -2740,6 +2760,7 @@ mod tests {
 
     #[test]
     fn file_fd_socket_close_now_runs_closesocket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream};
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
 
@@ -2769,6 +2790,7 @@ mod tests {
 
     #[test]
     fn file_fd_duplicate_preserves_socket_flag() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream};
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
 
@@ -2792,6 +2814,7 @@ mod tests {
 
     #[test]
     fn handle_to_redirect_file_adopts_socket_as_socket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::net::{TcpListener, TcpStream};
         use std::os::windows::io::IntoRawSocket;
         use windows_sys::Win32::Networking::WinSock::{WSAGetLastError, SOCKET_ERROR, WSAENOTSOCK};
@@ -2811,6 +2834,7 @@ mod tests {
 
     #[test]
     fn redirect_file_write_all_sends_on_socket() {
+        let _probe = SOCKET_PROBE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use std::io::Read as _;
         use std::net::{TcpListener, TcpStream};
 

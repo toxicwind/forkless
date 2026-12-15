@@ -163,7 +163,66 @@ fn main() {
     let code = handle.join().unwrap_or(1);
     #[cfg(feature = "alloc-counter")]
     emit_alloc_stats_if_configured();
+    // Settle reap (2026-12-14 forkless-reaping fix): a one-shot
+    // invocation (`-c` command or script file) owns its whole
+    // descendant tree until exit. Backgrounded descendants must not
+    // outlive the settle and keep spawning — the live incident was a
+    // 3436-deep `bash` chain orphaned past forkless exit, because
+    // children were spawned with no containment and this exit path
+    // killed nothing. Persistent interactive sessions (no `-c`, no
+    // script operand) keep GNU semantics: background jobs survive
+    // shell exit. The walk follows live ppid links only, so a
+    // detached orphan whose intermediate parent already died stays
+    // unreachable and survives either way (pinned gate in
+    // tests/proc_kill_tree_regressions.rs).
+    if invocation_is_one_shot() {
+        forkless::settle::kill_descendant_tree(std::process::id());
+    }
     std::process::exit(code);
+}
+
+/// Whether this invocation is one-shot (runs a `-c` command string or
+/// a script file, then exits by construction) as opposed to a
+/// persistent interactive/stdin session. Option arguments that
+/// consume the next argv word (`-o`/`+o`/`-O`/`+O`, `--rcfile`,
+/// `--init-file`) are skipped so their values never read as a script
+/// operand; `--` ends option scanning.
+fn invocation_is_one_shot() -> bool {
+    let mut skip_next = false;
+    for arg in env::args_os().skip(1) {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        let word = arg.to_string_lossy();
+        if word == "--" {
+            break;
+        }
+        if word == "-c" || word == "--command" {
+            return true;
+        }
+        if matches!(word.as_ref(), "-o" | "+o" | "-O" | "+O" | "--rcfile" | "--init-file") {
+            skip_next = true;
+            continue;
+        }
+        if word.starts_with('-') && !word.starts_with("--") && word.len() > 1 {
+            // Short-option cluster: any `c` (`-ic`, `-lc`, `-ci`) is
+            // the command-string form.
+            if word[1..].contains('c') {
+                return true;
+            }
+            continue;
+        }
+        if word.starts_with('+') {
+            continue;
+        }
+        if word.starts_with("--") {
+            continue;
+        }
+        // First bare operand: a script file.
+        return true;
+    }
+    false
 }
 
 #[cfg(feature = "alloc-counter")]
@@ -228,8 +287,14 @@ fn run_governor_verb(sub: &str) -> i32 {
             let _ = writeln!(out, "{}", forkless::governor::consensus_digest_at(path));
             0
         }
+        "queue" => {
+            for line in forkless::govqueue::snapshot_lines() {
+                let _ = writeln!(out, "{line}");
+            }
+            0
+        }
         _ => {
-            let _ = writeln!(out, "usage: forkless governor audit|head|replay|gossip");
+            let _ = writeln!(out, "usage: forkless governor audit|head|replay|gossip|queue");
             2
         }
     }
@@ -356,7 +421,7 @@ fn run_main() -> i32 {
     if let Some(name) = args
         .get(1)
         .and_then(|arg| arg.strip_prefix("--internal-"))
-        .filter(|name| matches!(*name, "yes" | "head" | "wc"))
+        .filter(|name| matches!(*name, "yes" | "head" | "tail" | "wc"))
     {
         run_internal_pipeline_utility(name, &args[2..]);
     }
@@ -2934,19 +2999,218 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
             }
         }
         "head" => {
-            let count = internal_head_line_count(args).unwrap_or(10);
+            // transport-shim-10fail (2026-12-15): byte counts and signed
+            // (all-but-last) counts are representable here — the spec
+            // preference routes script-resolved head members to this
+            // sentinel, so the utility must reproduce every pipe shape
+            // the sequential Head arm represents, byte-exactly, and STOP
+            // after the quoted prefix (the producer then dies on the
+            // closed pipe — P4 termination ownership).
+            let selection = internal_count_selection(args, b'n').unwrap_or(InternalCount::Lines(10));
             let mut input = std::io::BufReader::new(stdin.lock());
-            let mut line = Vec::new();
-            for _ in 0..count {
-                line.clear();
-                match input.read_until(b'\n', &mut line) {
-                    Ok(0) => break,
-                    Ok(_) => {
-                        if stdout.write_all(&line).is_err() {
-                            break;
+            match selection {
+                InternalCount::Lines(count) => {
+                    let mut line = Vec::new();
+                    for _ in 0..count {
+                        line.clear();
+                        match input.read_until(b'\n', &mut line) {
+                            Ok(0) => break,
+                            Ok(_) => {
+                                if stdout.write_all(&line).is_err() {
+                                    break;
+                                }
+                            }
+                            Err(_) => break,
                         }
                     }
-                    Err(_) => break,
+                }
+                InternalCount::AllButLastLines(drop_last) => {
+                    // Ring of the last `drop_last` lines; everything older
+                    // streams out as it leaves the ring (bounded memory,
+                    // terminates at EOF like GNU).
+                    let mut ring: std::collections::VecDeque<Vec<u8>> =
+                        std::collections::VecDeque::new();
+                    let mut line = Vec::new();
+                    loop {
+                        line.clear();
+                        match input.read_until(b'\n', &mut line) {
+                            Ok(0) => break,
+                            Ok(_) => {
+                                if drop_last == 0 {
+                                    if stdout.write_all(&line).is_err() {
+                                        break;
+                                    }
+                                    continue;
+                                }
+                                ring.push_back(line.clone());
+                                if ring.len() > drop_last {
+                                    let out = ring.pop_front().expect("ring len checked");
+                                    if stdout.write_all(&out).is_err() {
+                                        break;
+                                    }
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                }
+                InternalCount::Bytes(count) => {
+                    let mut remaining = count;
+                    let mut buf = [0_u8; 8192];
+                    while remaining > 0 {
+                        let want = remaining.min(buf.len());
+                        match input.read(&mut buf[..want]) {
+                            Ok(0) => break,
+                            Ok(size) => {
+                                if stdout.write_all(&buf[..size]).is_err() {
+                                    break;
+                                }
+                                remaining -= size;
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                }
+                InternalCount::AllButLastBytes(drop_last) => {
+                    // Hold the last `drop_last` bytes in a ring; flush
+                    // what falls out the front as the stream advances.
+                    use std::io::Read as _;
+                    let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+                    let mut buf = [0_u8; 8192];
+                    'outer: loop {
+                        match input.read(&mut buf) {
+                            Ok(0) => break,
+                            Ok(size) => {
+                                for &byte in &buf[..size] {
+                                    ring.push_back(byte);
+                                    if ring.len() > drop_last {
+                                        let out = ring.pop_front().expect("ring len checked");
+                                        if stdout.write_all(&[out]).is_err() {
+                                            break 'outer;
+                                        }
+                                    }
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                }
+            }
+            let _ = stdout.flush();
+            std::process::exit(0);
+        }
+        "tail" => {
+            // transport-shim-10fail: `--internal-tail` mirrors the
+            // sequential Tail arm's contract (reflex marker first iff
+            // lines were dropped, then the last N lines; byte mode has
+            // no marker — the passing sequential tail test pins both).
+            use std::io::Read as _;
+            let selection =
+                internal_count_selection(args, b'n').unwrap_or(InternalCount::Lines(10));
+            let mut input = stdin.lock();
+            match selection {
+                InternalCount::Lines(count) => {
+                    let mut ring: std::collections::VecDeque<Vec<u8>> =
+                        std::collections::VecDeque::new();
+                    let mut total: usize = 0;
+                    // Read line-wise over the raw stream.
+                    let mut reader = std::io::BufReader::new(&mut input);
+                    use std::io::BufRead as _;
+                    let mut line = Vec::new();
+                    loop {
+                        line.clear();
+                        match reader.read_until(b'\n', &mut line) {
+                            Ok(0) => break,
+                            Ok(_) => {
+                                total += 1;
+                                if count > 0 {
+                                    ring.push_back(line.clone());
+                                    if ring.len() > count {
+                                        ring.pop_front();
+                                    }
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    if total > count {
+                        let marker = format!("[reflex: {} of {} lines omitted]\n", total - count, total);
+                        let _ = stdout.write_all(marker.as_bytes());
+                    }
+                    for kept in &ring {
+                        let _ = stdout.write_all(kept);
+                    }
+                }
+                InternalCount::Bytes(count) => {
+                    let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+                    let mut buf = [0_u8; 8192];
+                    loop {
+                        match input.read(&mut buf) {
+                            Ok(0) => break,
+                            Ok(size) => {
+                                for &byte in &buf[..size] {
+                                    if count == 0 {
+                                        break;
+                                    }
+                                    ring.push_back(byte);
+                                    if ring.len() > count {
+                                        ring.pop_front();
+                                    }
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    let kept: Vec<u8> = ring.into_iter().collect();
+                    let _ = stdout.write_all(&kept);
+                }
+                // Signed tail forms (`tail -n -N` = last-but-first… —
+                // GNU: print all but the FIRST N lines) and byte-signed
+                // forms are not selected by the spec preference (it
+                // declines them to the sequential arm); answer with the
+                // unsigned magnitude rather than nothing.
+                InternalCount::AllButLastLines(drop) => {
+                    let mut skipped = 0usize;
+                    let mut reader = std::io::BufReader::new(&mut input);
+                    use std::io::BufRead as _;
+                    let mut line = Vec::new();
+                    loop {
+                        line.clear();
+                        match reader.read_until(b'\n', &mut line) {
+                            Ok(0) => break,
+                            Ok(_) => {
+                                if skipped < drop {
+                                    skipped += 1;
+                                    continue;
+                                }
+                                if stdout.write_all(&line).is_err() {
+                                    break;
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                }
+                InternalCount::AllButLastBytes(drop) => {
+                    let mut remaining = drop;
+                    let mut buf = [0_u8; 8192];
+                    loop {
+                        match input.read(&mut buf) {
+                            Ok(0) => break,
+                            Ok(size) => {
+                                let chunk = &buf[..size];
+                                if remaining >= chunk.len() {
+                                    remaining -= chunk.len();
+                                    continue;
+                                }
+                                if stdout.write_all(&chunk[remaining..]).is_err() {
+                                    break;
+                                }
+                                remaining = 0;
+                            }
+                            Err(_) => break,
+                        }
+                    }
                 }
             }
             let _ = stdout.flush();
@@ -2972,24 +3236,68 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
     }
 }
 
-fn internal_head_line_count(args: &[String]) -> Option<usize> {
+/// Signed count selection for the internal head/tail utilities
+/// (transport-shim-10fail): the GNU `-n`/`-c` count operand may carry a
+/// leading `-` (all-but-last-N), which the old unsigned parser silently
+/// dropped to the default 10.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InternalCount {
+    Lines(usize),
+    AllButLastLines(usize),
+    Bytes(usize),
+    AllButLastBytes(usize),
+}
+
+fn internal_count_operand(value: &str, bytes: bool) -> Option<InternalCount> {
+    let (negative, digits) = match value.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, value),
+    };
+    if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let count: usize = digits.parse().ok()?;
+    Some(match (bytes, negative) {
+        (false, false) => InternalCount::Lines(count),
+        (false, true) => InternalCount::AllButLastLines(count),
+        (true, false) => InternalCount::Bytes(count),
+        (true, true) => InternalCount::AllButLastBytes(count),
+    })
+}
+
+/// Parse the internal utilities' count forms: `-n N` / `-nN` /
+/// `--lines[=]N` / `-N` (lines) and `-c N` / `-cN` / `--bytes[=]N`
+/// (bytes), each operand optionally signed. Bare operands (files) are
+/// the caller's decline, mirroring the sequential arms.
+fn internal_count_selection(args: &[String], _unit_hint: u8) -> Option<InternalCount> {
     let mut index = 0;
     while let Some(arg) = args.get(index) {
-        if arg == "-n" {
-            return args.get(index + 1)?.parse().ok();
+        if arg == "-n" || arg == "--lines" {
+            return internal_count_operand(args.get(index + 1)?, false);
+        }
+        if arg == "-c" || arg == "--bytes" {
+            return internal_count_operand(args.get(index + 1)?, true);
+        }
+        if let Some(value) = arg.strip_prefix("--lines=") {
+            return internal_count_operand(value, false);
+        }
+        if let Some(value) = arg.strip_prefix("--bytes=") {
+            return internal_count_operand(value, true);
         }
         if let Some(value) = arg.strip_prefix("-n") {
             if !value.is_empty() {
-                return value.parse().ok();
+                return internal_count_operand(value, false);
+            }
+        }
+        if let Some(value) = arg.strip_prefix("-c") {
+            if !value.is_empty() {
+                return internal_count_operand(value, true);
             }
         }
         if let Some(value) = arg.strip_prefix('-') {
             if !value.is_empty() && value.chars().all(|ch| ch.is_ascii_digit()) {
-                return value.parse().ok();
+                return internal_count_operand(value, false);
             }
-        }
-        if let Some(value) = arg.strip_prefix("--lines=") {
-            return value.parse().ok();
         }
         index += 1;
     }

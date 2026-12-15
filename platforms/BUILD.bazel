@@ -1,0 +1,23 @@
+# Target platforms for cross builds (TB-055, pens-optimized scaffolding).
+# Exec platform remains the host (Arch/Linux on pens, Windows on this box);
+# these platforms describe TARGETS only. Build for Windows from Arch:
+#   bazel build //:forkless --config=beast --config=windows
+package(default_visibility = ["//visibility:public"])
+
+platform(
+    name = "windows_msvc",
+    parents = ["@platforms//host"],
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+platform(
+    name = "linux_x86_64",
+    parents = ["@platforms//host"],
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)

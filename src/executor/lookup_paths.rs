@@ -203,6 +203,17 @@ impl Executor {
         file.read_exact(&mut head).is_ok() && &head == b"#!"
     }
 
+    /// transport-shim-10fail (2026-12-15): whether `name` resolves via
+    /// the bridge-free walk to a script candidate — the gate the
+    /// head/tail primary arms consult before running their byte-mode
+    /// faces in-process (a native-image resolution keeps the external
+    /// stage; a script resolution is the pass-through shim shape whose
+    /// `-c` forms the face must answer for). Reuses the
+    /// `registered_stand_down` sniff.
+    pub(in crate::executor) fn resolved_is_script(&self, name: &str) -> bool {
+        self.resolved_candidate_is_script(name)
+    }
+
     fn command_path_in_dot(&self, name: &str) -> Option<String> {
         if name.contains('/') {
             return None;

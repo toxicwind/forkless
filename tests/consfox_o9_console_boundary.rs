@@ -113,7 +113,7 @@ fn out_file_redirect_is_pure_lf_and_stderr_file_too() {
     let out_arg = out_path.display().to_string().replace('\\', "/");
     let err_arg = err_path.display().to_string().replace('\\', "/");
     let script = format!(
-        "echo hi > {out_arg}; printf 'a\\nb\\n' >> {out_arg}; printf 'oops\\n' >&2 2>> {err_arg}"
+        "echo hi > {out_arg}; printf 'a\\nb\\n' >> {out_arg}; printf 'oops\\n' 2>> {err_arg} >&2"
     );
     let (_stdout, _stderr, rc) = run_c(&script, b"");
     assert_eq!(rc, 0);
@@ -132,7 +132,7 @@ fn in_pipe_read_n1_cr_is_data_not_translated() {
     // LF and the first read would complete empty — the ConPTY leg
     // `n1-enter-icrnl` pins that side.)
     let (stdout, stderr, rc) = run_script_file(
-        r#"read -N1 v; printf "<%s|%d>\n" "$v" "${#v}"; read -N1 w; printf "<%s|%d>\n" "$w" "${#w}"#,
+        r#"read -N1 v; printf "<%s|%d>\n" "$v" "${#v}"; read -N1 w; printf "<%s|%d>\n" "$w" "${#w}""#,
         b"\r\n",
     );
     assert_eq!(rc, 0, "stdout={stdout:?} stderr={stderr:?}");
@@ -144,7 +144,7 @@ fn in_pipe_read_n3_mid_cr_is_data() {
     // Mid-record CR on a pipe is a counted unit, never a delimiter
     // translation: one -n3 read consumes a, CR, b whole.
     let (stdout, stderr, rc) = run_script_file(
-        r#"read -n3 v; printf "<%s|%d>\n" "$v" "${#v}"#,
+        r#"read -n3 v; printf "<%s|%d>\n" "$v" "${#v}""#,
         b"a\rb\n",
     );
     assert_eq!(rc, 0, "stdout={stdout:?} stderr={stderr:?}");
@@ -154,7 +154,7 @@ fn in_pipe_read_n3_mid_cr_is_data() {
 #[test]
 fn in_pipe_read_n2_exact_counts_cr() {
     let (stdout, stderr, rc) = run_script_file(
-        r#"read -N2 v; printf "<%s|%d>\n" "$v" "${#v}"#,
+        r#"read -N2 v; printf "<%s|%d>\n" "$v" "${#v}""#,
         b"a\r\n",
     );
     assert_eq!(rc, 0, "stdout={stdout:?} stderr={stderr:?}");

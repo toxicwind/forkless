@@ -1,0 +1,73 @@
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Workspace member crate used by build.rs (crates/build-info). Stamp vars
+# read via option_env! with "unknown" fallback, so Bazel builds (no git
+# provenance in the RE sandbox) compile stamp-less; Cargo builds keep
+# the real stamp via the crate's own build script.
+rust_library(
+    name = "build-info",
+    srcs = glob(["crates/build-info/src/**/*.rs"]),
+    crate_root = "crates/build-info/src/lib.rs",
+    edition = "2021",
+)
+
+rust_library(
+    name = "forkless-lib",
+    srcs = glob(
+        ["src/**/*.rs"],
+        exclude = [
+            "src/main.rs",
+            "src/bin/**",
+        ],
+    ),
+    crate_name = "forkless",
+    crate_root = "src/lib.rs",
+    edition = "2021",
+    # No build_script under Bazel: src/build_info.rs reads option_env!
+    # (RUBASH_GIT_STAMP/RUBASH_GIT_DIRTY_SUFFIX) with fallbacks, so the
+    # lib compiles stamp-less; Cargo builds run build.rs for the stamp.
+    deps = [
+        "@crates//:os_pipe",
+        "@crates//:regex",
+        "@crates//:rustc-hash",
+        "@crates//:sha2",
+        "@crates//:stacker",
+    ] + select({
+        "@bazel_tools//src/conditions:windows": ["@crates//:windows-sys"],
+        "//conditions:default": [],
+    }) + select({
+        "@platforms//os:linux": [
+            "@crates//:libc",
+            "@crates//:signal-hook",
+        ],
+        "@platforms//os:macos": [
+            "@crates//:libc",
+            "@crates//:signal-hook",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+rust_binary(
+    name = "forkless",
+    srcs = ["src/main.rs"],
+    crate_root = "src/main.rs",
+    edition = "2021",
+    deps = [":forkless-lib"],
+)
+
+# Windows-only bash/sh face shim (src/bin/bash.rs, feature windows-shim in
+# Cargo). Built only on Windows hosts; Linux/pens builds skip it.
+rust_binary(
+    name = "bash",
+    srcs = ["src/bin/bash.rs"],
+    crate_root = "src/bin/bash.rs",
+    edition = "2021",
+    deps = [":forkless-lib"],
+    target_compatible_with = select({
+        "@bazel_tools//src/conditions:windows": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)

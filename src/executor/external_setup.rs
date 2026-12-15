@@ -4770,6 +4770,11 @@ impl Executor {
             }
         };
         let pid = child.id();
+        // Settle exemption (lib-G3-procsub): GNU's process_substitute
+        // reader is an independent child that outlives the shell
+        // (subst.c procsub_add, off the job list); the one-shot
+        // settle reap must not terminate it before it delivers.
+        crate::settle::register_settle_exempt(pid);
         // rubash#2484: a consumer holding the capture scope's pipe
         // write end is one of the scope's writers — registering it
         // lets the reap path drain its bytes at the point the shell

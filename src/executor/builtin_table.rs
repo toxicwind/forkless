@@ -553,9 +553,9 @@ pub(crate) fn table_special_builtin_names() -> Vec<&'static str> {
 
 /// The primary-dispatch projection: `(name, slot)` pairs for the
 /// builtin rows the primary path claims, sorted by name — the
-/// table-derived form of `PRIMARY_DISPATCH` minus its two
-/// non-builtin entries (the `sleep` fast path and the `env`
-/// emulated-external claim, rubash#3951).
+/// table-derived form of `PRIMARY_DISPATCH` minus its non-builtin
+/// entries (the `sleep` fast path, the `env` emulated-external claim
+/// (rubash#3951), and the forkless-native FaceSpec faces/fastpaths).
 #[cfg(test)]
 pub(crate) fn primary_projection() -> Vec<(&'static str, PrimarySlot)> {
     let mut out: Vec<(&'static str, PrimarySlot)> = BUILTIN_TABLE
@@ -580,7 +580,9 @@ pub(crate) fn late_projection() -> Vec<(&'static str, LateSlot)> {
 }
 
 /// The `command`-prefix primary projection: the table-derived form
-/// of `CMD_PRIMARY_DISPATCH` (all 43 entries are builtin rows).
+/// of `CMD_PRIMARY_DISPATCH` minus its non-builtin entries (the
+/// forkless-native FaceSpec faces/fastpaths and the registered
+/// `head`/`tail` tools).
 #[cfg(test)]
 pub(crate) fn cmd_primary_projection() -> Vec<(&'static str, CmdPrimarySlot)> {
     let mut out: Vec<(&'static str, CmdPrimarySlot)> = BUILTIN_TABLE
@@ -605,8 +607,9 @@ pub(crate) fn cmd_late_projection() -> Vec<(&'static str, CmdLateSlot)> {
 }
 
 /// The pipeline-stage projection: the table-derived form of
-/// `PIPELINE_STAGE` minus its seven tool entries (`cat`, `grep`,
-/// `head`, `sed`, `tput`, `tr`, `wc`).
+/// `PIPELINE_STAGE` minus its non-builtin entries (the seven tool
+/// entries `cat`, `grep`, `head`, `sed`, `tput`, `tr`, `wc`, and the
+/// forkless-native FaceSpec stage slots).
 #[cfg(test)]
 pub(crate) fn pipeline_projection() -> Vec<(&'static str, PipelineSlot)> {
     let mut out: Vec<(&'static str, PipelineSlot)> = BUILTIN_TABLE
@@ -793,12 +796,34 @@ mod tests {
 
     #[test]
     fn primary_projection_matches_dispatch_table() {
+        // The primary table's non-builtin entries keep their dispatch
+        // arms without table rows: the `sleep` fast path, the `env`
+        // emulated-external claim (rubash#3951) and the forkless-native
+        // FaceSpec faces / fastpaths (Lane BS + git/gitw + killall,
+        // G1 drift fix 2026-12-15).
+        let non_builtin = [
+            "sleep",
+            "env",
+            "doctor",
+            "git",
+            "gitw",
+            "head",
+            "killall",
+            "lsblk",
+            "nohup",
+            "pgrep",
+            "pkill",
+            "ps",
+            "pstree",
+            "setsid",
+            "tail",
+            "timeout",
+            "userland",
+            "w",
+        ];
         let expected: Vec<(&str, PrimarySlot)> = command_registry::PRIMARY_DISPATCH
             .iter()
-            // The primary table's two non-builtin entries: the `sleep`
-            // fast path and the `env` emulated-external claim
-            // (rubash#3951) keep their dispatch arms without table rows.
-            .filter(|(name, _)| *name != "sleep" && *name != "env")
+            .filter(|(name, _)| !non_builtin.contains(name))
             .copied()
             .collect();
         assert_eq!(primary_projection(), expected);
@@ -819,7 +844,34 @@ mod tests {
 
     #[test]
     fn cmd_primary_projection_matches_dispatch_table() {
-        let expected: Vec<(&str, CmdPrimarySlot)> = command_registry::CMD_PRIMARY_DISPATCH.to_vec();
+        // CMD_PRIMARY_DISPATCH's non-builtin entries keep their dispatch
+        // arms without table rows: the forkless-native FaceSpec faces /
+        // fastpaths (Lane BS + git/gitw + killall, G1 drift fix
+        // 2026-12-15). `head`/`tail` are registered tools with primary
+        // claims, not GNU builtins.
+        let non_builtin = [
+            "doctor",
+            "git",
+            "gitw",
+            "head",
+            "killall",
+            "lsblk",
+            "nohup",
+            "pgrep",
+            "pkill",
+            "ps",
+            "pstree",
+            "setsid",
+            "tail",
+            "timeout",
+            "userland",
+            "w",
+        ];
+        let expected: Vec<(&str, CmdPrimarySlot)> = command_registry::CMD_PRIMARY_DISPATCH
+            .iter()
+            .filter(|(name, _)| !non_builtin.contains(name))
+            .copied()
+            .collect();
         assert_eq!(cmd_primary_projection(), expected);
     }
 
@@ -836,7 +888,33 @@ mod tests {
 
     #[test]
     fn pipeline_projection_matches_dispatch_table() {
-        let non_builtin = ["cat", "grep", "head", "sed", "tput", "tr", "wc"];
+        // `head` is already in the tool list; the forkless-native
+        // FaceSpec stage slots (Lane BS + git/gitw + killall) join it
+        // (G1 drift fix 2026-12-15).
+        let non_builtin = [
+            "cat",
+            "grep",
+            "head",
+            "sed",
+            "tput",
+            "tr",
+            "wc",
+            "doctor",
+            "git",
+            "gitw",
+            "killall",
+            "lsblk",
+            "nohup",
+            "pgrep",
+            "pkill",
+            "ps",
+            "pstree",
+            "setsid",
+            "tail",
+            "timeout",
+            "userland",
+            "w",
+        ];
         let expected: Vec<(&str, PipelineSlot)> = command_registry::PIPELINE_STAGE
             .iter()
             .filter(|(name, _)| !non_builtin.contains(name))

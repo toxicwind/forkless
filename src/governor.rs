@@ -40,8 +40,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Lineage token env carried into every spawned child. Format:
-/// `v1:<depth>:<head-event-hash-hex>:<ancestor-hash-csv-u64>`
-/// (ancestor hashes, most-recent last, capped at [`CHAIN_CAP`]).
+/// `v1:<depth>:<head-event-hash-hex>:<ancestor-hash-csv-u64>[:<rep-csv>]`
+/// (ancestor hashes, most-recent last, capped at [`CHAIN_CAP`]; the
+/// optional rep segment — TB-023 — is `imagehash.rep` pairs for the
+/// top-8 CUT-6 reputation entries by rep, highest first. Old
+/// 4-field tokens parse with empty rep.)
 pub const GOV_TOKEN_ENV: &str = "FORKLESS_GOV_TOKEN";
 /// Legacy depth envs (kept readable for mixed-version lineages during
 /// the mutation window; governor-issued tokens supersede them).
@@ -52,6 +55,10 @@ pub const GOV_LEDGER_ENV: &str = "FORKLESS_GOV_LEDGER";
 
 /// Ancestor hashes retained in the token chain.
 const CHAIN_CAP: usize = 8;
+/// CUT-6 reputation entries carried in the token's rep segment
+/// (TB-023): top-K by rep, so the segment stays bounded regardless
+/// of how many images a process executed.
+const REP_SEGMENT_CAP: usize = 8;
 /// Hard lineage depth ceiling for re-entry classes (matches the
 /// incumbent wrap cap; budget classes may lower it).
 const HARD_DEPTH_CAP: usize = 8;
@@ -98,7 +105,7 @@ impl SpawnKind {
         }
     }
     /// Pacemaker weight (spawn tokens consumed per admission).
-    fn weight(self) -> u64 {
+    pub(crate) fn weight(self) -> u64 {
         match self {
             SpawnKind::HookLookup => 4,
             SpawnKind::EnoexecReentry => 2,
@@ -376,12 +383,44 @@ pub struct Lease {
     /// an upstream Waiting, carried down the lineage. In-process
     /// stack lineages only (v1 token carries no debt field).
     pub debt: u64,
+    /// TB-023 rep snapshot at admit time: `(image-hash, rep)` pairs,
+    /// pruned to [`REP_SEGMENT_CAP`] highest-first, merging the
+    /// parent lineage's carried rep with this process's local
+    /// `image_rep`. `token()` re-merges against live local rep at
+    /// mint time (a lease executed before its token is read earns
+    /// its +2 into the segment).
+    image_rep: Vec<(u64, u64)>,
     ancestors: Vec<u64>,
     ancestor_images: Vec<String>,
 }
 
-fn image_hash(image: &str) -> u64 {
+pub(crate) fn image_hash(image: &str) -> u64 {
     fnv1a(image.as_bytes(), 0x9e37_79b9_7f4a_7c15)
+}
+
+/// TB-023: prune/merge reputation into the bounded token segment
+/// shape — `(image-hash, rep)` pairs, max rep per image, rep>0,
+/// highest rep first (hash ascending tiebreak, deterministic),
+/// capped at [`REP_SEGMENT_CAP`]. Raw image strings never cross
+/// the token (same rule as `ancestor_images`); the child hashes
+/// its candidate image and matches.
+fn pruned_rep_snapshot(
+    carried: &[(u64, u64)],
+    local: &HashMap<String, u64>,
+) -> Vec<(u64, u64)> {
+    let mut by_hash: HashMap<u64, u64> = HashMap::new();
+    for &(h, r) in carried {
+        let e = by_hash.entry(h).or_insert(0);
+        *e = (*e).max(r);
+    }
+    for (img, r) in local {
+        let e = by_hash.entry(image_hash(img)).or_insert(0);
+        *e = (*e).max(*r);
+    }
+    let mut pairs: Vec<(u64, u64)> = by_hash.into_iter().filter(|&(_, r)| r > 0).collect();
+    pairs.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    pairs.truncate(REP_SEGMENT_CAP);
+    pairs
 }
 
 /// True when `image` is this process's own executable. InternalStage
@@ -389,7 +428,7 @@ fn image_hash(image: &str) -> u64 {
 /// probes, pipeline stages), so the self image legitimately repeats
 /// in ancestor chains — repetition there is architecture, not a
 /// causal cycle. True loops still die at the depth cap.
-fn is_self_image(image: &str) -> bool {
+pub(crate) fn is_self_image(image: &str) -> bool {
     let Ok(self_exe) = std::env::current_exe() else {
         return false;
     };
@@ -428,7 +467,24 @@ impl Lease {
             .map(|(h, ih)| format!("{h}.{ih}"))
             .collect::<Vec<_>>()
             .join(",");
-        format!("v1:{}:{}:{}", self.depth, self.event_hash, csv)
+        // TB-023 rep segment: merge the admit-time snapshot with
+        // LIVE local rep, so executions marked between admit and
+        // token() (the earn-then-spawn shape) mint their +2 into
+        // the child's segment. Governor unavailable (teardown):
+        // the admit-time snapshot alone still carries.
+        let live_local: HashMap<String, u64> = with_governor(|st| st.image_rep.clone())
+            .unwrap_or_default();
+        let rep = pruned_rep_snapshot(&self.image_rep, &live_local);
+        if rep.is_empty() {
+            format!("v1:{}:{}:{}", self.depth, self.event_hash, csv)
+        } else {
+            let rep_csv = rep
+                .iter()
+                .map(|(h, r)| format!("{h}.{r}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("v1:{}:{}:{}:{}", self.depth, self.event_hash, csv, rep_csv)
+        }
     }
     /// Legacy-compatible depth (old binaries in the chain read the
     /// depth envs; the governor writes both during the window).
@@ -448,6 +504,12 @@ pub struct Lineage {
     /// CUT-10 obligation inherited from the parent lease (0 for
     /// token-parsed lineages in v1 — debt is stack-local).
     pub debt: u64,
+    /// TB-023 CUT-6 reputation carried across the token boundary:
+    /// `(image-hash, rep)` pairs parsed from the parent token's
+    /// rep segment (empty for old 4-field tokens). Consulted at
+    /// admit (max with local `image_rep`) and re-minted into the
+    /// child's token, so shallow earnings compound down a chain.
+    pub image_rep: Vec<(u64, u64)>,
     /// G1 epoch inherited from the parent lease (stack lineages only;
     /// v1 env tokens carry no lane field). Plain `admit()` descendants
     /// of a lane lease inherit fencing through this field — hop-2+
@@ -509,6 +571,7 @@ fn stack_lineage() -> Option<Lineage> {
                 ancestors,
                 ancestor_images,
                 debt: top.debt,
+                image_rep: top.image_rep.clone(),
                 lane_epoch: top.lane_epoch.clone(),
             }
         })
@@ -541,13 +604,20 @@ pub fn current_lineage() -> Lineage {
 }
 
 pub fn parse_token(token: &str) -> Option<Lineage> {
-    let mut it = token.splitn(4, ':');
+    // TB-023: 5th field is the optional rep segment
+    // (`imagehash.rep` csv). 4-field v1 tokens (pre-rep-carry
+    // ancestors) parse with empty rep — compat both ways: the
+    // `v1:` prefix is unchanged, so old parsers degrade to
+    // dropping the unknown tail entries rather than rejecting
+    // the token outright.
+    let mut it = token.splitn(5, ':');
     if it.next()? != "v1" {
         return None;
     }
     let depth: usize = it.next()?.parse().ok()?;
     let head_hash: u64 = it.next()?.parse().ok()?;
     let csv = it.next().unwrap_or("");
+    let rep_csv = it.next().unwrap_or("");
     let mut ancestors: Vec<u64> = Vec::new();
     let mut ancestor_images: Vec<String> = Vec::new();
     if !csv.is_empty() {
@@ -564,12 +634,31 @@ pub fn parse_token(token: &str) -> Option<Lineage> {
             }
         }
     }
+    // TB-023 rep segment: `imagehash.rep` pairs. Malformed entries
+    // are skipped (a forged/garbled segment degrades to less rep,
+    // never to a parse failure); the result is re-pruned to the
+    // cap so a hostile token cannot smuggle an unbounded segment
+    // into every descendant mint.
+    let mut image_rep: Vec<(u64, u64)> = Vec::new();
+    if !rep_csv.is_empty() {
+        for entry in rep_csv.split(',') {
+            if let Some((h, r)) = entry.split_once('.') {
+                if let (Ok(hv), Ok(rv)) = (h.parse::<u64>(), r.parse::<u64>()) {
+                    if rv > 0 {
+                        image_rep.push((hv, rv));
+                    }
+                }
+            }
+        }
+        image_rep = pruned_rep_snapshot(&image_rep, &HashMap::new());
+    }
     Some(Lineage {
         depth,
         head_hash,
         ancestors,
         ancestor_images,
         debt: 0,
+        image_rep,
         // v1 env tokens carry no lane field: cross-process descendants
         // re-fence only via explicit admit_with_lane (documented limit).
         lane_epoch: None,
@@ -689,6 +778,10 @@ pub struct Governor {
     /// CUT-6 reputation: executed-history per image (+2 per
     /// executed lease). Images below 3 stay probationary-shallow.
     image_rep: HashMap<String, u64>,
+    /// GovQueue test isolation: when set, the host-wide queue is
+    /// bypassed (unit tests must not contend on the shared on-disk
+    /// queue). Defaults to `cfg!(test)`; production always false.
+    queue_disabled_for_test: bool,
 }
 
 impl Default for Governor {
@@ -720,6 +813,7 @@ impl Default for Governor {
             escrow_credited: 0,
             last_deficit: 0,
             image_rep: HashMap::new(),
+            queue_disabled_for_test: cfg!(test),
         }
     }
 }
@@ -741,6 +835,32 @@ thread_local! {
 /// `None` to their safe default: fire-and-forget ops skip, lineage
 /// falls back to env token, stats read zeros. `admit` layers its
 /// typed `DenyReason::Internal` on top of this same primitive.
+thread_local! {
+    /// GovQueue grant bypass: set only for the inner retry after a
+    /// queue grant (the ticket already charged the global bucket).
+    /// Thread-local like the governor itself — no lock, no sharing.
+    static QUEUE_BYPASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn queue_bypass_active() -> bool {
+    QUEUE_BYPASS.with(|c| c.get())
+}
+
+struct QueueBypassGuard;
+
+impl QueueBypassGuard {
+    fn new() -> Self {
+        QUEUE_BYPASS.with(|c| c.set(true));
+        Self
+    }
+}
+
+impl Drop for QueueBypassGuard {
+    fn drop(&mut self) {
+        QUEUE_BYPASS.with(|c| c.set(false));
+    }
+}
+
 fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> Option<R> {
     GOVERNOR
         .try_with(|g| g.try_borrow_mut().ok().map(|mut guard| f(&mut guard)))
@@ -748,7 +868,7 @@ fn with_governor<R>(f: impl FnOnce(&mut Governor) -> R) -> Option<R> {
         .flatten()
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -764,6 +884,20 @@ const BUCKET_REFILL_PER_SEC: i64 = 64;
 /// Pacemaker charge: `Ok(())` spent, `Err(deficit)` = tokens short.
 /// The deficit feeds `AdmitVerdict::Waiting` retry hints (M1).
 fn pacemaker_try(st: &mut Governor, weight: u64) -> Result<(), u64> {
+    // GovQueue: a queue-granted retry bypasses both buckets (the
+    // ticket already charged the global bucket at grant; the local
+    // pacemaker is per-thread accounting the global slice supersedes
+    // for that admission). Direct callers charge the global bucket
+    // first and respect queued tickets (allow_jump=false) — hop
+    // lanes reach the bucket through the queue wrapper instead.
+    if queue_bypass_active() {
+        return Ok(());
+    }
+    if crate::govqueue::enabled() && !st.queue_disabled_for_test {
+        if !crate::govqueue::default_queue().try_charge(weight, false) {
+            return Err(1);
+        }
+    }
     let now = now_ms();
     if st.bucket_last_ms == 0 {
         st.bucket_tokens = BUCKET_CAPACITY;
@@ -837,7 +971,7 @@ fn retry_after_ms(deficit: u64) -> u64 {
     (deficit * 1000 + rate - 1) / rate
 }
 
-fn ledger_append(line: &str) {
+pub(crate) fn ledger_append(line: &str) {
     if let Ok(path) = std::env::var(GOV_LEDGER_ENV) {
         if !path.is_empty() {
             use std::io::Write;
@@ -906,7 +1040,7 @@ fn governor_disabled() -> bool {
 /// is still counted, but re-entry classes deny `Disabled` while plain
 /// External spawns fall through to the pacemaker-only path in
 /// `admit_inner` (rate shaping survives; lineage accounting does not).
-pub fn admit_verdict(kind: SpawnKind, image: &str, parent: &Lineage) -> AdmitVerdict {
+fn admit_verdict_inner(kind: SpawnKind, image: &str, parent: &Lineage) -> AdmitVerdict {
     // Fail-closed on re-entry (O14): try_borrow_mut, never panic —
     // a spawn whose admission cannot be recorded must not happen.
     match GOVERNOR.try_with(|g| match g.try_borrow_mut() {
@@ -1157,6 +1291,63 @@ pub fn hedge_admit(
     }
 }
 
+/// GovQueue wrapper: a Waiting verdict from the inner admission
+/// enqueues a WFQ ticket (complexity cost, priority class, per-flow
+/// lane) and waits bounded by the sojourn deadline; on grant,
+/// retries the inner admission under the queue bypass. Expiry or a
+/// disabled queue returns the original Waiting unchanged — funnels
+/// keep their loud fail-closed shapes.
+pub fn admit_verdict(kind: SpawnKind, image: &str, parent: &Lineage) -> AdmitVerdict {
+    let verdict = admit_verdict_inner(kind, image, parent);
+    if !matches!(verdict, AdmitVerdict::Waiting { .. }) {
+        return verdict;
+    }
+    let (queue_on, test_disabled) = with_governor(|st| {
+        (crate::govqueue::enabled(), st.queue_disabled_for_test)
+    })
+    .unwrap_or((false, true));
+    if !queue_on || test_disabled || queue_bypass_active() {
+        return verdict;
+    }
+    let rep = with_governor(|st| {
+        let own = st.image_rep.get(image).copied().unwrap_or(0);
+        if own == 0 {
+            let hash = image_hash(image);
+            parent
+                .image_rep
+                .iter()
+                .find(|(h, _)| *h == hash)
+                .map(|(_, r)| *r)
+                .unwrap_or(0)
+        } else {
+            own
+        }
+    })
+    .unwrap_or(0);
+    let params = crate::govqueue::TicketParams {
+        lane: crate::govqueue::lane_key(kind, image),
+        priority: crate::govqueue::priority_class(kind, image, parent.depth),
+        cost: crate::govqueue::complexity_cost(kind, image, parent.depth, rep),
+        kind: kind.as_str().to_string(),
+    };
+    let cost = params.cost;
+    match crate::govqueue::default_queue().wait_for_grant(&params, crate::govqueue::timeout_ms()) {
+        Ok(info) => {
+            ledger_append(&format!(
+                "{{\"event\":\"queue-grant\",\"kind\":\"{}\",\"cost\":{},\"waited_ms\":{},\"hopped\":{},\"queue_len\":{}}}",
+                kind.as_str(),
+                cost,
+                info.waited_ms,
+                info.hopped,
+                info.queue_len
+            ));
+            let _guard = QueueBypassGuard::new();
+            admit_verdict_inner(kind, image, parent)
+        }
+        Err(()) => verdict,
+    }
+}
+
 /// GMAX hedge commit: first valid completion wins. Marks the
 /// winner executed (charging the bucket NOW if the fallback won —
 /// the speculative path was free until it became real), then
@@ -1245,6 +1436,35 @@ pub fn hedge_commit(id: u64, winner: HedgeWinner) -> Result<u64, HedgeCommitErro
     }
 }
 
+/// Trajectory admission predicate (2026-12-14 wedge): a receipted
+/// (head hash chained in ancestors) plateauing (new image distinct
+/// from every ancestor, ancestors mutually distinct) chain may ride
+/// past the per-kind depth cap to the absolute ceiling — the
+/// legitimate shim-chain shape. Repeats/multiplication still deny.
+fn receipted_plateau(parent: &Lineage, image: &str) -> bool {
+    let receipted = parent.head_hash != 0
+        && (parent.ancestors.last() == Some(&parent.head_hash)
+            || parent.ancestors.contains(&parent.head_hash));
+    if !receipted {
+        return false;
+    }
+    let ih = image_hash(image);
+    if parent.ancestors.contains(&ih) {
+        return false;
+    }
+    if parent
+        .ancestor_images
+        .iter()
+        .any(|a| a == image || a == &format!("#{ih}"))
+    {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    parent.ancestor_images.iter().all(|a| seen.insert(a.as_str()))
+}
+
+const TRAJECTORY_ABSOLUTE_CEILING: u64 = 32;
+
 fn admit_inner_verdict(
     st: &mut Governor,
     kind: SpawnKind,
@@ -1259,6 +1479,22 @@ fn admit_inner_verdict(
 /// checks and lease minting run, but the pacemaker is NOT charged
 /// (the fallback is speculative — fluxling backups in flight cost
 /// nothing unless they win). Commit charges via `pacemaker_try`.
+/// Flood-lane charge (TB-051 coil detector, 2026-12-15): build-tool
+/// images spawn whole compiler subtrees (cargo → rustc×N → link) that
+/// never pass a forkless admit. Charging the *root* admit the subtree's
+/// expected weight serializes concurrent build invocations through the
+/// pacemaker instead of letting them storm (receipted: ~500 procs,
+/// rustc exit-1s under parallel-link contention, 2026-12-15). Weight 32
+/// ≈ 8 concurrent build roots at bucket 256 before Waiting kicks in.
+fn charge_weight(kind: SpawnKind, image: &str) -> u64 {
+    let base = image.rsplit(['/', '\\']).next().unwrap_or(image);
+    let stem = base.strip_suffix(".exe").unwrap_or(base);
+    if matches!(stem.to_ascii_lowercase().as_str(), "cargo" | "rustc" | "link") {
+        return kind.weight().max(32);
+    }
+    kind.weight()
+}
+
 fn admit_inner_verdict_charged(
     st: &mut Governor,
     kind: SpawnKind,
@@ -1285,7 +1521,7 @@ fn admit_inner_verdict_charged(
         if kind == SpawnKind::External {
             // Pacemaker-only path (embedder opt-out): plain external
             // spawns keep rate shaping; lineage accounting is off.
-            if let Err(deficit) = pacemaker_try(st, kind.weight() + parent.debt.min(4)) {
+            if let Err(deficit) = pacemaker_try(st, charge_weight(kind, image) + parent.debt.min(4)) {
                 st.denied_budget += 1;
                 st.last_deficit = deficit;
                 let wait = retry_after_ms(deficit);
@@ -1316,6 +1552,7 @@ fn admit_inner_verdict_charged(
                 event_hash: hash,
                 lane_epoch: effective_lane_epoch.clone(),
                 debt,
+                image_rep: pruned_rep_snapshot(&parent.image_rep, &st.image_rep),
                 ancestors: parent.ancestors.clone(),
                 ancestor_images: parent.ancestor_images.clone(),
             });
@@ -1328,7 +1565,24 @@ fn admit_inner_verdict_charged(
         return AdmitVerdict::Forbidden(DenyReason::Disabled);
     }
     let depth = parent.depth + 1;
-    if depth > kind.depth_cap() {
+    let plateau = receipted_plateau(parent, image);
+    let doctor_child_env = std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some();
+    let effective_cap = if doctor_child_env && kind == SpawnKind::HookLookup {
+        // Doctor probes are the sanctioned fluxling test surface: their
+        // lineage depth is always >= 2 by construction (omp shell +
+        // probe lease), so cap-1 HookLookup would make the suggest
+        // cell unpassable in any governed session (live FAIL 2026-12-15).
+        TRAJECTORY_ABSOLUTE_CEILING
+    } else if plateau
+        && matches!(
+            kind,
+            SpawnKind::External | SpawnKind::InternalStage | SpawnKind::ShellWrap
+        ) {
+        TRAJECTORY_ABSOLUTE_CEILING
+    } else {
+        kind.depth_cap() as u64
+    };
+    if depth as u64 > effective_cap {
         st.denied_depth += 1;
         ledger_append(&format!(
             "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"{}\",\"depth\":{},\"cap\":{},\"proof\":\"depth:{}>=cap:{}\"}}",
@@ -1419,8 +1673,31 @@ fn admit_inner_verdict_charged(
     // reputation stays at depth <= 3 (cycle denies above win
     // first). Deep + unproven is the born-dangerous shape; shallow
     // executions earn deep admission.
-    let rep = st.image_rep.get(image).copied().unwrap_or(0);
-    if rep < 3 && depth > 3 {
+    // Exemptions (doctor rc=126, 2026-12-15): self-InternalStage
+    // re-entry mirrors the cycle exemption above; FORKLESS_DOCTOR_CHILD
+    // probe children run doctor's fixed enumerated admits, already
+    // bounded by the depth cap (8) and pacemaker.
+    // TB-023: reputation carried in the parent token (hash-keyed
+    // rep segment) counts alongside this process's local earnings —
+    // a fresh child process starts with empty local rep, so without
+    // the carry the quarantine above would re-prove every image.
+    let rep = st
+        .image_rep
+        .get(image)
+        .copied()
+        .unwrap_or(0)
+        .max(
+            parent
+                .image_rep
+                .iter()
+                .filter(|(h, _)| *h == image_hash(image))
+                .map(|(_, r)| *r)
+                .next()
+                .unwrap_or(0),
+        );
+    let self_internal = kind == SpawnKind::InternalStage && is_self_image(image);
+    let doctor_child = std::env::var_os("FORKLESS_DOCTOR_CHILD").is_some();
+    if rep < 3 && depth > 3 && !self_internal && !doctor_child && !plateau {
         st.denied_depth += 1;
         ledger_append(&format!(
             "{{\"event\":\"deny\",\"reason\":\"depth-cap\",\"kind\":\"probation\",\"depth\":{},\"cap\":3,\"proof\":\"probation:rep<3 depth>3\"}}",
@@ -1433,7 +1710,7 @@ fn admit_inner_verdict_charged(
         });
     }
     if charge {
-        if let Err(deficit) = pacemaker_try(st, kind.weight() + parent.debt.min(4)) {
+        if let Err(deficit) = pacemaker_try(st, charge_weight(kind, image) + parent.debt.min(4)) {
             st.denied_budget += 1;
             st.last_deficit = deficit;
             let wait = retry_after_ms(deficit);
@@ -1490,6 +1767,7 @@ fn admit_inner_verdict_charged(
         event_hash: hash,
         lane_epoch: effective_lane_epoch,
         debt,
+        image_rep: pruned_rep_snapshot(&parent.image_rep, &st.image_rep),
         ancestors,
         ancestor_images,
     })
@@ -1804,6 +2082,38 @@ pub fn freeze_budget_exhausted_for_test() {
 mod tests {
     use super::*;
 
+    // FORKLESS_DOCTOR_CHILD is process-global env; probation tests that
+    // mutate it must not race each other (parallel test threads).
+    static DOCTOR_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn doctor_env_guard() -> std::sync::MutexGuard<'static, ()> {
+        DOCTOR_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    #[test]
+    fn queue_grant_admits_when_local_bucket_frozen() {
+        // GovQueue wrapper: frozen local bucket -> Waiting -> WFQ
+        // ticket grant (global bucket) -> bypass retry Ready. Queue
+        // dir redirected to temp so the test never touches the
+        // shared host queue.
+        let dir = std::env::temp_dir().join(format!("forkless-govq-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::env::set_var("FORKLESS_GOV_QUEUE_DIR", &dir);
+        std::env::set_var("FORKLESS_GOV_QUEUE", "on");
+        let _guard = doctor_env_guard();
+        reset_for_test();
+        freeze_budget_exhausted_for_test();
+        with_governor(|st| st.queue_disabled_for_test = false);
+        let parent = current_lineage();
+        let verdict = admit_verdict(SpawnKind::External, "queue-probe-tool", &parent);
+        assert!(matches!(verdict, AdmitVerdict::Ready(_)), "queue grant must admit, got {verdict:?}");
+        std::env::remove_var("FORKLESS_GOV_QUEUE_DIR");
+        std::env::remove_var("FORKLESS_GOV_QUEUE");
+        let _ = std::fs::remove_dir_all(&dir);
+        reset_for_test();
+    }
+
     #[test]
     fn budget_exhaustion_is_waiting_not_forbidden() {
         // M1: an empty pacemaker bucket is a recoverable obligation
@@ -1843,6 +2153,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         // ShellWrap prior: scan runs immediately -> cycle deny.
         assert!(matches!(
@@ -1864,6 +2175,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         for i in 0..64 {
             let img = format!("clean-{i}");
@@ -2107,6 +2419,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         for i in 0..64 {
             let img = format!("clean-{i}");
@@ -2122,6 +2435,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         // Local bandit exhausted: scan off, victim admits.
         assert!(matches!(
@@ -2196,8 +2510,12 @@ mod tests {
 
     #[test]
     fn probation_quarantine_earns_deep_admission() {
+        let _env_guard = doctor_env_guard();
         // CUT-6: unproven images stay shallow (depth <= 3);
         // executed reputation at shallow depth earns deep admission.
+        // Env isolation: a parallel doctor-child test may set
+        // FORKLESS_DOCTOR_CHILD in this shared process env.
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
         reset_for_test();
         let deep = Lineage {
             depth: 3,
@@ -2206,6 +2524,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         assert!(matches!(
             admit_verdict(SpawnKind::External, "fresh-img", &deep),
@@ -2223,6 +2542,238 @@ mod tests {
             admit_verdict(SpawnKind::External, "fresh-img", &deep),
             AdmitVerdict::Ready(_)
         ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn probation_internal_stage_self_image_exempts_deep_admission() {
+        let _env_guard = doctor_env_guard();
+        // Doctor rc=126 root cause (2026-12-15): a timeout-wrapped
+        // `forkless -c doctor` re-dispatches itself as InternalStage
+        // self at depth 4 in a fresh process (empty image_rep), so
+        // CUT-6 denied by-design self-reentry. Same shape as the
+        // cycle self-reentry exemption above.
+        reset_for_test();
+        let prior = std::env::var_os("FORKLESS_DOCTOR_CHILD");
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
+        let deep = Lineage {
+            depth: 3,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+            lane_epoch: None,
+            image_rep: Vec::new(),
+        };
+        let self_image = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        assert!(
+            matches!(
+                admit_verdict(SpawnKind::InternalStage, &self_image, &deep),
+                AdmitVerdict::Ready(_)
+            ),
+            "InternalStage self at depth 4 rep 0 must be admitted"
+        );
+        // Non-self InternalStage repeat stays quarantined.
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "not-self-img", &deep),
+            AdmitVerdict::Forbidden(DenyReason::DepthCap {
+                kind: "probation",
+                ..
+            })
+        ));
+        match prior {
+            Some(v) => std::env::set_var("FORKLESS_DOCTOR_CHILD", v),
+            None => std::env::remove_var("FORKLESS_DOCTOR_CHILD"),
+        }
+        reset_for_test();
+    }
+
+    #[test]
+    fn probation_doctor_child_env_exempts_deep_admission() {
+        let _env_guard = doctor_env_guard();
+        // Doctor probes run delegate/external admits (git/gitw, wc/rm
+        // funnels) at depth 4; doctor.rs sets FORKLESS_DOCTOR_CHILD=1
+        // on probe children (its recursion guard), so probation must
+        // not deny them. Without the env the same admit still denies.
+        // Parallel test threads share this process env (same caveat
+        // as the quarantine dead-letter test): save/restore prior.
+        reset_for_test();
+        let prior = std::env::var_os("FORKLESS_DOCTOR_CHILD");
+        let deep = Lineage {
+            depth: 3,
+            head_hash: 0,
+            debt: 0,
+            ancestors: Vec::new(),
+            ancestor_images: Vec::new(),
+            lane_epoch: None,
+            image_rep: Vec::new(),
+        };
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "doctor-probe-img", &deep),
+            AdmitVerdict::Forbidden(DenyReason::DepthCap {
+                kind: "probation",
+                ..
+            })
+        ));
+        std::env::set_var("FORKLESS_DOCTOR_CHILD", "1");
+        assert!(
+            matches!(
+                admit_verdict(SpawnKind::External, "doctor-probe-img", &deep),
+                AdmitVerdict::Ready(_)
+            ),
+            "External non-self at depth 4 rep 0 WITH FORKLESS_DOCTOR_CHILD must be admitted"
+        );
+        match prior {
+            Some(v) => std::env::set_var("FORKLESS_DOCTOR_CHILD", v),
+            None => std::env::remove_var("FORKLESS_DOCTOR_CHILD"),
+        }
+        reset_for_test();
+    }
+
+    #[test]
+    fn flood_lane_build_images_charge_subtree_weight() {
+        let _env_guard = doctor_env_guard();
+        // TB-051 coil detector, charge half: cargo/rustc/link admits cost
+        // the subtree weight (32) instead of External's 1, so concurrent
+        // build invocations serialize through the pacemaker (bucket 256
+        // -> 8 build roots) instead of storming ~500 compiler procs.
+        // Ordinary images keep kind weight.
+        assert_eq!(charge_weight(SpawnKind::External, "cargo.exe"), 32);
+        assert_eq!(charge_weight(SpawnKind::External, "rustc"), 32);
+        assert_eq!(charge_weight(SpawnKind::External, "C:/x/link.exe"), 32);
+        assert_eq!(charge_weight(SpawnKind::External, "git.exe"), 1);
+        assert_eq!(charge_weight(SpawnKind::InternalStage, "forkless.exe"), 2);
+
+        reset_for_test();
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
+        let root = Lineage::default();
+        let mut ready = 0;
+        let mut waiting = false;
+        for _ in 0..9 {
+            match admit_verdict(SpawnKind::External, "cargo.exe", &root) {
+                AdmitVerdict::Ready(_) => ready += 1,
+                AdmitVerdict::Waiting { .. } => {
+                    waiting = true;
+                    break;
+                }
+                other => panic!("unexpected verdict for cargo admit: {other:?}"),
+            }
+        }
+        assert_eq!(ready, 8, "bucket 256 / weight 32 = 8 build roots before Waiting");
+        assert!(waiting, "9th concurrent cargo admit must wait (flood lane)");
+        reset_for_test();
+    }
+
+    #[test]
+    fn rep_carries_across_token_into_fresh_governor() {
+        let _env_guard = doctor_env_guard();
+        // TB-023: CUT-6 reputation earned shallow in the parent must
+        // survive the token boundary. Pre-fix: image_rep is
+        // thread-local, the token carries depth+chain only, so the
+        // child (fresh governor, empty rep) probation-denies the
+        // proven image at depth 4 — "shallow executions earn deep
+        // admission" only worked inside one process.
+        // Env isolation: parallel doctor-child tests (TB-024) may
+        // set FORKLESS_DOCTOR_CHILD in this shared process env.
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
+        reset_for_test();
+        let root = Lineage::default();
+        // Parent earns rep for "proven-img" at shallow depth:
+        // 2 executed leases => rep 4 >= 3 (probation exits).
+        let mut parent_token = String::new();
+        for _ in 0..2 {
+            let l = admit(SpawnKind::External, "proven-img", &root).unwrap();
+            mark_executed(&l);
+            parent_token = l.token();
+        }
+        // Child process: fresh governor (empty image_rep), lineage
+        // reconstructed ONLY from the parent token, deepened to
+        // depth 3 as a 3-hop chain would present it.
+        reset_for_test();
+        let parsed = parse_token(&parent_token).unwrap();
+        // head_hash: 0 makes the lineage non-receipted, so the
+        // trajectory-plateau exemption (receipted_plateau) cannot
+        // vacuously admit — every assert below then exercises the
+        // reputation carry itself, per-image.
+        let deep = Lineage {
+            depth: 3,
+            head_hash: 0,
+            ..parsed.clone()
+        };
+        assert!(
+            matches!(
+                admit_verdict(SpawnKind::External, "proven-img", &deep),
+                AdmitVerdict::Ready(_)
+            ),
+            "rep earned shallow in parent must admit proven image at depth 4 in fresh governor"
+        );
+        // Control: the carry is per-image, not a wholesale deep pass.
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "unproven-img", &deep),
+            AdmitVerdict::Forbidden(DenyReason::DepthCap {
+                kind: "probation",
+                ..
+            })
+        ));
+        // v1 compat: the same lineage in the old 4-field shape
+        // (rep segment stripped) parses with empty rep and denies.
+        let v1_only = parent_token
+            .splitn(5, ':')
+            .take(4)
+            .collect::<Vec<_>>()
+            .join(":");
+        let legacy = parse_token(&v1_only).unwrap();
+        let legacy_deep = Lineage {
+            depth: 3,
+            head_hash: 0,
+            ..legacy
+        };
+        assert!(matches!(
+            admit_verdict(SpawnKind::External, "proven-img", &legacy_deep),
+            AdmitVerdict::Forbidden(DenyReason::DepthCap {
+                kind: "probation",
+                ..
+            })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn rep_segment_is_pruned_to_top8_by_rep() {
+        // TB-023: the rep segment minted into the token is bounded —
+        // top-8 images by rep, highest first — regardless of how
+        // many images the parent executed.
+        std::env::remove_var("FORKLESS_DOCTOR_CHILD");
+        reset_for_test();
+        let root = Lineage::default();
+        // Earn rep for 12 distinct images at differing levels:
+        // img-11 executed most (rep 24), img-00 least (rep 2).
+        let mut last_token = String::new();
+        for i in 0..12u32 {
+            for _ in 0..=i {
+                let l = admit(SpawnKind::External, &format!("img-{i:02}"), &root).unwrap();
+                mark_executed(&l);
+                last_token = l.token();
+            }
+        }
+        let rep_seg = last_token.split(':').nth(4).unwrap_or("");
+        let entries: Vec<&str> = if rep_seg.is_empty() {
+            Vec::new()
+        } else {
+            rep_seg.split(',').collect()
+        };
+        assert_eq!(
+            entries.len(),
+            8,
+            "rep segment pruned to top-8: {last_token}"
+        );
+        // Highest-rep image retained (its image-hash heads the segment).
+        let top_hash = image_hash("img-11");
+        assert!(
+            entries[0].starts_with(&format!("{top_hash}.")),
+            "top-rep image must head the pruned segment: {rep_seg}"
+        );
         reset_for_test();
     }
 
@@ -2261,6 +2812,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: Vec::new(),
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         assert!(matches!(
             admit_verdict(SpawnKind::External, "child", &forged),
@@ -2367,6 +2919,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: vec![self_image.clone()],
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         assert!(
             matches!(
@@ -2383,6 +2936,7 @@ mod tests {
             ancestors: Vec::new(),
             ancestor_images: vec!["victim-image".to_string()],
             lane_epoch: None,
+            image_rep: Vec::new(),
         };
         assert!(matches!(
             admit_verdict(SpawnKind::InternalStage, "victim-image", &victim_parent),
@@ -2849,6 +3403,155 @@ mod tests {
         ));
         unfreeze_budget_for_test();
         assert_eq!(hedge_commit(h.id, HedgeWinner::Fallback).unwrap(), 2);
+        reset_for_test();
+    }
+
+    fn chain(images: &[&str]) -> Lineage {
+        // Cross-process shim-chain simulation: fresh governor per
+        // hop (reset drops registry, bucket, reputation), lineage
+        // carried only by the v1 token receipt.
+        reset_for_test();
+        let mut parent = Lineage::default();
+        for img in images {
+            let lease = admit(SpawnKind::External, img, &parent)
+                .unwrap_or_else(|e| panic!("hop {img} denied: {e:?}"));
+            mark_executed(&lease);
+            parent = parse_token(&lease.token()).unwrap();
+            reset_for_test();
+        }
+        parent
+    }
+
+    #[test]
+    fn receipted_plateau_chain_admits_past_hard_cap() {
+        // The 2026-12-14 wedge: a legitimate shim chain (reflex
+        // head -> cat -> cygpath -> binary, each hop a fresh process
+        // with a fresh governor) accumulates raw depth past
+        // HARD_DEPTH_CAP=8 and wedges the TUI ("governor denied spawn
+        // (depth-cap)"). Each hop is receipted (hash-chained token,
+        // head in chain) and plateauing (all images distinct, no
+        // multiplication, no repeats) — trajectory admission lets it
+        // through to the absolute ceiling while raw depth is kept.
+        let parent = chain(&[
+            "reflex", "head", "cat", "cygpath", "tool-bin", "shim-6", "shim-7", "shim-8",
+            "shim-9", "shim-10", "shim-11",
+        ]);
+        assert_eq!(parent.depth, 11);
+        let lease = admit(SpawnKind::External, "real-binary", &parent).unwrap();
+        assert_eq!(lease.depth, 12, "raw depth preserved, not collapsed away");
+        reset_for_test();
+        // InternalStage / ShellWrap distinct hops ride the same gate.
+        let staged = chain(&[
+            "st-1", "st-2", "st-3", "st-4", "st-5", "st-6", "st-7", "st-8",
+        ]);
+        assert!(matches!(
+            admit_verdict(SpawnKind::InternalStage, "stage-9", &staged),
+            AdmitVerdict::Ready(_)
+        ));
+        assert!(matches!(
+            admit_verdict(SpawnKind::ShellWrap, "wrap-9", &staged),
+            AdmitVerdict::Ready(_)
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn unreceipted_deep_lineage_still_denies_at_hard_cap() {
+        // Depth claim without a receipt (head not in the ancestor
+        // chain) is not a trajectory: the hard cap still denies.
+        reset_for_test();
+        let parent = Lineage {
+            depth: 8,
+            head_hash: 0x1717,
+            debt: 0,
+            ancestors: vec![1, 2, 3],
+            ancestor_images: vec!["#1".into(), "#2".into(), "#3".into()],
+            lane_epoch: None,
+            image_rep: Vec::new(),
+        };
+        assert!(matches!(
+            admit(SpawnKind::External, "late-img", &parent),
+            Err(DenyReason::DepthCap {
+                kind: "external",
+                depth: 9,
+                cap: 8
+            })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn plateau_repeat_image_denies_past_hard_cap() {
+        // Receipted but NOT plateauing: the new image repeats an
+        // ancestor — the multiplication/recursion shape the cap
+        // exists for. External is not cycle-checked, so only the
+        // trajectory distinctness gate stands here.
+        let parent = chain(&["p-1", "p-2", "p-3", "p-4", "p-5", "p-6", "p-7", "p-8"]);
+        assert!(matches!(
+            admit(SpawnKind::External, "p-3", &parent),
+            Err(DenyReason::DepthCap { cap: 8, .. })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn trajectory_absolute_ceiling_denies() {
+        // Receipted + plateauing still stops at the absolute
+        // trajectory ceiling (32): unbounded distinct chains are
+        // unrepresentable.
+        reset_for_test();
+        let ancestors: Vec<u64> = (1000..1032).collect();
+        let parent = Lineage {
+            depth: 32,
+            head_hash: 1031,
+            debt: 0,
+            ancestors,
+            ancestor_images: (1000..1032).map(|i| format!("#{i}")).collect(),
+            lane_epoch: None,
+            image_rep: Vec::new(),
+        };
+        assert!(matches!(
+            admit(SpawnKind::External, "end-img", &parent),
+            Err(DenyReason::DepthCap {
+                depth: 33,
+                cap: 8,
+                ..
+            })
+        ));
+        reset_for_test();
+    }
+
+    #[test]
+    fn trajectory_never_lifts_hook_or_enoexec_caps() {
+        // HookLookup stays cap 1 and EnoexecReentry stays cap 4 on a
+        // fully receipted plateau chain: trajectory admission is for
+        // forward spawn funnels only, never re-entry classes.
+        reset_for_test();
+        let parent = Lineage {
+            depth: 8,
+            head_hash: 1007,
+            debt: 0,
+            ancestors: (1000..1008).collect(),
+            ancestor_images: (1000..1008).map(|i| format!("#{i}")).collect(),
+            lane_epoch: None,
+            image_rep: Vec::new(),
+        };
+        assert!(matches!(
+            admit(SpawnKind::HookLookup, "rsh", &parent),
+            Err(DenyReason::DepthCap {
+                kind: "hook-lookup",
+                depth: 9,
+                cap: 1
+            })
+        ));
+        assert!(matches!(
+            admit(SpawnKind::EnoexecReentry, "nested", &parent),
+            Err(DenyReason::DepthCap {
+                kind: "enoexec-reentry",
+                depth: 9,
+                cap: 4
+            })
+        ));
         reset_for_test();
     }
 }

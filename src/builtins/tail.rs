@@ -84,10 +84,85 @@ pub fn execute(args: &[String]) -> i32 {
     }
     let Some(opts) = parse(args) else {
         crate::builtins::face_out::err_line(&format!(
-            "tail: unsupported form (byte count, multiple files, follow, or bad option)"
+            "tail: unsupported form (multiple files, follow, or bad option)"
         ));
         return 1;
     };
+    // transport-shim-10fail (2026-12-15): byte mode — last N bytes
+    // (First) or all but the first N (AllButLast, GNU signed operand).
+    // No reflex marker in byte mode. The primary dispatch gates the
+    // takeover on a script resolution.
+    if let Some(count) = opts.bytes {
+        use std::fs::File;
+        use std::io::{self, Read, Write};
+        let mut reader: Box<dyn Read> = match &opts.file {
+            Some(f) if f != "-" => match File::open(f) {
+                Ok(fh) => Box::new(fh),
+                Err(e) => {
+                    crate::builtins::face_out::err_line(&format!(
+                        "tail: cannot open '{}' for reading: {e}",
+                        f
+                    ));
+                    return 1;
+                }
+            },
+            _ => crate::builtins::head::face_stdin(),
+        };
+        let mut out = crate::builtins::face_out::FaceOut;
+        match count {
+            crate::builtins::head::ByteCount::First(keep_last) => {
+                let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+                let mut buf = [0_u8; 8192];
+                loop {
+                    match reader.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(size) => {
+                            for &byte in &buf[..size] {
+                                if keep_last == 0 {
+                                    break;
+                                }
+                                ring.push_back(byte);
+                                if ring.len() > keep_last {
+                                    ring.pop_front();
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            crate::builtins::face_out::err_line(&format!("tail: read error: {e}"));
+                            return 1;
+                        }
+                    }
+                }
+                let kept: Vec<u8> = ring.into_iter().collect();
+                let _ = out.write_all(&kept);
+            }
+            crate::builtins::head::ByteCount::AllButLast(mut skip) => {
+                let mut buf = [0_u8; 8192];
+                loop {
+                    match reader.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(size) => {
+                            let chunk = &buf[..size];
+                            if skip >= chunk.len() {
+                                skip -= chunk.len();
+                                continue;
+                            }
+                            if out.write_all(&chunk[skip..]).is_err() {
+                                break;
+                            }
+                            skip = 0;
+                        }
+                        Err(e) => {
+                            crate::builtins::face_out::err_line(&format!("tail: read error: {e}"));
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+        let _ = out.flush();
+        return 0;
+    }
     // Reuse head's streaming runner in tail mode via the shared module:
     // head::run is private, so tail implements through cut on a bounded
     // ring here by delegating to head's public execute path is wrong
@@ -105,7 +180,7 @@ pub fn execute(args: &[String]) -> i32 {
                 return 1;
             }
         },
-        _ => Box::new(BufReader::new(io::stdin())),
+        _ => Box::new(BufReader::new(crate::builtins::head::face_stdin())),
     };
     let mut kept: Vec<String> = Vec::new();
     let mut total: usize = 0;
