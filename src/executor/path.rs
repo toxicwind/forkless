@@ -2995,6 +2995,32 @@ fn dispatch_prefixed(program: &Path, word: &str, mut leading: Vec<String>) -> Ve
     leading
 }
 
+/// Known non-shell interpreters an `env` shebang may name. These exec the
+/// script as their first operand, so spawning the resolved binary directly
+/// is always equivalent — and on hosts where coreutils `env` cannot exec
+/// them (Windows), it is the only working route. Shell names are excluded
+/// by `is_shell_interpreter_name` upstream, never listed here.
+fn is_foreign_interpreter_name(name: &str) -> bool {
+    let base = Path::new(name)
+        .file_name()
+        .and_then(|base| base.to_str())
+        .unwrap_or(name)
+        .to_ascii_lowercase();
+    let stem = base
+        .strip_suffix(".exe")
+        .or_else(|| base.strip_suffix(".cmd"))
+        .or_else(|| base.strip_suffix(".bat"))
+        .unwrap_or(&base);
+    matches!(
+        stem,
+        "bun" | "node" | "nodejs" | "deno" | "python" | "python3" | "python2" | "perl" | "ruby"
+            | "php" | "lua" | "tclsh" | "osascript" | "pwsh" | "powershell"
+    ) || stem.starts_with("python3.")
+        || stem.starts_with("python2.")
+        || stem.starts_with("python3")
+        || stem.starts_with("node")
+}
+
 /// rubash#3415: the interpreter a directly-executed script's `#!` line
 /// names when that interpreter is NOT a shell, as
 /// `(resolved interpreter program, leading argv words)`.
@@ -3041,6 +3067,19 @@ pub(crate) fn foreign_shebang_interpreter<S: BuildHasher>(
         return match arg {
             Some(target) if is_shell_interpreter_name(target) => None,
             Some(target) => {
+                // 2026-12-15 hotfix (live "orchid" launch failure): when the
+                // env target is a known foreign interpreter (bun/node/deno/
+                // python/perl/ruby/php…), resolve the TARGET directly — the
+                // coreutils `env` on this host resolves it through a broken
+                // exec path (launch error 0x800700e8 / shell-parse of the
+                // script body). Only non-interpreter targets keep routing
+                // through env, where env's own PATH work is the point.
+                if is_foreign_interpreter_name(target) {
+                    if let Some(target_program) = find_user_command(target, env_vars) {
+                        let leading = dispatch_prefixed(&target_program, target, vec![]);
+                        return Some((target_program, leading));
+                    }
+                }
                 if let Some(env_program) = find_user_command(interp, env_vars) {
                     let leading = dispatch_prefixed(&env_program, interp, vec![target.to_string()]);
                     Some((env_program, leading))
@@ -7738,6 +7777,45 @@ mod tests {
         fs::write(&script, "#!/usr/bin/env python3\r\necho hi\r\n").unwrap();
         let line = read_shebang_line(&script).expect("env shebang line");
         assert_eq!(line, "/usr/bin/env python3");
+
+        let _ = fs::remove_dir_all(bin_dir);
+    }
+
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_env_bun_shebang_resolves_bun_directly_not_via_env() {
+        // Live repro 2026-12-15: `#!/usr/bin/env bun` extensionless script
+        // ("orchid") launched through forkless failed — the env route
+        // spawned coreutils `env bun <script>`, which cannot exec bun on
+        // this host (broken-pipe launch error upstream). The env target
+        // IS the interpreter: resolve it directly, like the no-env-binary
+        // fallback below, whenever the target is a known foreign
+        // interpreter (bun/node/deno/python…) and env-led routing gained
+        // nothing. RED before fix: interpreter == env.exe with leading
+        // ["bun"]; GREEN: interpreter == bun.exe, leading [].
+        let bin_dir = std::env::temp_dir().join(format!(
+            "forkless-env-bun-{}-{}",
+            std::process::id(),
+            I164_COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        let _ = fs::remove_dir_all(&bin_dir);
+        fs::create_dir_all(&bin_dir).unwrap();
+        let script = bin_dir.join("orchidlike");
+        fs::write(&script, "#!/usr/bin/env bun\nconsole.log(1)\n").unwrap();
+        let env_exe = bin_dir.join("env.exe");
+        let bun_exe = bin_dir.join("bun.exe");
+        fs::write(&env_exe, []).unwrap();
+        fs::write(&bun_exe, []).unwrap();
+
+        let mut env_vars = HashMap::new();
+        env_vars.insert("PATH".to_string(), bin_dir.to_string_lossy().to_string());
+        env_vars.insert("PATHEXT".to_string(), ".EXE".to_string());
+
+        let (interpreter, leading) =
+            foreign_shebang_interpreter(&script, &env_vars).expect("env bun resolves");
+        assert_eq!(interpreter, bun_exe, "bun resolved directly, not via env");
+        assert!(leading.is_empty(), "no env leading args: {leading:?}");
 
         let _ = fs::remove_dir_all(bin_dir);
     }
