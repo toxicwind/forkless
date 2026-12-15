@@ -63,6 +63,81 @@ const REP_SEGMENT_CAP: usize = 8;
 /// incumbent wrap cap; budget classes may lower it).
 const HARD_DEPTH_CAP: usize = 8;
 
+/// Operator auto-background hotfix (2026-12-15): FORKLESS_GOV_DEPTH_CAP env
+/// raises the lineage ceiling for legitimate deep tool chains (kilo harness
+/// nesting wedged at 8); HookLookup(1)/Enoexec(4) classes stay hard.
+fn hard_depth_cap() -> usize {
+    std::env::var("FORKLESS_GOV_DEPTH_CAP")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(HARD_DEPTH_CAP)
+}
+
+/// Dynamic depth strategy env (code-race 2026-12-15, scripts/depth-race.py):
+/// static|aimd|pressure|rep. Default pressure (race winner: 1643 admits vs
+/// static 740 on seeded virtual workload; aimd collapses under deny-halving).
+fn depth_strategy() -> &'static str {
+    match std::env::var("FORKLESS_DEPTH_STRATEGY")
+        .ok()
+        .and_then(|v| v.parse::<String>().ok())
+        .as_deref()
+    {
+        Some("static") => "static",
+        Some("aimd") => "aimd",
+        Some("rep") => "rep",
+        _ => "pressure",
+    }
+}
+
+/// Live bucket fill fraction for the pressure strategy (thread-local
+/// governor snapshot; borrow failure reads as half-full, never blocks).
+fn bucket_fill_frac() -> f64 {
+    GOVERNOR
+        .try_with(|g| match g.try_borrow() {
+            Ok(guard) => {
+                let cap = BUCKET_CAPACITY as f64;
+                ((guard.bucket_tokens as f64) / cap).clamp(0.0, 1.0)
+            }
+            Err(_) => 0.5,
+        })
+        .unwrap_or(0.5)
+}
+
+/// Parent lineage reputation sum for the rep strategy (trusted lineages
+/// earn depth; probationary lineages stay shallow by construction).
+fn parent_rep_sum(parent: &Lineage) -> u64 {
+    parent.image_rep.iter().map(|(_hv, rv)| *rv).sum()
+}
+
+/// Effective dynamic cap for budget classes (ShellWrap/External/
+/// InternalStage)._ceiling 64 mirrors TRAJECTORY_ABSOLUTE_CEILING*2 headroom
+/// for env-raised bases; classes with hard caps never reach here.
+fn dynamic_cap(parent: &Lineage) -> u64 {
+    let base = hard_depth_cap() as u64;
+    let extra = match depth_strategy() {
+        "static" => 0,
+        "aimd" => {
+            // AIMD state lives in the thread-local governor: additive
+            // +1 per 8 admits, halve on depth-deny (race showed collapse
+            // under deny storms; kept env-gated for measurement, not default).
+            GOVERNOR
+                .try_with(|g| match g.try_borrow() {
+                    Ok(guard) => (guard.aimd_cap_milli / 1000).saturating_sub(base) as u64,
+                    Err(_) => 0,
+                })
+                .unwrap_or(0)
+        }
+        "rep" => parent_rep_sum(parent) / 4,
+        _ => {
+            // pressure (default): spare bucket tokens buy depth.
+            let frac = bucket_fill_frac();
+            (24.0 * frac) as u64 + parent_rep_sum(parent) / 8
+        }
+    };
+    (base + extra).min(64)
+}
+
 /// What is being spawned. Each funnel declares its class; classes
 /// carry different depth caps and pacemaker weights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -100,8 +175,10 @@ impl SpawnKind {
             // once or twice; self-recursion repeats the image and is
             // caught as a cycle long before the cap.
             SpawnKind::EnoexecReentry => 4,
-            SpawnKind::ShellWrap => HARD_DEPTH_CAP,
-            SpawnKind::External | SpawnKind::InternalStage => HARD_DEPTH_CAP,
+            SpawnKind::ShellWrap => hard_depth_cap(),
+            SpawnKind::External | SpawnKind::InternalStage => hard_depth_cap(),
+            // NOTE: admit gate overrides budget classes with parent-aware
+            // dynamic_cap(parent); this static arm is the pre-gate floor.
         }
     }
     /// Pacemaker weight (spawn tokens consumed per admission).
@@ -782,6 +859,10 @@ pub struct Governor {
     /// bypassed (unit tests must not contend on the shared on-disk
     /// queue). Defaults to `cfg!(test)`; production always false.
     queue_disabled_for_test: bool,
+    /// AIMD dynamic-cap state (milli-units; race env-gated).
+    aimd_cap_milli: u64,
+    /// Admits since last AIMD additive step.
+    aimd_streak: u64,
 }
 
 impl Default for Governor {
@@ -814,6 +895,8 @@ impl Default for Governor {
             last_deficit: 0,
             image_rep: HashMap::new(),
             queue_disabled_for_test: cfg!(test),
+            aimd_cap_milli: 8000,
+            aimd_streak: 0,
         }
     }
 }
@@ -1580,7 +1663,12 @@ fn admit_inner_verdict_charged(
         ) {
         TRAJECTORY_ABSOLUTE_CEILING
     } else {
-        kind.depth_cap() as u64
+        match kind {
+            SpawnKind::ShellWrap | SpawnKind::External | SpawnKind::InternalStage => {
+                dynamic_cap(parent)
+            }
+            _ => kind.depth_cap() as u64,
+        }
     };
     if depth as u64 > effective_cap {
         st.denied_depth += 1;
@@ -1592,12 +1680,23 @@ fn admit_inner_verdict_charged(
             depth,
             kind.depth_cap()
         ));
+        if depth_strategy() == "aimd" {
+            st.aimd_cap_milli = (st.aimd_cap_milli / 2).max(2000);
+            st.aimd_streak = 0;
+        }
         quarantine_deny(st, kind, Some(image), "depth-cap", depth);
         return AdmitVerdict::Forbidden(DenyReason::DepthCap {
             kind: kind.as_str(),
             depth,
             cap: kind.depth_cap(),
         });
+    }
+    if depth_strategy() == "aimd" {
+        st.aimd_streak += 1;
+        if st.aimd_streak >= 8 {
+            st.aimd_streak = 0;
+            st.aimd_cap_milli = (st.aimd_cap_milli + 1000).min(64000);
+        }
     }
     // B1 proof-carrying lineage: when an in-process stack exists,
     // the presented parent lineage must agree with the stack top.

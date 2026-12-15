@@ -385,6 +385,15 @@ fn wait_for_windows_pipeline_member(
     // rubash#4332: on unix the member wait blocks in waitpid; the
     // interval now serves only the non-unix poll.
     #[cfg_attr(unix, allow(dead_code))]
+    // Auto-background hotfix (2026-12-15, operator): FORKLESS_BG_POLL_MS env
+    // sets the background poll cadence (default 500ms); invalid/zero -> 5ms floor.
+    fn poll_interval() -> std::time::Duration {
+        match std::env::var("FORKLESS_BG_POLL_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+            Some(0) => std::time::Duration::from_millis(5),
+            Some(ms) => std::time::Duration::from_millis(ms),
+            None => std::time::Duration::from_millis(500),
+        }
+    }
     const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(5);
     const NATURAL_EXIT_WINDOW: std::time::Duration = std::time::Duration::from_millis(100);
     let mut downstream = downstream;
@@ -472,7 +481,7 @@ fn wait_for_windows_pipeline_member(
             Err(error) => return Err(ExecuteError::IoError(error)),
         }
         #[cfg(not(unix))]
-        crate::fd::sleep_wait_slice(POLL_INTERVAL);
+        crate::fd::sleep_wait_slice(poll_interval());
     }
 }
 

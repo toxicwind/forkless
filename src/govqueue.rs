@@ -32,8 +32,9 @@
 //! slice the pacemaker always deferred to ("swarm-wide bucket is a
 //! phase-2 daemon concern" — file-backed, daemonless).
 //!
-//! Sleep residual (named, bounded): the wait loop polls with capped
-//! backoff (1ms -> 25ms) and only engages when the pacemaker is
+//! Sleep residual (named, bounded): the wait loop polls flat 500ms
+//! (FORKLESS_GOV_POLL_MS overrides; 0 = legacy capped backoff 1ms -> 25ms)
+//! and only engages when the pacemaker is
 //! already exhausted. Event-driven wakeup via
 //! ReadDirectoryChangesW (Windows) / inotify (Unix) is the phase-2
 //! upgrade; the sojourn deadline bounds every wait regardless.
@@ -742,8 +743,16 @@ impl HyperQueue {
                     return Err(());
                 }
             }
-            std::thread::sleep(Duration::from_millis(backoff_ms));
-            backoff_ms = (backoff_ms * 2).min(25);
+            // Operator hotfix 2026-12-15: flat 500ms poll (env FORKLESS_GOV_POLL_MS
+            // overrides; 0 = legacy exponential 1ms->25ms). Cheap file-backed
+            // queue; 500ms bounds wake latency without busy-spin.
+            let poll_ms = std::env::var("FORKLESS_GOV_POLL_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(500);
+            if poll_ms == 0 {
+                std::thread::sleep(Duration::from_millis(backoff_ms));
+                backoff_ms = (backoff_ms * 2).min(25);
+            } else {
+                std::thread::sleep(Duration::from_millis(poll_ms));
+            }
         }
     }
 
