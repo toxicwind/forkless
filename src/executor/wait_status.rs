@@ -55,7 +55,7 @@ pub(crate) fn process_exit_status(status: &std::process::ExitStatus) -> i32 {
     #[cfg(not(unix))]
     {
         decode_windows_exit_code(status.code().unwrap_or(1))
-    }
+    };
     #[cfg(windows)]
     {
         if let Some(code) = status.code() {
@@ -174,7 +174,7 @@ pub(crate) fn exit_code_signal(status: &std::process::ExitStatus) -> Option<i32>
         // to real signal numbers: a wide natural exit (300) is not
         // a signal death.
         if (129..=192).contains(&code) {
-        let code = decode_windows_exit_code(status.code()?);
+            let code = decode_windows_exit_code(code);
             Some(code - 128)
         } else {
             None
@@ -296,15 +296,20 @@ mod windows_tests {
 }
 #[cfg(test)]
 mod windows_decode_tests {
+    use super::decode_windows_exit_code;
+
+    #[test]
     fn decodes_msys_sigpipe_wait_status_to_141() {
         assert_eq!(decode_windows_exit_code(13 << 8), 141);
         assert_eq!(decode_windows_exit_code(3328), 141);
     }
+
+    #[test]
     fn preserves_normal_and_unrelated_exit_codes() {
         for code in [0, 1, 2, 42, 126, 127, 130, 137, 141, 143, 255, 256] {
             assert_eq!(decode_windows_exit_code(code), code);
+        }
         let ctrl_c_ntstatus = 0xC000_013A_u32 as i32;
         assert_eq!(decode_windows_exit_code(ctrl_c_ntstatus), ctrl_c_ntstatus);
-}
-}
+    }
 }
