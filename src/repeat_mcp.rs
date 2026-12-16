@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn scan_counts_repeats() {
-        let lines = ["ssh pens true", "ssh pens hostname", "git status", "ssh pens ls"];
+        let lines = ["ssh pens 'true'", "ssh pens 'hostname'", "git status", "ssh pens 'ls -l /tmp/x'"];
         let map = scan_lines(lines.into_iter());
         assert_eq!(map["ssh pens <arg>"].count, 3);
         let report = promotion_report(&map, 3, false);
