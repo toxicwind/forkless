@@ -337,10 +337,10 @@ impl Executor {
             .filter(|s| *s > 0.0)
             .filter(|_| !self.read_input_is_regular_file(cmd, read_fd))
             .map(|s| std::time::Instant::now() + std::time::Duration::from_secs_f64(s));
-        self.read_deadline = deadline;
-        self.read_timed_out = false;
-        self.read_interrupted_signal = None;
-        self.read_sigint_guard_armed = false;
+        self.read_runtime.read_deadline = deadline;
+        self.read_runtime.read_timed_out = false;
+        self.read_runtime.read_interrupted_signal = None;
+        self.read_runtime.read_sigint_guard_armed = false;
         self.fd_table.read_deadline = deadline;
         self.fd_table.read_timed_out = false;
     }
@@ -391,15 +391,15 @@ impl Executor {
     /// it to 128+signal and assigns nothing (GNU read.def interrupted
     /// read: no `goto assign_vars`).
     pub(super) fn take_read_interrupted_signal(&mut self) -> Option<i32> {
-        self.read_interrupted_signal.take()
+        self.read_runtime.read_interrupted_signal.take()
     }
 
     /// Merge the fd-table timeout flag, clear the armed deadline, and report
     /// whether this read hit its timeout (caller maps that to 128+SIGALRM).
     pub(super) fn take_read_timed_out(&mut self) -> bool {
-        let timed_out = self.read_timed_out || self.fd_table.read_timed_out;
-        self.read_deadline = None;
-        self.read_timed_out = false;
+        let timed_out = self.read_runtime.read_timed_out || self.fd_table.read_timed_out;
+        self.read_runtime.read_deadline = None;
+        self.read_runtime.read_timed_out = false;
         self.fd_table.read_deadline = None;
         self.fd_table.read_timed_out = false;
         timed_out
@@ -409,8 +409,8 @@ impl Executor {
     /// its input before the delimiter. The caller still assigns the partial
     /// record but returns EXECUTION_FAILURE.
     pub(super) fn take_read_eof_no_delimiter(&mut self) -> bool {
-        let eof = self.read_eof_no_delimiter || self.fd_table.read_eof_no_delimiter;
-        self.read_eof_no_delimiter = false;
+        let eof = self.read_runtime.read_eof_no_delimiter || self.fd_table.read_eof_no_delimiter;
+        self.read_runtime.read_eof_no_delimiter = false;
         self.fd_table.read_eof_no_delimiter = false;
         eof
     }
@@ -461,7 +461,7 @@ impl Executor {
     /// is a lone byte >= 0x80 (the scanners must key on the word's byte,
     /// never the char's).
     pub(super) fn read_delimiter_word(&mut self, word: &str) -> char {
-        self.read_delim_word_byte = Some(crate::executor::read_helpers::read_delimiter_first_byte(
+        self.read_runtime.read_delim_word_byte = Some(crate::executor::read_helpers::read_delimiter_first_byte(
             word,
         ));
         read_delimiter_char(word)

@@ -863,7 +863,7 @@ impl Executor {
                             // The text channel is untouched in this
                             // branch, so its timing stays valid; restore
                             // writes the same value back.
-                            saved_timed_stdin: self.timed_stdin.clone(),
+                            saved_timed_stdin: self.read_runtime.timed_stdin.clone(),
                             saved_stage_pipe_fact: saved_stage_pipe_fact.clone(),
                             saved_mirror_fact: saved_mirror_fact.clone(),
                             procsub_stream_path: None,
@@ -898,7 +898,7 @@ impl Executor {
                             // The text channel is untouched in this
                             // branch, so its timing stays valid; restore
                             // writes the same value back.
-                            saved_timed_stdin: self.timed_stdin.clone(),
+                            saved_timed_stdin: self.read_runtime.timed_stdin.clone(),
                             saved_stage_pipe_fact: saved_stage_pipe_fact.clone(),
                             saved_mirror_fact: saved_mirror_fact.clone(),
                             procsub_stream_path: None,
@@ -949,7 +949,7 @@ impl Executor {
                         saved_fd0_entry,
                         saved_function_stdin,
                         saved_function_stdin_offset,
-                        saved_timed_stdin: self.timed_stdin.clone(),
+                        saved_timed_stdin: self.read_runtime.timed_stdin.clone(),
                         saved_stage_pipe_fact: saved_stage_pipe_fact.clone(),
                         saved_mirror_fact: saved_mirror_fact.clone(),
                         procsub_stream_path: Some(path),
@@ -995,7 +995,7 @@ impl Executor {
                         saved_fd0_entry,
                         saved_function_stdin,
                         saved_function_stdin_offset,
-                        saved_timed_stdin: self.timed_stdin.clone(),
+                        saved_timed_stdin: self.read_runtime.timed_stdin.clone(),
                         // This branch (from the #2124 merge) does not touch
                         // FD0_STAGE_PIPE, so the guard restores exactly the
                         // fact it found — same shape as the compound-stream
@@ -1048,7 +1048,7 @@ impl Executor {
                 saved_function_stdin_offset,
                 // The text channel is untouched in this branch, so its
                 // timing stays valid; restore writes the same value back.
-                saved_timed_stdin: self.timed_stdin.clone(),
+                saved_timed_stdin: self.read_runtime.timed_stdin.clone(),
                 saved_stage_pipe_fact: saved_stage_pipe_fact.clone(),
                 saved_mirror_fact: saved_mirror_fact.clone(),
                 procsub_stream_path: None,
@@ -1073,7 +1073,7 @@ impl Executor {
         // rubash#1141: the rebound FUNCTION_STDIN is locally produced
         // text (heredoc / here-string / loop input) — the enclosing
         // stream's production schedule does not describe it.
-        let saved_timed_stdin = self.timed_stdin.take();
+        let saved_timed_stdin = self.read_runtime.timed_stdin.take();
         // rubash#1902: the rebound mirror supersedes whatever fd 0 the
         // enclosing scope had — including a pipeline stage's pipe, whose
         // fact (FD0_STAGE_PIPE) the stage entry installed. The fact
@@ -1159,7 +1159,7 @@ impl Executor {
             FUNCTION_STDIN_OFFSET,
             guard.saved_function_stdin_offset,
         );
-        self.timed_stdin = guard.saved_timed_stdin;
+        self.read_runtime.timed_stdin = guard.saved_timed_stdin;
         match guard.saved_fd0_entry {
             Some(entry) => {
                 self.fd_table.entries.insert(0, entry);

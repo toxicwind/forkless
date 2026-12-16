@@ -92,7 +92,7 @@ impl Executor {
         let mut delimiter = '\n';
         // rubash#3944: a fresh `read` clears the `-d` word byte; only an
         // option word this parse accepts re-arms it.
-        self.read_delim_word_byte = None;
+        self.read_runtime.read_delim_word_byte = None;
         let mut char_limit = None;
         let mut exact_char_limit = false;
         let mut raw = false;
@@ -2409,13 +2409,13 @@ impl Executor {
         // an editor read) — option letters are walked word by word, an
         // argument-taking letter (a,d,i,n,p,t,u,N) consumes the rest of
         // its word or the next word, and the scan stops at `--`.
-        self.read_edit_armed = Self::read_edit_armed(&cmd.words);
-        self.read_edit_initial_text = if self.read_edit_armed {
+        self.read_runtime.read_edit_armed = Self::read_edit_armed(&cmd.words);
+        self.read_runtime.read_edit_initial_text = if self.read_runtime.read_edit_armed {
             edit_initial_text
         } else {
             None
         };
-        self.read_edit_prompt = if self.read_edit_armed {
+        self.read_runtime.read_edit_prompt = if self.read_runtime.read_edit_armed {
             prompt.as_deref().map(|text| self.expand_read_prompt(text))
         } else {
             None
@@ -2707,7 +2707,7 @@ impl Executor {
                 } else {
                     0
                 }
-            } else if self.read_interrupted_signal.is_some() {
+            } else if self.read_runtime.read_interrupted_signal.is_some() {
                 // rubash#1250: an untrapped SIGINT aborted the
                 // acquisition — GNU assigns NOTHING and returns
                 // 128+SIGINT; the final status mapping below produces
@@ -2828,7 +2828,7 @@ impl Executor {
                 } else {
                     0
                 }
-            } else if self.read_timed_out || self.fd_table.read_timed_out {
+            } else if self.read_runtime.read_timed_out || self.fd_table.read_timed_out {
                 // GNU read.def:539-562: a timeout still assigns the partial
                 // input (empty here) and returns 128+SIGALRM — do not fall
                 // through to another blocking read.
@@ -2873,7 +2873,7 @@ impl Executor {
                 } else {
                     0
                 }
-            } else if self.read_process_stdin_eof {
+            } else if self.read_runtime.read_process_stdin_eof {
                 // niubash#684: the armed inherited-stdin transport read
                 // fd 0 itself and hit EOF with nothing to serve. GNU
                 // builtin_read reads ONE descriptor (read.def:294);
@@ -2903,7 +2903,7 @@ impl Executor {
                 } else {
                     0
                 }
-            } else if self.read_eof_no_delimiter {
+            } else if self.read_runtime.read_eof_no_delimiter {
                 // rubash#2416: the acquisition ended at EOF with the
                 // delimiter unsatisfied and no other verdict above
                 // claimed it — the shape the `read -e` line editor
@@ -2953,10 +2953,10 @@ impl Executor {
                     }
                 };
                 match read_stdin_until(
-                    self.read_deadline,
+                    self.read_runtime.read_deadline,
                     silent,
                     delimiter,
-                    self.read_delim_word_byte,
+                    self.read_runtime.read_delim_word_byte,
                     char_limit,
                     exact_char_limit,
                     poll_sigint,
@@ -2968,11 +2968,11 @@ impl Executor {
                         // final status mapping produces 128+SIGINT.
                         #[cfg(unix)]
                         {
-                            self.read_interrupted_signal = Some(libc::SIGINT);
+                            self.read_runtime.read_interrupted_signal = Some(libc::SIGINT);
                         }
                         #[cfg(not(unix))]
                         {
-                            self.read_interrupted_signal = Some(2);
+                            self.read_runtime.read_interrupted_signal = Some(2);
                         }
                         130
                     }
@@ -3000,7 +3000,7 @@ impl Executor {
                         // read.def:553: the deadline expired — the partial
                         // record is still assigned and the status becomes
                         // 128+SIGALRM via take_read_timed_out below.
-                        self.read_timed_out |= timed_out;
+                        self.read_runtime.read_timed_out |= timed_out;
                         // rubash#1419: this last-resort transport bypasses
                         // read_input_for_command, so apply its NUL skip
                         // here too (read.def discards NUL bytes as the
@@ -3010,7 +3010,7 @@ impl Executor {
                         } else {
                             line
                         };
-                        self.read_eof_no_delimiter |= stdin_eof;
+                        self.read_runtime.read_eof_no_delimiter |= stdin_eof;
                         let line = if !raw
                             && delimiter == '\n'
                             && char_limit.is_none()
