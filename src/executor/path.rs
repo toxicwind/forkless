@@ -9007,7 +9007,8 @@ mod tests {
     /// <root>/etc/i164.conf. __RUBASH_SHELL_ROOT points at <root> so the
     /// root map
     /// (/usr -> <root>\usr etc.) is active, mirroring the niu host.
-    #[cfg(windows)]
+    // Test-only counter: unix-gated tests use it too (unique temp dirs),
+    // so it must not be windows-gated (CI E0425 on Linux, 2026-12-16).
     static I164_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
     #[cfg(windows)]

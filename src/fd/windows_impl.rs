@@ -2932,7 +2932,6 @@ mod tests {
                     v.to_string_lossy().into_owned(),
                 )
             })
-            .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
             .filter(|(k, _)| k != "SEEDJOB_ROLE" && k != "SEEDJOB_PIDFILE")
             .collect();
         env.push(("SEEDJOB_ROLE".to_string(), "parent".to_string()));
