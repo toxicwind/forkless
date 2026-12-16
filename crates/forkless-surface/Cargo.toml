@@ -1,0 +1,21 @@
+[package]
+name = "forkless-surface"
+version = "1.5.6-forkless.0"
+edition = "2021"
+rust-version = "1.91"
+authors = ["unixwin team <arookieofc@gmail.com>"]
+description = "Tern Surface Protocol (TSP) wire codec for forkless: APC framing, chunked bodies, hello/credit negotiation (control-plane seed slice 1)"
+repository = "https://github.com/toxicwind/forkless"
+license = "MIT"
+
+# Slice 1 (control-plane seed): wire-layer clone of the vendored tern-sdk
+# `rust/src/wire.rs` semantics — `chunks`/`encode`/`Encoder`, `Hello`/
+# `BlobsReply`/`Reply` decode, `Query::Hello`/`Blobs` bodies, blob ids.
+# No PTY, no session daemon, no node tree yet; those grow on this codec.
+# Parity tests in `tests/wire_parity.rs` pin the bytes against tern-sdk
+# fixtures (APC chunking, credits default, hello shape).
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+sha2 = "0.10"

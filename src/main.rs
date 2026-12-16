@@ -312,6 +312,9 @@ fn run_main() -> i32 {
         if argv.get(1).is_some_and(|a| a == "pens") {
             return forkless::pens_remote::run(&argv[2..]);
         }
+        if argv.get(1).is_some_and(|a| a == "orchid-mcp") {
+            return forkless::repeat_mcp::run_cli(&argv[2..]);
+        }
     }
     // rubash#2233: GNU calls check_dev_tty from main (shell.c:410)
     // before dispatching any mode — a session leader started on a
@@ -1886,6 +1889,16 @@ fn run_command_string_with_init(
     command: &str,
     init_file: Option<&str>,
 ) -> i32 {
+    // orchid-mcp repeat ledger (best-effort, silent): record this -c argv
+    // so operations done >3 times surface in `forkless orchid-mcp promote`.
+    {
+        let argv: Vec<String> = forkless::repeat_mcp::signature_words(command)
+            .into_iter()
+            .collect();
+        if !argv.is_empty() {
+            let _ = forkless::repeat_mcp::record(&argv, command);
+        }
+    }
     // rubash#948: -c operand entry escaping — the boundary documented on
     // substitution_metadata::command_string_entry_text. The respawn
     // exclusion is a DOUBLE-ESCAPE exclusion only, not an all-`-c`

@@ -58,6 +58,10 @@ KNOWN_MEMBERS = {
     "forkless",
     "forkless-build-info",
     "forkless-host",
+    # Slice 1 of the control-plane seed (TSP wire codec): a leaf crate with
+    # no intra-workspace edges yet; it joins the graph when the session
+    # slice wires it into the engine/host.
+    "forkless-surface",
 }
 
 EXIT_OK = 0
@@ -199,14 +203,15 @@ def dep(name, kind=None, path=True):
 
 SELF_TEST_CASES = [
     (
-        "today's graph (build-dep + host edge) passes",
+        "today's graph (build-dep + host edge + leaf surface codec) passes",
         fixture(
             [
                 ("forkless", [dep("forkless-build-info", "build"), dep("regex", path=False)]),
                 ("forkless-build-info", [dep("sha2", path=False)]),
                 ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", [dep("serde", path=False)]),
             ],
-            {"forkless", "forkless-build-info", "forkless-host"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
         ),
         EXIT_OK,
     ),
@@ -229,8 +234,22 @@ SELF_TEST_CASES = [
                 ("forkless", [dep("regex", path=False)]),
                 ("forkless-build-info", []),
                 ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
+        ),
+        EXIT_VIOLATION,
+    ),
+    (
+        "surface codec depending on the engine (unlisted edge) fails",
+        fixture(
+            [
+                ("forkless", [dep("forkless-build-info", "build")]),
+                ("forkless-build-info", []),
+                ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", [dep("forkless")]),
+            ],
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
         ),
         EXIT_VIOLATION,
     ),
@@ -241,9 +260,10 @@ SELF_TEST_CASES = [
                 ("forkless", [dep("forkless-build-info", "build"), dep("forkless-core")]),
                 ("forkless-build-info", []),
                 ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", []),
                 ("forkless-core", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-core"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface", "forkless-core"},
         ),
         EXIT_VIOLATION,
     ),
@@ -254,9 +274,10 @@ SELF_TEST_CASES = [
                 ("forkless", [dep("forkless-build-info", "build")]),
                 ("forkless-build-info", []),
                 ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", []),
                 ("forkless-driver", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-driver"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface", "forkless-driver"},
         ),
         EXIT_VIOLATION,
     ),
@@ -267,8 +288,9 @@ SELF_TEST_CASES = [
                 ("forkless", [dep("forkless-build-info", "build"), dep("forkless-host")]),
                 ("forkless-build-info", []),
                 ("forkless-host", [dep("forkless")]),
+                ("forkless-surface", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host"},
+            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
         ),
         EXIT_VIOLATION,
     ),

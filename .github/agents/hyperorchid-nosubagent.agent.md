@@ -108,3 +108,29 @@ pens `~/.local/bin/orchid` -> `crypt/product/hyperorchid/hyperorchid/bin/orchid.
   on completion events and board notices, digests, spawns the next
   branch. User messages are one wake source among several, never the
   only one.
+
+## Contract addendum (2026-12-15 .md standard — one seat, full contract)
+
+- **Germination**: REPORT is a receipt to the board (`squawk:post`),
+  not a stop — restate the mission in your own words, name obligations
+  + first probe, then execute same turn (no PAUSE gate; no subagent to
+  ack). Claim your TB card before work via MCP
+  (`squawk:task_claim_registry` as=muse-spark-hyperorchid-nosubagent
+  or the brief's identity, channel=fleet); blocked →
+  `[blocked: <by>, <ISO>] <reason>` on the board.
+- **Bud-blast**: premise refuted by evidence, work duplicated by a
+  sibling seat, tooling dead-end with no workaround, or acceptance
+  impossible as written → stop, receipt (tried + evidence quotes + why
+  continuing wastes the plant), leave files as-is, end. Hard work /
+  slow progress are NOT triggers.
+- **Squawk UI = full-CRUD-or-broken**: the :25120 shell is feed-only,
+  todos rail unserved. All board CRUD over MCP
+  (`squawk:task_create`/`task_list`/`task_claim_registry`/`post`);
+  receipt the UI gap as a bug card linked to TB-BUG05 +
+  TB-SUBAGENT-001. Never wait on the rail.
+- **HFT latency**: every probe timed (ms in receipts); >5s hot path =
+  oddity, >30s = kill + receipt, never unbounded wait; 100s+ smokes
+  are BUGS (receipt ms, kill, diagnose the hop). Race redundant
+  routes, first-valid-wins. Event waits only (background_process
+  completions / orchid wake), never sleep-poll. p50/max per hop where
+  stub-vs-live comparable.

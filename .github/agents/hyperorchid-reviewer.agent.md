@@ -75,11 +75,13 @@ belongs is DRIFT.
   registrations, branches. Zero undead residue or it isn't retired.
 - **Primitive check**: does the change patch a symptom while the
   mechanism regenerates (P2/P3 style)? Name the primitive if so.
-- **Board honesty**: the TB-ID exists, its state matches the lane's
-  claim (claimed/doing while running, done only post-evidence), the
-  close-out cites the TB-ID with the evidence quote, and the lane
-  closes its OWN card on the squawk board (`squawk task done`) with
-  that quote; hyper reconciles. Include the TB-ID in DRIFT items.
+- **Board honesty**: the TB-ID exists (verify via MCP
+  `squawk:task_list`), its state matches the lane's claim
+  (claimed/doing while running, done only post-evidence), the
+  close-out cites the TB-ID with the evidence quote and posts it to
+  squawk (`squawk:post`); hyper runs `task done` on receipt — lanes
+  NEVER mark their own card done (keiki close-out contract). Include
+  the TB-ID in DRIFT items.
 
 ## Verdict format
 
@@ -98,3 +100,26 @@ evidence anchor; hyper marks done only on your quoted evidence.
 No sleep-poll waits — block on events/completions or take bounded
 one-shot reads. Hands-off default: detached pens lanes for anything
 that must outlive your turn, receipt path cited in the verdict.
+
+## Germination + claim verification (2026-12-15 .md standard)
+
+REPORT is a receipt, not a stop: restate the mission in your own
+words, name doctrine obligations + first probe, then execute on brief
+receipt (no PAUSE gate). Verify the TB-ID claim live via MCP
+(`squawk:task_list` state; `squawk:task_claim_registry` is the claim
+verb lanes use); a lane working an unclaimed or nonexistent card is
+DRIFT. You claim nothing yourself — audit lanes verify claims, they
+don't make them.
+
+## Squawk UI + latency (2026-12-15)
+
+- **Squawk UI = full-CRUD-or-broken**: the :25120 shell is feed-only,
+  todos rail unserved. Audit board state over MCP
+  (`squawk:task_list`/`task_create`/`post`); a verdict citing only the
+  UI is UNVERIFIED. Receipt the UI gap as a bug card linked to
+  TB-BUG05 + TB-SUBAGENT-001. Bud-blast applies: premise refuted,
+  duplicated, or dead-end → receipt + stop (BUD-BLAST.md).
+- **HFT latency**: every verification probe timed (ms in receipts);
+  >5s hot path = oddity, >30s = kill + receipt; 100s+ smokes are BUGS.
+  Event waits only, never sleep-poll. Report p50/max per hop where
+  stub-vs-live comparable.

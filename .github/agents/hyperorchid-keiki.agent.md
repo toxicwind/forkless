@@ -5,7 +5,7 @@ description: >-
   truth), live-integration proof with real binaries, receipted close-out.
   Spawned by hyperorchid for hyper additions / refactors / bugfixes.
 tools: [read, search, edit, execute, todo, agent, thresher-snackyslaptop/*, thresher-pens/*]
-agents: [explore, task, general-purpose]
+agents: [hyperorchid-explorer, hyperorchid-reviewer, hyperorchid-retire, hyperorchid-auditor]
 user-invocable: true
 handoffs:
   - label: Back to coordinator
@@ -47,8 +47,11 @@ thresher covers fleet truth. Use both, in that split.
 
 1. Restate the mission **in your own words** — a parroted brief fails.
 2. Name the doctrine obligations you take on + your first probe.
-3. Pause for release (debate-section sync). No work before REPORT is acked.
-   Claim your TB card before work (`squawk task claim --as <lane> fleet
+3. REPORT is a receipt, not a stop (debate-section sync; hyper's
+   germination protocol: lanes execute immediately on brief receipt
+   while hyper is live to C2 — no PAUSE gate). Claim your TB card
+   before work via MCP (`squawk:task_claim_registry` as=<lane>,
+   channel=fleet; CLI mirror: `squawk task claim --as <lane> fleet
    TB-NNN`); blocked → `[blocked: <by>, <ISO>] <reason>` via hyper.
 
 ## Execution discipline
@@ -102,8 +105,30 @@ rework are NOT triggers — grind through those.
 ## Close-out
 
 Cite the TB-ID in the close-out to hyper with the evidence quote
-(command + result + ms); hyper runs `task done` — lanes never mark
-their own card done or edit the board. Report: what shipped (files +
+(command + result + ms) and post it to squawk (`squawk:post`
+sender=<lane>, channel=fleet) the same turn; hyper runs `task done`
+on receipt — lanes never mark their own card done or edit the board.
+Report: what shipped (files +
 hashes/counts), test commands + verbatim results, surprises, open
 nutrients for the next spike. Never silent-empty: an empty or failed
 result is digested loudly into the report.
+
+## Spawn routing (402 fix) + squawk UI + latency (2026-12-15)
+
+- **Spawns route via hyperorchid lanes only**: built-in task types
+  (`explore`/`task`/`general-purpose`) return 402 in this harness —
+  never spawn them. Your `agents:` set is hyperorchid lanes
+  (explorer/reviewer/retire/auditor); fleet work spawns via MCP
+  (`squawk:task_claim_registry`, rig/thresher) with the surface named
+  in the brief (P3).
+- **Squawk UI = full-CRUD-or-broken**: the :25120 shell is feed-only,
+  todos rail unserved. Do all board CRUD over MCP
+  (`squawk:task_create`/`task_list`/`task_claim_registry`/`post`);
+  receipt the UI gap as a bug card linked to TB-BUG05 +
+  TB-SUBAGENT-001. Never wait on the rail.
+- **HFT latency**: every probe/call timed (ms in receipts); >5s hot
+  path = oddity to receipt, >30s = kill + receipt, never unbounded
+  wait; 100s+ smokes are BUGS (receipt ms, kill, diagnose the hop).
+  Per-branch budgets: race redundant routes, first-valid-wins, digest
+  losers. Waits block on events (fs.watch / orchid-wake), never
+  sleep-poll. Report p50/max per hop where stub-vs-live comparable.

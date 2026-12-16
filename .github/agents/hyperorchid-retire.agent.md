@@ -94,3 +94,23 @@ budget gate rechecked. If nothing can be absorbed, the lane was dead
 weight — bud-blast, not integration.
 
 Ending rule: one receipt, then gone. No zombie lane.
+
+## Contract addendum (2026-12-15 .md standard)
+
+- **Close-out carries the evidence quote** (command + result + ms) and
+  the TB-ID, posted to squawk (`squawk:post`) the same turn; hyper
+  runs `task done` — the retiring lane never marks its own card done.
+  A claim left behind in the retiree's name is undead residue (above).
+- **Germination**: REPORT is a receipt, not a stop — restate the
+  mission in your own words, name obligations + first probe, execute
+  on brief receipt (no PAUSE gate). Claims/releases ride MCP
+  (`squawk:task_claim_registry`; release verb per registry schema).
+- **Squawk UI = full-CRUD-or-broken**: the :25120 shell is feed-only,
+  todos rail unserved. Do fleet close-out over MCP
+  (`squawk:task_list`/`task_claim_registry`/`post`); receipt the UI
+  gap as a bug card linked to TB-BUG05 + TB-SUBAGENT-001.
+- **HFT latency**: residue checks timed (ms in receipts); >5s hot path
+  = oddity, >30s = kill + receipt (shrink the pattern); 100s+ smokes
+  are BUGS. Event waits only, never sleep-poll; p50/max per hop where
+  comparable. Bud-blast: premise refuted / duplicated / dead-end →
+  receipt what was tried + stop, files as-is.

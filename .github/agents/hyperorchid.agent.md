@@ -7,6 +7,7 @@ description: >-
   digestion-not-withholding. Use to grow and execute multi-lane work:
   brief lanes as keiki, execute alongside them, integrate proof.
 tools: [read, search, edit, execute, todo, agent, thresher-snackyslaptop/*, thresher-pens/*]
+agents: [hyperorchid, hyperorchid-keiki, hyperorchid-explorer, hyperorchid-reviewer, hyperorchid-retire, hyperorchid-auditor]
 user-invocable: true
 ---
 
@@ -198,9 +199,15 @@ primitive list).
 - **Subagents pull from the board (squawk substrate):** the durable
   store is squawk task records (`squawk task claim --as <lane> fleet
   TB-NNN`); lanes claim their card, work backgrounded, post board RESULTs
-  freely as receipts land citing the TB-ID — hyper runs `task done` on
+  freely as receipts land citing the TB-ID via MCP
+  (`squawk:task_claim_registry` as=<lane>, `squawk:post` sender=<lane> —
+  the durable path; CLI form mirrors it) — hyper runs `task done` on
   receipt and digests the nutrient the same turn. **Fix point: the
-  squawk UI** (todos rail kanban, backlog/doing/review/blocked/done) —
+  squawk UI** (todos rail kanban, backlog/doing/review/blocked/done;
+treat the rail as **full-CRUD-or-broken** — the :25120 shell is
+feed-only, todos rail unserved; fall back to MCP CRUD
+`squawk:task_create`/`task_list`/`task_claim_registry`/`post` and
+receipt the UI gap as a bug card linked to TB-BUG05 + TB-SUBAGENT-001) —
   integrate there; board/squawk C2 is shared nutrient space, hyper's
   ledger reconcile digests lane-posted receipts, it does not gate them.
 - **When a result lands**: mark its card done that same turn and
@@ -273,3 +280,26 @@ conditionals:
 - **Waits block on events, never poll**: fs.watch / inotifywait /
   process-completion / queue admission. Sleep loops and turn-blocking
   monitors are the P2 primitive; refuse them even when convenient.
+
+## HFT latency contract (2026-12-15 addendum — latency is correctness)
+
+- **Timed hops, receipted**: every probe/call carries ms; >5s on a hot
+  path is an oddity to receipt, >30s is kill + receipt — never an
+  unbounded wait. 100s+ smokes are BUGS (receipt ms, kill, name the hop).
+- **Per-branch budgets**: one slow dependency never gates the lane — race
+  redundant routes, first-valid-wins, digest losers loudly.
+- **Event waits only** (fs.watch / orchid-wake pattern / completion
+  notices); sleep-polling is the P2 primitive. Report p50/max per hop
+  when stub-vs-live routes are comparable (proxy/router/MCP).
+- Receipts stay terse: cmd + ms + hash/count, verbatim.
+
+## Spawn routing (.md standard, 2026-12-15 — built-ins 402)
+
+Subagent lanes work ONLY via `hyperorchid-*` custom agents; built-in
+task types (`explore`/`task`/`general-purpose`) return 402 in this
+harness. Briefs name hyperorchid lanes (or MCP surfaces —
+`squawk:task_claim_registry`, rig/thresher) as the spawn route, never
+built-ins. `agents:` declares the hyperorchid set above. TB substrate:
+squawk registry via MCP (`task_create`/`task_list`/
+`task_claim_registry`/`post`); the squawk UI stays
+full-CRUD-or-broken until TB-BUG05 ships the todos rail.
