@@ -312,8 +312,8 @@ pub(super) fn parse_select_command(
     let (body_open_delimiter_metadata, body_close_delimiter_metadata) =
         command_body_delimiter_metadata(
             body_kind,
-            do_keyword_metadata.as_ref(),
-            end_keyword_metadata.as_ref(),
+            do_keyword_metadata.as_deref(),
+            end_keyword_metadata.as_deref(),
             body_open_delimiter.as_deref(),
             body_close_delimiter.as_deref(),
         );
@@ -346,6 +346,7 @@ pub(super) fn parse_select_command(
     Some(finish_compound_command(command, tokens, body_end))
 }
 
+    }
 fn parse_select_body_commands(tokens: &[Token]) -> Vec<CommandNode> {
     parse(tokens)
         .commands
@@ -414,6 +415,7 @@ fn select_brace_body_start(tokens: &[Token], index: usize) -> bool {
     })
 }
 
+    }
 fn parse_select_brace_body(tokens: &[Token], index: usize) -> Option<(Vec<CommandNode>, usize)> {
     let token = tokens.get(index)?;
     if token.kind == TokenKind::Keyword
@@ -439,4 +441,6 @@ fn parse_select_brace_body(tokens: &[Token], index: usize) -> Option<(Vec<Comman
     let i = matching_brace_group_end(tokens, index)?;
 
     Some((parse_select_body_commands(&tokens[index + 1..i]), i + 1))
+}
+}
 }

@@ -145,8 +145,8 @@ thread_local! {
     static CURRENT_WORD_CTX: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static NEXT_WORD_CTX: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
     /// Fragment path of the `${` currently being evaluated (see SubSite).
-    static CURRENT_FRAG_PATH: std::cell::RefCell<Option<Vec<usize>>> =
-        const { std::cell::RefCell::new(None) };
+    static CURRENT_FRAG_PATH: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Allocate a fresh word-context id for site keys.
@@ -188,6 +188,9 @@ impl WordCtxGuard {
 }
 
 impl Drop for WordCtxGuard {
+            }
+        }
+    }
     fn drop(&mut self) {
         CURRENT_WORD_CTX.with(|current| current.set(self.saved));
     }
@@ -221,34 +224,35 @@ impl Drop for SubXpassFrame {
 /// `frag_index` within the scan that found it, for the duration of that
 /// fragment's evaluation.
 pub(in crate::executor) struct SubSiteGuard {
-    saved: Option<Vec<usize>>,
+    depth: usize,
 }
 
 impl SubSiteGuard {
     pub(in crate::executor) fn new(frag_index: usize) -> Self {
-        let saved = CURRENT_FRAG_PATH.with(|path| {
+        // The active path is a stack, not an owned snapshot per guard.
+        // Only a key that escapes this scope needs to copy its ordinals.
+        CURRENT_FRAG_PATH.with(|path| {
             let mut path = path.borrow_mut();
-            let saved = path.clone();
-            match path.as_mut() {
-                Some(current) => current.push(frag_index),
-                None => *path = Some(vec![frag_index]),
-            }
-            saved
-        });
-        Self { saved }
+            let depth = path.len();
+            path.push(frag_index);
+            Self { depth }
+        })
     }
 }
 
 impl Drop for SubSiteGuard {
+    }
     fn drop(&mut self) {
         CURRENT_FRAG_PATH.with(|path| {
-            *path.borrow_mut() = self.saved.clone();
+            let mut path = path.borrow_mut();
+            debug_assert_eq!(path.len(), self.depth + 1);
+            path.truncate(self.depth);
         });
     }
 }
 
 pub(in crate::executor) fn sub_site_active() -> bool {
-    CURRENT_FRAG_PATH.with(|path| path.borrow().is_some())
+    CURRENT_FRAG_PATH.with(|path| !path.borrow().is_empty())
 }
 
 pub(in crate::executor) fn sub_site_key(text: &str) -> Option<(SubSite, String)> {
@@ -256,9 +260,10 @@ pub(in crate::executor) fn sub_site_key(text: &str) -> Option<(SubSite, String)>
     if ctx == 0 {
         return None;
     }
-    CURRENT_FRAG_PATH
-        .with(|path| path.borrow().clone())
-        .map(|path| ((ctx, path), text.to_string()))
+    CURRENT_FRAG_PATH.with(|path| {
+        let path = path.borrow();
+        (!path.is_empty()).then(|| ((ctx, path.clone()), text.to_string()))
+    })
 }
 
 pub(in crate::executor) fn sub_res_lookup(key: &(SubSite, String)) -> Option<String> {
@@ -325,6 +330,15 @@ thread_local! {
 /// Consult the frozen-fragment map (rubash#1169).
 pub(in crate::executor) fn frozen_fragment_lookup(key: &(SubSite, String)) -> Option<String> {
     FROZEN_FRAGMENTS.with(|map| map.borrow().get(key).cloned())
+}
+
+/// Avoid constructing an owned key on both read-only passes when
+/// this word context has no pre-assignment values (rubash#1169).
+pub(in crate::executor) fn frozen_fragment_for(text: &str) -> Option<String> {
+    if FROZEN_FRAGMENTS.with(|map| map.borrow().is_empty()) {
+        return None;
+    }
+    frozen_fragment_lookup(&sub_site_key(text)?)
 }
 
 /// Record one frozen fragment result (rubash#1169).
@@ -864,6 +878,9 @@ impl Executor {
         None
     }
 
+            }
+        }
+    }
     fn expand_braced_length_parameter(&self, var_name: &str) -> String {
         if matches!(var_name, "@" | "*") {
             return self.shell_state.positional_window().len().to_string();
@@ -1093,14 +1110,14 @@ impl Executor {
                             .map(|value| parameter_char_length(&value).to_string())
                             .unwrap_or_else(|| "0".to_string());
                     }
-                    return parameter_char_length(&target_value).to_string();
+                    return parameter_char_length(target_value).to_string();
                 }
                 if let Some(crate::shell::Variable {
                     value: crate::shell::ShellValue::Scalar(scalar),
                     ..
                 }) = self.shell_state.variables.get(&cell)
                 {
-                    return parameter_char_length(&scalar).to_string();
+                    return parameter_char_length(scalar).to_string();
                 }
                 return "0".to_string();
             }
@@ -1120,7 +1137,7 @@ impl Executor {
                         .map(|value| parameter_char_length(&value).to_string())
                         .unwrap_or_else(|| "0".to_string());
                 }
-                if let Some(index) = key.parse::<usize>().ok() {
+                if let Ok(index) = key.parse::<usize>() {
                     return self
                         .shell_state
                         .env_vars
@@ -1150,7 +1167,7 @@ impl Executor {
                         .map(|value| parameter_char_length(&value).to_string())
                         .unwrap_or_else(|| "0".to_string())
                 } else {
-                    parameter_char_length(&value).to_string()
+                    parameter_char_length(value).to_string()
                 }
             })
             .unwrap_or_else(|| "0".to_string())
@@ -1229,46 +1246,42 @@ impl Executor {
         offset: isize,
         length: Option<isize>,
     ) -> Option<String> {
-        let indirect_name = var_name.strip_prefix('!')?;
-        // VALID_INDIR_PARAM specials (subst.c:122; subst.c:7839-7881
-        // parameter_brace_find_indir): `${!#:0:1}` resolves t through the
-        // special parameter's scalar value first, then slices the
-        // parameter t names — with $#=2 it is `${2:0:1}`, not a lookup of
-        // an env cell literally named `#`. An all-digit source is the
-        // same find_indir step through get_dollar_var_value
-        // (subst.c:3707): `${!00:1:2}` is `${$0:1:2}` (rubash#3784).
-        if indirect_name.len() == 1 && matches!(indirect_name, "#" | "?" | "@" | "*")
-            || !indirect_name.is_empty() && indirect_name.chars().all(|c| c.is_ascii_digit())
-        {
-            let Some(t) = self.indirect_holder_target_name(indirect_name) else {
-                return Some(String::new());
-            };
-            if !Self::is_valid_indirect_target(&t) {
-                // `<t>: invalid variable name` is diagnosed by the
-                // parameter-expansion error pre-scan.
-                return Some(String::new());
+        let indirect_name = self
+            .indirect_parameter_body(var_name)
+            .filter(|body| !body.is_empty())?;
+        // A bare nameref `${!r:off:len}` slices the target's NAME text
+        // (GNU parameter_brace_expand_indir), not the target's value.
+        if is_shell_name(indirect_name) {
+            if let Some(target_name) = self.nameref_target_name(indirect_name) {
+                return Some(parameter_substring(&target_name, offset, length));
             }
-            return Some(self.expand_braced_substring_parameter(&t, offset, length));
         }
-        if let Some(target_name) = self.nameref_target_name(indirect_name) {
-            return Some(parameter_substring(&target_name, offset, length));
+        // rubash#4633: resolve every indirect holder (`y`, `y[@]`, `y[*]`,
+        // `y[0]`, `#`, `?`, `@`, `*`, digits) through the unified
+        // `indirect_holder_target_name` and delegate the slice to
+        // `expand_braced_substring_parameter(&target_expr, ...)` so array
+        // targets (including sparse arrays and `[*]`), positionals, and
+        // scalars all share GNU's exact slicing semantics.
+        let Some(target_expr) = self.indirect_holder_target_name(indirect_name) else {
+            return Some(String::new());
+        };
+        if !Self::is_valid_indirect_target(&target_expr) {
+            // `<target_expr>: invalid variable name` is diagnosed by the
+            // parameter-expansion error pre-scan.
+            return Some(String::new());
         }
-
-        let target_expr = self.shell_state.env_vars.get(indirect_name)?;
-        if target_expr.ends_with("[@]") || target_expr.ends_with("[*]") {
-            let values = slice_array_values(
-                self.indirect_target_values(target_expr),
-                offset,
-                length.and_then(|length| usize::try_from(length).ok()),
+        if target_expr == "*" {
+            return Some(
+                positional_parameter_substring_with_zero(
+                    self.shell_state.positional_window(),
+                    &self.script_name_value(),
+                    offset,
+                    length,
+                )
+                .join(" "),
             );
-            return Some(self.join_expanded_array_values(values, target_expr));
         }
-
-        let value = self
-            .indirect_target_values(target_expr)
-            .into_iter()
-            .next()?;
-        Some(parameter_substring(&value, offset, length))
+        Some(self.expand_braced_substring_parameter(&target_expr, offset, length))
     }
 }
 
@@ -1313,4 +1326,35 @@ pub(in crate::executor) fn parameter_char_length(value: &str) -> usize {
     // — and one per byte of an invalid sequence (utf8_mblen,
     // locale.rs).
     crate::locale::multibyte_char_count(&bytes)
+}
+
+#[cfg(test)]
+mod fragment_path_tests {
+    use super::*;
+
+    #[test]
+    fn live_path_restores_parent_and_frozen_values_do_not_cross_sites() {
+        // GNU subst.c:9777 parameter_brace_expand resolves each occurrence
+        // at its own position, even if two fragments have identical text.
+        let _ctx = WordCtxGuard::new(next_word_ctx());
+        assert!(sub_site_key("same").is_none());
+        {
+            let _outer = SubSiteGuard::new(3);
+            let key = sub_site_key("same").unwrap();
+            assert_eq!(key.0 .1, vec![3]);
+            assert_eq!(frozen_fragment_for("same"), None);
+            frozen_fragment_store(key.clone(), "before".to_owned());
+            {
+                let _nested = SubSiteGuard::new(usize::MAX);
+                let child = sub_site_key("same").unwrap();
+                assert_eq!(child.0 .1, vec![3, usize::MAX]);
+                assert_eq!(frozen_fragment_for("same"), None);
+            }
+            assert_eq!(sub_site_key("same").unwrap(), key);
+            assert_eq!(frozen_fragment_for("same").as_deref(), Some("before"));
+        }
+        assert!(!sub_site_active());
+        let _sibling = SubSiteGuard::new(4);
+        assert_eq!(frozen_fragment_for("same"), None);
+    }
 }

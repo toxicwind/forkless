@@ -2116,6 +2116,7 @@ fn malformed_parameter_expansions_return_status_two() {
 }
 
 #[test]
+    }
 fn array_subscript_diagnostics_match_bash_for_assignment_and_expansion() {
     // GNU 5.3.0 (WSL /usr/local/bin/bash, script-file probe 2026-09-27)
     // reports `name[sub]: bad array subscript` for standalone bad-subscript
@@ -3912,6 +3913,8 @@ fn cli_noexec_reports_unclosed_compound_kinds() {
 }
 
 #[test]
+        }
+    }
 fn cli_noexec_reports_mismatched_closer_with_line_echo() {
     let (stdout, stderr, code) = run_noexec_script(
         "rubash-noexec-done.sh",
@@ -4109,12 +4112,26 @@ fn command_string_sets_c_shell_flag() {
 
 #[test]
 fn c_command_accepts_login_option_after_c_before_command_string() {
+    // Hermetic HOME (the login-file chain must not leak runner-image
+    // startup noise into the empty-stderr pin): the ubuntu runner image's
+    // ~/.bash_profile carries a literal `\.` line — GNU consumes the
+    // escape and sources silently, while the owner-ruled rubash#2919
+    // contract keeps a backslash before a path-segment byte literal, so
+    // the profile line now reports `\.: command not found`. The purpose
+    // here is option ORDER (-c then -l then the command string), which
+    // the isolated HOME measures without depending on the image's
+    // profile content.
+    let home = std::env::temp_dir().join("rubash-cl-order-home");
+    let _ = fs::remove_dir_all(&home);
+    fs::create_dir_all(&home).unwrap();
     let output = rubash_command()
+        .env("HOME", &home)
         .arg("-c")
         .arg("-l")
         .arg("printf '%s\\n' hi")
         .output()
         .expect("run rubash");
+    let _ = fs::remove_dir_all(&home);
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "hi\n");
@@ -4755,4 +4772,5 @@ fn version_appends_build_metadata_after_the_gnu_block_rubash_488() {
     } else {
         assert_eq!(lines.len(), 7, "full --version output: {stdout:?}");
     }
+}
 }

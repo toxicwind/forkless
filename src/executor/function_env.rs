@@ -182,6 +182,11 @@ pub(in crate::executor) fn classify_exported_function_value(
 /// Lines are converted to GNU's string-input numbering: the
 /// definition's first line is line 0 where the synthetic text counts
 /// it as line 1.
+                    }
+                }
+            }
+        }
+    }
 fn import_parse_diagnostics(cmd: &CommandNode, synthetic: &str) -> Vec<(usize, String)> {
     let gnu_line = |line: usize| line.saturating_sub(1);
     // The offending-line echo shares the diagnostic's GNU line number
@@ -324,7 +329,9 @@ fn redirect_suffix_text(def_redirects: &[crate::parser::Redirect]) -> String {
 /// letter, e.g. `-Zf`, which the machine stops at). Diagnostics go
 /// to a discard sink: the face reports them itself.
 fn setattr_args_request_functions(row_name: &str, args: &[String]) -> bool {
-    let row = crate::executor::builtin_table::builtin_table_row(row_name).expect("setattr row");
+    let Some(row) = crate::executor::builtin_table::builtin_table_row(row_name) else {
+        return false;
+    };
     let mut sink = Vec::new();
     let mut diag = crate::executor::builtin_diag::Diag::new(row, &mut sink);
     let mut opt = crate::executor::builtin_opt::BuiltinOpt::new(row, args, &mut diag, false);
@@ -348,4 +355,5 @@ pub(in crate::executor) fn export_args_request_functions(args: &[String]) -> boo
 
 pub(in crate::executor) fn readonly_args_request_functions(args: &[String]) -> bool {
     setattr_args_request_functions("readonly", args)
+}
 }

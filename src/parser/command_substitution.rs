@@ -129,6 +129,7 @@ pub(super) fn command_substitutions_in_word(word: &str) -> Vec<CommandSubstituti
     substitutions
 }
 
+    }
 fn dollar_command_substitution(
     chars: &[char],
     start: usize,
@@ -431,7 +432,7 @@ fn dollar_command_substitution(
             }
         }
         update_command_substitution_case_depth(
-            &chars,
+            chars,
             index,
             ch,
             single,
@@ -591,6 +592,10 @@ fn dollar_command_substitution(
     None
 }
 
+                }
+            }
+        }
+    }
 fn braced_command_substitution(
     chars: &[char],
     start: usize,
@@ -819,6 +824,8 @@ fn skip_command_substitution_heredoc(
     None
 }
 
+// wide flat parameter list mirrors the upstream bash call shape
+#[allow(clippy::too_many_arguments)]
 fn update_command_substitution_case_depth(
     chars: &[char],
     index: usize,
@@ -976,7 +983,7 @@ fn update_command_substitution_reserved_word_depth(
         return false;
     }
 
-    let result = match word {
+    match word {
         "case" => {
             *case_depth += 1;
             *case_in_stage = 1;
@@ -1027,13 +1034,18 @@ fn update_command_substitution_reserved_word_depth(
             true
         }
         _ => {
-            if !completing_after_case {
+            // rubash#4464: mirror the non-boundary arm and skip.rs — words
+            // inside a process/command substitution embedded in the case
+            // subject (e.g. `case a-b<(printf z) in *)`) arrive with
+            // word_boundary == true after `(`; resetting stage 2 here loses
+            // the preamble so `in` never arms the pattern region and a bare
+            // `*)` closes the outer `$(...)` prematurely.
+            if !completing_after_case && *case_in_stage != 2 {
                 *case_in_stage = 0;
             }
-            return false;
+            false
         }
-    };
-    result
+    }
 }
 
 fn command_substitution_separator_allows_reserved_word(ch: char) -> bool {
@@ -1163,6 +1175,8 @@ fn command_substitution_node(
     }
 }
 
+        }
+    }
 fn delimiter_metadata(delimiter: &str) -> Box<crate::parser::WordMetadata> {
     Box::new(crate::parser::WordMetadata::new(
         0,
@@ -1177,6 +1191,7 @@ mod case_reclassification_tests {
 
     /// The extracted body of the `$(...)` at the start of `word`,
     /// when the extractor finds one.
+    }
     fn extract(word: &str) -> Option<String> {
         let chars: Vec<char> = word.chars().collect();
         dollar_command_substitution(&chars, 0).map(|(node, _)| node.source)
@@ -1319,6 +1334,9 @@ mod case_reclassification_tests {
             "$(case ${a}${b} in d) echo hi;; esac)",
             "$(case ${a+b}${c+d} in d) echo hi;; esac)",
             "$(case x${a+b} in d) echo hi;; esac)",
+            "$(case a-b<(printf z) in *) echo ok ;; *) echo no ;; esac)",
+            "$(case a-b>(cat >/dev/null) in *) echo ok ;; *) echo no ;; esac)",
+            "$(case a<(echo $(printf y)) in *) echo ok ;; *) echo no ;; esac)",
         ] {
             let inner = &w[2..w.len() - 1];
             assert_eq!(extract(w).as_deref(), Some(inner), "input: {w}");

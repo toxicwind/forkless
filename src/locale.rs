@@ -54,7 +54,7 @@ impl AnsiLexLocaleGuard {
 
 impl Drop for AnsiLexLocaleGuard {
     fn drop(&mut self) {
-        let previous = std::mem::replace(&mut self.previous, None);
+        let previous = self.previous.take();
         let _ = ANSI_LEX_LOCALE_OVERRIDE.try_with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {
                 *slot = previous;
@@ -193,19 +193,19 @@ impl ShellLocaleGuard {
 
 impl Drop for ShellLocaleGuard {
     fn drop(&mut self) {
-        let previous = std::mem::replace(&mut self.previous, None);
+        let previous = self.previous.take();
         let _ = SHELL_LOCALE_OVERRIDE.try_with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {
                 *slot = previous;
             }
         });
-        let previous_numeric = std::mem::replace(&mut self.previous_numeric, None);
+        let previous_numeric = self.previous_numeric.take();
         let _ = SHELL_NUMERIC_LOCALE_OVERRIDE.try_with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {
                 *slot = previous_numeric;
             }
         });
-        let previous_table = std::mem::replace(&mut self.previous_table, None);
+        let previous_table = self.previous_table.take();
         let _ = SHELL_LOCALE_TABLE_OVERRIDE.try_with(|cell| {
             if let Ok(mut slot) = cell.try_borrow_mut() {
                 *slot = previous_table;
@@ -927,12 +927,11 @@ pub fn decode_utf8_char(bytes: &[u8]) -> Option<(char, usize)> {
     }
 
     let mut code_point = code_start;
-    for i in 1..num_bytes {
-        let b = bytes[i];
+    for b in &bytes[1..num_bytes] {
         if b & 0xC0 != 0x80 {
             return None;
         }
-        code_point = (code_point << 6) | (b & 0x3F) as u32;
+        code_point = (code_point << 6) | ((*b & 0x3F) as u32);
     }
 
     char::from_u32(code_point).map(|c| (c, num_bytes))
@@ -1199,7 +1198,7 @@ pub fn locale_assignment_warning(
     // so GNU's failing-setlocale warning has no counterpart there.
     #[cfg(not(unix))]
     {
-        return None;
+        None
     }
     #[cfg(unix)]
     {
@@ -1430,8 +1429,6 @@ pub fn decode_to_visible_text(text: &str) -> String {
     const HOISTED_SINGLE_QUOTE: char = crate::executor::markers::ASSIGN_HOISTED_SQUOTE;
     const HOISTED_BACKSLASH: char = crate::executor::markers::ASSIGN_HOISTED_BACKSLASH;
 
-    let byte_char = |code: u32| char::from_u32(code).expect("byte-char code point is valid");
-
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars();
     while let Some(ch) = chars.next() {
@@ -1472,7 +1469,9 @@ pub fn decode_to_visible_text(text: &str) -> String {
                     if (RAW_BYTE_MARKER_FIRST..=RAW_BYTE_MARKER_LAST).contains(&(next as u32)) =>
                 {
                     chars.next();
-                    out.push(byte_char(next as u32 - RAW_BYTE_MARKER_FIRST));
+                    if let Some(decoded) = char::from_u32(next as u32 - RAW_BYTE_MARKER_FIRST) {
+                        out.push(decoded);
+                    }
                 }
                 // E000 + <non-payload char> is user data, not a marker:
                 // a literal U+E000 that reached the boundary unescaped
@@ -1523,7 +1522,9 @@ pub fn decode_to_visible_text(text: &str) -> String {
             crate::executor::markers::DATA_BACKTICK | DATA_BACKTICK => out.push('`'),
             crate::executor::markers::DATA_DOLLAR => out.push('$'),
             c if (BYTE_CHAR_BASE..BYTE_CHAR_BASE + 0x100).contains(&(c as u32)) => {
-                out.push(byte_char(c as u32 - BYTE_CHAR_BASE));
+                if let Some(decoded) = char::from_u32(c as u32 - BYTE_CHAR_BASE) {
+                    out.push(decoded);
+                }
             }
             _ => out.push(ch),
         }
@@ -1658,7 +1659,7 @@ pub fn collation_is_c() -> bool {
 /// one locale resolution per sort (see collation_is_c).
 pub fn sort_collated(names: &mut [String]) {
     if collation_is_c() {
-        names.sort_by(|a, b| a.cmp(b));
+        names.sort();
     } else {
         names.sort_by(|a, b| strcoll_posixcmp(a, b));
     }
@@ -1872,6 +1873,7 @@ fn scan_locale_words(raw: &str, line: usize, out: &mut Vec<(usize, String)>) {
 /// subscripts are lexed as words, so locale strings inside them dump.
 /// Scan the body with the word scanner instead of skipping the unit
 /// whole; the returned index is the same one the skip would give.
+    }
 fn scan_dollar_brace_body(
     raw: &str,
     start: usize,
@@ -1948,6 +1950,7 @@ fn scan_double_quoted(
 /// and dispatches it: command-substitution bodies are re-lexed (GNU dumps
 /// their locale strings, unquoted, word-embedded or double-quoted alike) and
 /// arithmetic bodies are scanned as arithmetic text.
+    }
 fn scan_substitution_unit(
     raw: &str,
     open: usize,
@@ -2098,6 +2101,7 @@ fn skip_double_span(bytes: &[u8], mut i: usize) -> usize {
     bytes.len()
 }
 
+    }
 fn skip_dollar_brace(bytes: &[u8], mut i: usize) -> usize {
     let mut depth = 1usize;
     while i < bytes.len() {
@@ -2180,6 +2184,7 @@ mod tests {
 
     static LOCALE_ENV_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+    }
     fn locale_env_snapshot() -> Vec<(&'static str, Option<std::ffi::OsString>)> {
         super::LOCALE_VAR_NAMES
             .iter()
@@ -2252,6 +2257,8 @@ mod tests {
 
         let before = locale_env_snapshot();
         let barrier = Arc::new(Barrier::new(2));
+        // nested aggregate named by its use sites; an alias would only restate it
+        #[allow(clippy::type_complexity)]
         let cases: [(&str, Vec<(&str, &str)>, bool, Ordering, char); 2] = [
             ("C", vec![("LC_ALL", "C")], false, Ordering::Less, '.'),
             (
@@ -2360,6 +2367,8 @@ mod tests {
     #[test]
     fn comsub_child_drop_restores_parent_synced_thread_locale() {
         std::thread::spawn(|| {
+        }
+    }
             fn run(executor: &mut crate::executor::Executor, source: &str) {
                 let tokens = crate::lexer::tokenize(source);
                 let ast = crate::parser::parse(&tokens);

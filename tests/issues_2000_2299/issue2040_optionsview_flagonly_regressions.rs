@@ -13,6 +13,8 @@
 //!
 //! Like tests/session_api.rs this file sees only the published
 //! `forkless::api` surface and drives it the way an embedding host
+//! Like tests/compat_runtime_api/session_api.rs (rubash#4202 fold) this
+//! file sees only the published
 //! would.
 
 use std::path::PathBuf;

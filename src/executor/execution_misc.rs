@@ -733,7 +733,7 @@ pub(in crate::executor) fn copy_command_substitution_heredoc(
         return;
     }
 
-    while let Some(ch) = chars.next() {
+    for ch in chars.by_ref() {
         source.push(ch);
         if ch == '\n' {
             break;
@@ -860,6 +860,8 @@ pub(in crate::executor) fn for_word_has_unquoted_expansion(word: &str, raw: Opti
     word_has_unquoted_parameter_expansion(source) || word_has_unquoted_command_substitution(source)
 }
 
+        }
+    }
 fn word_has_unquoted_parameter_expansion(word: &str) -> bool {
     let mut single = false;
     let mut double = false;
@@ -971,6 +973,7 @@ pub(in crate::executor) fn record_fastpath_command_resolution(
     }
 }
 
+    }
 fn windows_native_to_slash_drive_display(path: &str) -> String {
     if path.len() >= 3 && path.as_bytes()[1] == b':' && path.as_bytes()[2] == b'/' {
         let drive = (path.as_bytes()[0] as char).to_ascii_lowercase();
@@ -1424,8 +1427,13 @@ pub(in crate::executor) fn restore_command_substitution_output(value: &str) -> S
     value
         .replace(crate::executor::markers::DATA_BACKTICK, "`")
         .replace(DATA_DOLLAR, "$")
-        .replace(crate::executor::markers::PROTECTED_BACKSLASH, "\\")
-        .replace(crate::executor::markers::DATA_BACKSLASH, "\\")
+        .replace(
+            [
+                crate::executor::markers::PROTECTED_BACKSLASH,
+                crate::executor::markers::DATA_BACKSLASH,
+            ],
+            "\\",
+        )
         // A `"` that was data inside single quotes travels as DATA_DQUOTE
         // (lexer quotes.rs single-quote arm; registry: Output boundary).
         // The sequential pipeline stage / argv paths decode carriers here,
@@ -1482,7 +1490,7 @@ fn escape_deferred_compound_body_data(value: &str) -> std::borrow::Cow<'_, str> 
         if ch == escape {
             escape_run += 1;
         } else {
-            if ch == deferred && escape_run % 2 == 0 {
+            if ch == deferred && escape_run.is_multiple_of(2) {
                 output.push(escape);
             }
             escape_run = 0;
@@ -1585,7 +1593,7 @@ pub(in crate::executor) fn decode_command_substitution_payload_cow(
     }
     // Tail of the legacy decoder below, factored so both spellings share
     // one implementation (the owned wrapper above delegates here).
-    return std::borrow::Cow::Owned(decode_payload_slow(value));
+    std::borrow::Cow::Owned(decode_payload_slow(value))
 }
 
 fn decode_payload_slow(value: &str) -> String {
@@ -1638,6 +1646,7 @@ mod command_substitution_payload_tests {
     use crate::executor::markers::{COMSUB_PAYLOAD_SENTINEL, LITERAL_CHAR_ESCAPE};
 
     #[test]
+    }
     fn decodes_c0_payload_without_utf8_loss() {
         assert_eq!(
             decode_command_substitution_payload(&format!("a{}15;b", COMSUB_PAYLOAD_SENTINEL)),

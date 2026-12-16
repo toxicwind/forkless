@@ -108,6 +108,9 @@ pub(crate) fn scan_braced_parameter(input: &str, options: BraceContext) -> Optio
 /// The state machine shared by both entry points: GNU-style scanning of a
 /// `${...}` span whose opening `${` sits at `start` of `chars`. Returns
 /// CHAR indices (the closing-`}` position plus one, quote-event offsets).
+            }
+        }
+    }
 fn scan_braced_chars_from(
     chars: &[char],
     start: usize,
@@ -317,7 +320,7 @@ fn skip_parenthesized(chars: &[char], mut cursor: usize) -> usize {
             }
             continue;
         }
-        if ch == char::from_u32(39).unwrap() || ch == char::from_u32(34).unwrap() {
+        if ch == '\'' || ch == '"' {
             quote = Some(ch);
             token_boundary = false;
         } else if ch == '(' {
@@ -329,10 +332,8 @@ fn skip_parenthesized(chars: &[char], mut cursor: usize) -> usize {
                 return cursor;
             }
             token_boundary = true;
-        } else if matches!(ch, ' ' | '\t' | '\n' | '\r' | ';' | '&' | '|' | '<' | '>') {
-            token_boundary = true;
         } else {
-            token_boundary = false;
+            token_boundary = matches!(ch, ' ' | '\t' | '\n' | '\r' | ';' | '&' | '|' | '<' | '>');
         }
     }
     chars.len()

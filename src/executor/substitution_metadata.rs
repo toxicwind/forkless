@@ -57,9 +57,7 @@ pub(crate) fn u32cconv_utf8_text(value: u32) -> String {
     // compare unequal (unicode1.sub: EChar != RChar) and `$r` expansion
     // strips the raw char (len=0, %q='').
     if let Some(ch) = char::from_u32(value) {
-        if (value as u32) <= 0x7f
-            && ch.is_control()
-            && crate::lexer::ansi::is_assignment_carrier_byte(value)
+        if value <= 0x7f && ch.is_control() && crate::lexer::ansi::is_assignment_carrier_byte(value)
         {
             return encode_raw_byte_marker(value as u8);
         }
@@ -190,7 +188,7 @@ impl SubstitutionOutput {
         producer: crate::governor::ProducerClass,
     ) -> Self {
         // GNU read_comsub discards NUL bytes while reading the child pipe.
-        let dropped_nul_bytes = bytes.iter().any(|byte| *byte == 0);
+        let dropped_nul_bytes = bytes.contains(&0);
         bytes.retain(|byte| *byte != 0);
         // Trailing line terminator(s), producer-keyed CRLF handling:
         // see trim_capture_terminator_bytes_for and niubash #120 (O8-S2).
@@ -1560,9 +1558,7 @@ pub(in crate::executor) fn scan_substitution_spans(raw: &str) -> Vec<Substitutio
                         && (inner_case_depth == 0 || inner_nested_case_subst > 0)
                     {
                         depth = depth.saturating_sub(1);
-                        if inner_nested_case_subst > 0 {
-                            inner_nested_case_subst -= 1;
-                        }
+                        inner_nested_case_subst = inner_nested_case_subst.saturating_sub(1);
                         if depth == 0 {
                             spans.push(SubstitutionSpan {
                                 start,
@@ -1707,9 +1703,7 @@ fn skip_command_substitution_heredoc_body(chars: &[(usize, char)], cursor: usize
     } else {
         header.trim_start()
     };
-    let Some(raw_delimiter) = trimmed.split_whitespace().next() else {
-        return None;
-    };
+    let raw_delimiter = trimmed.split_whitespace().next()?;
     let delimiter = raw_delimiter
         .trim_matches(['\'', '"'])
         .trim_start_matches('\\');
@@ -2370,6 +2364,7 @@ mod tests {
         // chars (byte value == code point) for verbatim chars it keeps.
         // Walk each input once, render the expected decode in both
         // domains, and require both decoders to match.
+    }
         fn expected_decodes(input: &str) -> (Vec<u8>, String) {
             let esc = crate::executor::markers::LITERAL_CHAR_ESCAPE;
             let mut bytes = Vec::new();

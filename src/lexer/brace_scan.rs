@@ -68,6 +68,17 @@ pub(crate) struct ParamScanState {
 }
 
 impl Default for ParamScanState {
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fn default() -> Self {
         Self {
             single: false,
@@ -176,6 +187,10 @@ pub(crate) fn param_residuals_advance(
             *comment_start = false;
             *command_position = false;
             index += 1;
+            continue;
+        }
+        if ch == '$' && !*single && !*double && chars.get(index + 1) == Some(&'$') {
+            index += 2;
             continue;
         }
         if ch == '$' && !*single && !*double && chars.get(index + 1) == Some(&'\'') {
@@ -343,6 +358,10 @@ pub(super) fn unquoted_brace_group_depth(input: &str) -> usize {
             index += 1;
             continue;
         }
+        if ch == '$' && !single && !double && chars.get(index + 1) == Some(&'$') {
+            index += 2;
+            continue;
+        }
         if ch == '$' && !single && !double && chars.get(index + 1) == Some(&'\'') {
             ansi_single = true;
             comment_start = false;
@@ -376,11 +395,7 @@ pub(super) fn unquoted_brace_group_depth(input: &str) -> usize {
             comment_start = false;
             continue;
         }
-        if ch.is_whitespace() {
-            comment_start = true;
-        } else {
-            comment_start = false;
-        }
+        comment_start = ch.is_whitespace();
         update_brace_group_case_depth(
             &chars,
             index,
@@ -402,6 +417,24 @@ pub(super) fn unquoted_brace_group_depth(input: &str) -> usize {
 }
 
 #[cfg(test)]
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 fn update_brace_group_case_depth(
     chars: &[char],
     index: usize,
@@ -588,6 +621,10 @@ pub(super) fn skip_braced_parameter_in_chars(chars: &[char], index: usize) -> us
             index += 1;
             continue;
         }
+        if ch == '$' && !single && !double && chars.get(index + 1) == Some(&'$') {
+            index += 2;
+            continue;
+        }
         if ch == '$' && !single && !double && chars.get(index + 1) == Some(&'\'') {
             ansi_single = true;
             index += 2;
@@ -623,6 +660,9 @@ mod tests {
     use super::{has_unclosed_brace_group, unquoted_brace_group_depth};
 
     #[test]
+            }
+        }
+    }
     fn comment_with_dollar_brace_does_not_continue_logical_line() {
         // braces.tests regression: a comment mentioning an unbalanced
         // parameter expansion must not swallow the rest of the script
@@ -646,6 +686,9 @@ mod tests {
     }
 
     #[test]
+            }
+        }
+    }
     fn comment_braces_do_not_move_group_depth() {
         assert_eq!(unquoted_brace_group_depth("{ # } still open"), 1);
         assert_eq!(unquoted_brace_group_depth("{\n# }\n}"), 0);
@@ -683,4 +726,13 @@ mod arith_unit_param_scan_tests {
         assert!(parked("((echo ${x)"));
         assert!(!parked("((echo hi); cat"));
     }
+}
+}
+}
+}
+}
+}
+}
+}
+}
 }

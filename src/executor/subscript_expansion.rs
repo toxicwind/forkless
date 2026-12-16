@@ -849,14 +849,12 @@ impl Executor {
         // the flag-0 quote-aware scan.
         let operand_open = operand.find('[');
         let va_parsed: Option<(&str, &str)> = if oneword {
-            operand_open
-                .and_then(|open| operand.get(open + 1..))
-                .and_then(|sub| {
-                    (sub.len() >= 2 && sub.ends_with(']')).then(|| {
-                        let open = operand_open.expect("checked above");
-                        (&operand[..open], &sub[..sub.len() - 1])
-                    })
+            operand_open.and_then(|open| {
+                operand.get(open + 1..).and_then(|sub| {
+                    (sub.len() >= 2 && sub.ends_with(']'))
+                        .then(|| (&operand[..open], &sub[..sub.len() - 1]))
                 })
+            })
         } else if noexpand
             && operand_open.is_some_and(|open| {
                 is_marked_var(&self.shell_state.env_vars, ASSOC_VARS, &operand[..open])
@@ -1015,10 +1013,9 @@ impl Executor {
             // for the CTLESC protection GNU gives decoded $'...' quotes via
             // sh_single_quote at parse.y:5566-5575 — issue #109: `x=($'a"b')`
             // leaked the marker bytes as î\x80\x91).
-            let ch = inner[index..]
-                .chars()
-                .next()
-                .expect("index < inner.len() yields a char");
+            let Some(ch) = inner.get(index..).and_then(|rest| rest.chars().next()) else {
+                break;
+            };
             if escaped {
                 escaped = false;
                 out.push(ch);
@@ -1253,6 +1250,8 @@ impl Executor {
             // parse-time only, parse.y:5786) — but the prefix is transport,
             // not key text, so it comes off before the expansion.
             let strict = tokens.first().is_some_and(|token| token.starts_with('['));
+        }
+    }
             fn strip_transport(token: &str) -> &str {
                 token
                     .strip_prefix(ARRAY_FIELD_SPLIT_MARKER)
@@ -2333,10 +2332,9 @@ pub(in crate::executor) fn wholly_single_quoted_literal(text: &str) -> Option<St
             (inner, '\'')
         } else if let Some(inner) = rest.strip_prefix(ASSIGN_HOISTED_SQUOTE) {
             (inner, ASSIGN_HOISTED_SQUOTE)
-        } else if let Some(inner) = rest.strip_prefix(crate::executor::markers::DATA_SQUOTE) {
-            (inner, crate::executor::markers::DATA_SQUOTE)
         } else {
-            return None;
+            let inner = rest.strip_prefix(crate::executor::markers::DATA_SQUOTE)?;
+            (inner, crate::executor::markers::DATA_SQUOTE)
         };
         let end = inner.find(close)?;
         out.push_str(&inner[..end]);
@@ -2450,6 +2448,7 @@ mod tests {
     use super::split_subscript_plain_name;
 
     #[test]
+    }
     fn plain_name_admission_pins_literal_and_syntax_split() {
         // Admitted: literal text around exactly one plain `$name` read.
         assert_eq!(split_subscript_plain_name("k$i"), Some(("k", "i", "")));

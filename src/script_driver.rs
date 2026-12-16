@@ -140,6 +140,7 @@ enum SetWordRole {
     Operand,
 }
 
+    }
 fn set_option_words(args: &str) -> Vec<(&str, SetWordRole)> {
     let mut words = Vec::new();
     let mut operands_due = 0usize;
@@ -272,6 +273,7 @@ fn line_may_toggle_verbose(line: &str) -> bool {
     false
 }
 
+    }
 fn set_args_may_toggle_verbose(args: &str) -> bool {
     // A flag bundle carrying `v` in any position counts:
     // GNU's set parser works the bundle letter by letter,
@@ -314,6 +316,7 @@ fn line_enables_history(line: &str) -> bool {
     false
 }
 
+    }
 fn set_args_enable_history(args: &str) -> bool {
     // rubash#3410: the walk stops at `--` (and at a lone `-`,
     // and at the first non-option word) — `-H` / `-o history`
@@ -380,6 +383,10 @@ pub fn script_uses_aliases(contents: &str, alias_live_at_start: bool) -> bool {
 /// costs the grouped driver's speed, never semantics); a dynamically
 /// constructed command name still evades it — the same documented
 /// limitation `script_uses_runtime_parse_gates` carries.
+                }
+            }
+        }
+    }
 fn script_runs_foreign_text(contents: &str) -> bool {
     contents.contains("eval")
         || contents.contains("source")
@@ -433,6 +440,8 @@ pub(crate) fn expand_group_aliases(executor: &Executor, source: &str) -> String 
     expand_group_aliases_inner(executor, source).0
 }
 
+// nested aggregate named by its use sites; an alias would only restate it
+#[allow(clippy::type_complexity)]
 fn expand_group_aliases_inner(
     executor: &Executor,
     source: &str,
@@ -440,7 +449,7 @@ fn expand_group_aliases_inner(
     if !executor.alias_expansion_enabled() || executor.shell_state.aliases.is_empty() {
         return (source.to_string(), Vec::new(), Vec::new());
     }
-    let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+    let posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     let lookup = move |word: &str| {
         executor.shell_state.aliases.get(word).map(|alias| {
             (
@@ -460,8 +469,8 @@ fn expand_group_aliases_inner(
 /// (parse.y:2504), so those newlines must not advance the token line
 /// stamps (rubash#3605 run-nquote: `alias foo=$'echo foo\\n\\nquux\\n'`
 /// + `foo` on line N reports `quux` at line N, not N+2).
-/// Also records per-comsub-body expansion newline marks on `executor`
-/// (rubash#3838).
+///   Also records per-comsub-body expansion newline marks on `executor`
+///   (rubash#3838).
 pub(crate) fn expand_group_aliases_marked(
     executor: &mut Executor,
     source: &str,
@@ -1123,6 +1132,8 @@ struct ParkShadow {
 }
 
 impl ParkShadow {
+        }
+    }
     fn snapshot(
         scan: &crate::lexer::GroupScanFeeder,
         scans: &GroupTextScans,
@@ -1258,28 +1269,28 @@ impl ParkShadow {
 ///     re-lex producing byte-identical streams (parse.y:5466 gates
 ///     pattern chars per token; tokens snapshot the gate they were
 ///     lexed under, `Token::extglob_gate`).
-/// The trailing line-break separator the feeder emits per committed
-/// logical line is left in place; the caller pops it with the same rule
-/// `tokenize_comsub_body_with_origin` applies to the fresh stream.
-
-/// GNU `set -v` (verbose): echo input lines to stderr as they are
-/// READ, never at execution time (flags.c:284
-/// `echo_input_at_read = verbose_flag`; parse.y:2712 prints
-/// `shell_input_line` with `fprintf (stderr, "%s\n", ...)`). Every
-/// read point routes here: the grouped reader's per-line consumption
-/// ([`read_next_source_group`] — script files, `-c` strings and host
-/// submissions on the grouped route, plus the `source` builtin's
-/// groups), the stdin script reader's per-line read
-/// ([`run_stdin_script`]), and the whole-string read units whose
-/// callers hand over their full text at its single read boundary (the
-/// `-c` and Session whole-source routes — reached only when
-/// [`script_may_toggle_verbose`] shows no mid-text toggle, so the
-/// entry state is the state at every line's read — and
-/// parse_and_execute strings via `execute_eval_source`). The verbose
-/// state is sampled at the read
-/// moment: a `set -v` line is not itself echoed (the flag was off when
-/// it was read) and a `set +v` line still is (it was on) — execution
-/// never echoes (rubash#2773).
+///     The trailing line-break separator the feeder emits per committed
+///     logical line is left in place; the caller pops it with the same rule
+///     `tokenize_comsub_body_with_origin` applies to the fresh stream.
+///
+///     GNU `set -v` (verbose): echo input lines to stderr as they are
+///     READ, never at execution time (flags.c:284
+///     `echo_input_at_read = verbose_flag`; parse.y:2712 prints
+///     `shell_input_line` with `fprintf (stderr, "%s\n", ...)`). Every
+///     read point routes here: the grouped reader's per-line consumption
+///     ([`read_next_source_group`] — script files, `-c` strings and host
+///     submissions on the grouped route, plus the `source` builtin's
+///     groups), the stdin script reader's per-line read
+///     ([`run_stdin_script`]), and the whole-string read units whose
+///     callers hand over their full text at its single read boundary (the
+///     `-c` and Session whole-source routes — reached only when
+///     [`script_may_toggle_verbose`] shows no mid-text toggle, so the
+///     entry state is the state at every line's read — and
+///     parse_and_execute strings via `execute_eval_source`). The verbose
+///     state is sampled at the read
+///     moment: a `set -v` line is not itself echoed (the flag was off when
+///     it was read) and a `set +v` line still is (it was on) — execution
+///     never echoes (rubash#2773).
 pub fn echo_verbose_input_lines(executor: &Executor, text: &str) {
     if !executor
         .shell_state
@@ -1302,6 +1313,8 @@ pub fn echo_verbose_input_lines(executor: &Executor, text: &str) {
     }
 }
 
+// nested aggregate named by its use sites; an alias would only restate it
+#[allow(clippy::type_complexity)]
 pub(crate) fn read_next_source_group(
     executor: &Executor,
     raw_lines: &[&str],
@@ -1323,7 +1336,7 @@ pub(crate) fn read_next_source_group(
     let mut heredoc_scan_state = HeredocScanState::default();
     let mut group: Vec<(String, bool)> = Vec::new();
     let start_line = *index + 1;
-    let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+    let posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     // rubash#3205: the extglob parse gate at this group's entry,
     // captured before the gather's feeder can land any of the
     // group's own flips at its unit boundaries. Callers that
@@ -1443,7 +1456,7 @@ pub(crate) fn read_next_source_group(
             }
             Front::None => {
                 let declared =
-                    stdin_heredoc_line_declarations(&expanded_line, &mut heredoc_scan_state);
+                    stdin_heredoc_line_declarations(expanded_line, &mut heredoc_scan_state);
                 saw_heredoc = saw_heredoc
                     || (!declared.is_empty()
                         && (expanded_line.contains("$(")
@@ -1453,7 +1466,7 @@ pub(crate) fn read_next_source_group(
             }
         }
         if !is_body {
-            paren_depth += line_paren_delta(&expanded_line);
+            paren_depth += line_paren_delta(expanded_line);
         }
         group.push((text.to_string(), is_body));
         pending.push_str(raw);
@@ -1771,6 +1784,10 @@ struct FnBodyResidualState {
 }
 
 impl Default for FnBodyResidualState {
+                }
+            }
+        }
+    }
     fn default() -> Self {
         Self {
             phase: FnBodyPhase::Search,
@@ -1954,6 +1971,7 @@ struct GroupTextScans {
 }
 
 impl GroupTextScans {
+    }
     fn new(posix: bool) -> Self {
         Self {
             chars: Vec::new(),
@@ -2065,6 +2083,7 @@ impl GroupTextScans {
         false
     }
 
+    }
     fn advance_quotes(&mut self) -> bool {
         let (resume, snapshot) = match self.quotes.take() {
             Some(checkpoint) => (checkpoint.resume, checkpoint.snapshot),
@@ -2200,6 +2219,8 @@ impl GroupTextScans {
 /// Process one syntactically complete group: expand (when history expansion
 /// is on), record the delimited entry, then execute. Lines whose expansion
 /// fails or is print-only do not execute; print-only lines still record.
+// wide flat parameter list mirrors the upstream bash call shape
+#[allow(clippy::too_many_arguments)]
 fn run_history_group(
     executor: &mut Executor,
     session: &Rc<RefCell<SessionHistory>>,
@@ -2211,8 +2232,8 @@ fn run_history_group(
     entry_extended_glob: Option<bool>,
     trailing_newline: bool,
 ) -> i32 {
-    let history_on = executor.get_env("__RUBASH_SETOPT_history").as_deref() == Some("1");
-    let histexpand_on = executor.get_env("__RUBASH_SETOPT_histexpand").as_deref() == Some("1");
+    let history_on = executor.get_env("__RUBASH_SETOPT_history") == Some("1");
+    let histexpand_on = executor.get_env("__RUBASH_SETOPT_histexpand") == Some("1");
     // SEVAL_NOHIST contexts (PROMPT_COMMAND runner, eval.c:305 ->
     // execute_variable_command -> parse_and_execute): the runner text is
     // not a readline line — GNU neither history-expands nor records it, and
@@ -2220,10 +2241,8 @@ fn run_history_group(
     // inside PROMPT_COMMAND still act on the live session list. Skipping
     // the record here is what keeps a theme's `history -a` from flushing
     // the runner itself into $HISTFILE on every prompt.
-    let seval_nohist = executor
-        .get_env(crate::executor::Executor::PROMPT_COMMAND_NOHIST)
-        .as_deref()
-        == Some("1");
+    let seval_nohist =
+        executor.get_env(crate::executor::Executor::PROMPT_COMMAND_NOHIST) == Some("1");
     let history_on = history_on && !seval_nohist;
     let histexpand_on = histexpand_on && !seval_nohist;
     // rubash#2072: respawn transport text (a respawned `&`/coproc/procsub
@@ -2241,7 +2260,7 @@ fn run_history_group(
         crate::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed);
     let history_on = history_on && !respawn_transport;
     let histexpand_on = histexpand_on && !respawn_transport;
-    let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+    let posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     let cmdhist = shopt_state_enabled(executor, "cmdhist", true);
     let lithist = shopt_state_enabled(executor, "lithist", false);
     let histverify = shopt_state_enabled(executor, "histverify", false);
@@ -2607,6 +2626,7 @@ fn build_recorded_entry(
 /// does for history delimiting: returns the still-open ' " or ` delimiter,
 /// or None when the text ends outside quotes. Backslash escapes work
 /// outside single quotes; inside double quotes only the shell-escaped set.
+    }
 fn advance_quote_state(state: Option<char>, text: &str) -> Option<char> {
     let mut state = state;
     let chars: Vec<char> = text.chars().collect();
@@ -2638,6 +2658,7 @@ fn advance_quote_state(state: Option<char>, text: &str) -> Option<char> {
             }
             _ => match c {
                 '\\' => i += 1,
+                '$' if chars.get(i + 1) == Some(&'$') => i += 1,
                 '$' if chars.get(i + 1) == Some(&'\'') => {
                     // ANSI-C `$'...'`: escape-aware close scan
                     // (parse.y:5476-5480 — `\'` inside is an escaped
@@ -2733,10 +2754,10 @@ pub(crate) fn unclosed_compound_open_line(text: &str) -> Option<usize> {
                     stack.pop();
                 }
             }
-            "esac" | "fi" | "done" | "}" => {
-                if stack.last().map(|(closer, _)| *closer) == Some(token.value.as_str()) {
-                    stack.pop();
-                }
+            "esac" | "fi" | "done" | "}"
+                if stack.last().map(|(closer, _)| *closer) == Some(token.value.as_str()) =>
+            {
+                stack.pop();
             }
             _ => {}
         }
@@ -2830,6 +2851,7 @@ enum TokenWalkVerdict {
     Terminal,
 }
 
+    }
 fn token_walk_verdict(source: &str) -> TokenWalkVerdict {
     let tokens = tokenize(source);
     let mut stack = Vec::new();
@@ -3141,6 +3163,7 @@ pub fn stdin_heredoc_line_declarations(
     scan_heredoc_operators_with_state(line, state)
 }
 
+    }
 fn scan_heredoc_operators_with_state(
     line: &str,
     state: &mut HeredocScanState,
@@ -3160,13 +3183,23 @@ fn dollar_quote_prefix(chars: &[char], pos: usize) -> bool {
     if pos == 0 || chars[pos - 1] != '$' {
         return false;
     }
+    let mut dollars = 0usize;
+    let mut j = pos;
+    while j > 0 && chars[j - 1] == '$' {
+        dollars += 1;
+        j -= 1;
+    }
     let mut backslashes = 0usize;
-    let mut j = pos - 1;
     while j > 0 && chars[j - 1] == '\\' {
         backslashes += 1;
         j -= 1;
     }
-    backslashes % 2 == 0
+    let effective_dollars = if backslashes % 2 == 1 {
+        dollars.saturating_sub(1)
+    } else {
+        dollars
+    };
+    effective_dollars % 2 == 1
 }
 
 fn quote_context(chars: &[char], pos: usize) -> HeredocScanContext {
@@ -3733,6 +3766,17 @@ fn scan_heredoc_operators_full(
 /// parens pair, so `function f()` / `function f ()` are headers awaiting a
 /// body exactly like `function f` (parse.y:1058). Any trailing content
 /// after the name or parens is not part of a bare header.
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 fn function_keyword_operand_name(operand: &str) -> &str {
     let operand = operand.trim();
     match operand.strip_suffix(')') {
@@ -3950,6 +3994,7 @@ struct CommentAwareScan {
 }
 
 impl CommentAwareScan {
+    }
     fn new() -> Self {
         CommentAwareScan {
             single: false,
@@ -3990,11 +4035,7 @@ impl CommentAwareScan {
             return false;
         }
         // parse.y:3937: `#` opens a comment only at word start.
-        if ch == '#'
-            && !self.double
-            && self
-                .prev
-                .map_or(true, |p| p == '\n' || p == ' ' || p == '\t')
+        if ch == '#' && !self.double && self.prev.is_none_or(|p| p == '\n' || p == ' ' || p == '\t')
         {
             self.in_comment = true;
             self.prev = Some(ch);
@@ -4098,6 +4139,62 @@ pub fn inject_console_ctrl_c() {
 /// always answers `false`, matching its no-op.
 pub fn inject_console_ctrl_z() -> bool {
     crate::signals::note_console_ctrl_z()
+}
+
+/// Tier B host hook (rubash#4607, companion to niubash#1215 DT3): forward a
+/// console `Ctrl-\` (`0x1c`) keypress from an interactive Windows host into
+/// the engine's foreground-quit channel (`signals::console_quit`), mirroring
+/// [`inject_console_ctrl_z`]. On Unix it is a no-op by design: the kernel
+/// delivers `SIGQUIT` to the foreground process group and `waitpid` reports
+/// the signal death.
+///
+/// Returns whether the request was ACCEPTED: `true` when an interactive
+/// foreground wait (not ignoring `SIGQUIT` via `trap '' QUIT`) held an open
+/// quit window at call time, so the request landed on that wait's job
+/// (`$? = 131`, `Quit` notice, shell stays alive); `false` when the shell
+/// itself held the terminal or `SIGQUIT` is ignored, so the keypress is a
+/// no-op (GNU's interactive-shell `SIG_IGN`). Unix always answers `false`.
+pub fn inject_console_ctrl_quit() -> bool {
+    crate::signals::note_console_ctrl_quit()
+}
+
+#[cfg(test)]
+mod console_ctrl_quit_driver_tests {
+    use super::inject_console_ctrl_quit;
+
+    static ARM_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn lock() -> std::sync::MutexGuard<'static, ()> {
+        ARM_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    #[test]
+    fn face_refuses_with_no_foreground_wait_open() {
+        let _lock = lock();
+        assert!(
+            !inject_console_ctrl_quit(),
+            "no quit window: the shell's SIG_IGN drops the Ctrl-\\"
+        );
+    }
+
+    #[test]
+    fn face_accepts_inside_a_quit_window_and_refuses_after() {
+        let _lock = lock();
+        let accepted = {
+            let _window = crate::signals::console_quit::console_quit_channel().arm();
+            inject_console_ctrl_quit()
+        };
+        #[cfg(unix)]
+        assert!(!accepted, "unix arms no window: the face stays inert");
+        #[cfg(not(unix))]
+        assert!(accepted, "an open quit window takes the request");
+        assert!(
+            !inject_console_ctrl_quit(),
+            "the closed window must not leak acceptance to the next offer"
+        );
+    }
 }
 
 /// niubash#1139: the driver face's contract, one level above
@@ -4804,11 +4901,7 @@ pub(crate) fn first_parse_error_node(command: &CommandNode) -> Option<CommandNod
 /// returns ExitCode(2), with none of its unit-mates running. Returns
 /// true when a parse error was found (and the list rewritten).
 pub(crate) fn apply_parse_error_unit_voiding(ast: &mut crate::parser::Ast) -> bool {
-    let Some(err_pos) = ast
-        .commands
-        .iter()
-        .position(|command| command_tree_has_parse_error(command))
-    else {
+    let Some(err_pos) = ast.commands.iter().position(command_tree_has_parse_error) else {
         return false;
     };
     let error_node = first_parse_error_node(&ast.commands[err_pos])
@@ -4909,6 +5002,8 @@ fn run_source_prefix_diagnostic_owned(
 /// when the fatal fires: run that prefix first (the same prefix model as
 /// the delimiter-quote arm, rubash#351), then report and return 2. Nothing
 /// at or after the offending line runs.
+// wide flat parameter list mirrors the upstream bash call shape
+#[allow(clippy::too_many_arguments)]
 fn report_heredoc_overflow_fatal(
     executor: &mut Executor,
     input: &str,
@@ -5026,6 +5121,8 @@ fn apply_respawn_root_line_spans(executor: &mut Executor, commands: &mut [Comman
     }
 }
 
+// wide flat parameter list mirrors the upstream bash call shape
+#[allow(clippy::too_many_arguments)]
 fn run_source_impl(
     executor: &mut Executor,
     input: &str,
@@ -5130,6 +5227,8 @@ fn run_source_impl_inner(
     result
 }
 
+// wide flat parameter list mirrors the upstream bash call shape
+#[allow(clippy::too_many_arguments)]
 fn run_source_impl_inner_body(
     executor: &mut Executor,
     input: &str,
@@ -5167,7 +5266,7 @@ fn run_source_impl_inner_body(
     // The heredoc collector must see the complete script before command
     // substitution balance is checked: parentheses in a heredoc body are
     // literal data, not shell syntax.
-    let parse_posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+    let parse_posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     // rubash#351: a `<<` whose delimiter word carries an unterminated quote
     // fails the WORD read at EOF — GNU read_token_word (parse.y:5419-5437)
     // reports `unexpected EOF while looking for matching `q'' and gathers
@@ -6375,10 +6474,10 @@ pub fn bind_interactive_console_winsize(executor: &mut Executor) {
 ///   3. env COLUMNS / env LINES (getenv, not shell vars) when unset;
 ///   4. the 80x24 defaults (terminal.c:366-371), with `width <= 1 -> 80`
 ///      applied last so a degenerate 1-column console still binds 80.
-/// Windows has no termcap/tgetnum("co"/"li") step; the defaults 80/24
-/// replace it exactly (GNU with tgetent but no winsize also lands on
-/// 80/24, verified: no-ctty WSL GNU binds COLUMNS=80 LINES=24 at the
-/// first prompt while the rcfile still sees them unset).
+///      Windows has no termcap/tgetnum("co"/"li") step; the defaults 80/24
+///      replace it exactly (GNU with tgetent but no winsize also lands on
+///      80/24, verified: no-ctty WSL GNU binds COLUMNS=80 LINES=24 at the
+///      first prompt while the rcfile still sees them unset).
 pub fn bind_interactive_screen_size(executor: &mut Executor) {
     // terminal.c:318-319 with a working stdin ioctl: wc/ws_col, wr/ws_row.
     if let Some((rows, cols)) = stdin_console_size() {
@@ -7419,7 +7518,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                                 operate_and_get_next,
                             } => {
                                 guard.restore();
-                                eprint!("\n");
+                                eprintln!();
                                 accept_line!(&line);
                                 operate_next = operate_and_get_next;
                                 break 'tty_read;
@@ -7765,6 +7864,8 @@ struct EditState {
     /// family, cached against the registry generation
     /// (Executor::bind_registry_generation) so per-keystroke dispatch
     /// does not re-decode every written keyseq.
+    // nested aggregate named by its use sites; an alias would only restate it
+    #[allow(clippy::type_complexity)]
     bind_cache: Option<(u64, Vec<(Vec<char>, crate::shell::bind_registry::BindKind)>)>,
     /// rubash#2905: a completion attempt's match-list display, staged
     /// for the reader loop: the loops write it (ahead of the repaint
@@ -8045,6 +8146,7 @@ fn apply_edit_char(executor: &mut Executor, st: &mut EditState, c: char) -> Edit
 /// prefix, \e, \d DEL, \s space, the C escapes, \nnn octal, \xHH hex;
 /// any other escaped char stands for itself).
 fn decode_bind_keyseq(written: &str) -> Vec<char> {
+    }
     fn control_of(c: char) -> char {
         if c == '?' {
             return '\x7f';
@@ -8165,12 +8267,12 @@ fn bind_table_for<'a>(
         let vi = executor.bind_editing_mode().as_deref() == Some("vi");
         let in_family = |entry: &crate::shell::bind_registry::BindEntry| {
             let keymap = entry.keymap.as_deref().map(normalize_keymap_name);
-            match (vi, keymap) {
-                (_, None) => true,
-                (false, Some("emacs-standard" | "emacs-meta" | "emacs-ctlx")) => true,
-                (true, Some("vi-insert")) => true,
-                _ => false,
-            }
+            matches!(
+                (vi, keymap),
+                (_, None)
+                    | (false, Some("emacs-standard" | "emacs-meta" | "emacs-ctlx"))
+                    | (true, Some("vi-insert"))
+            )
         };
         let snapshot = executor.bind_registry_snapshot();
         let mut table: Vec<(Vec<char>, crate::shell::bind_registry::BindKind)> = snapshot
@@ -8587,6 +8689,7 @@ fn quote_completion_insertion(
 /// characters print in caret notation (^G, ^J, ^?) instead of
 /// reaching the terminal raw, where they would ring bells, move
 /// the cursor, or inject line breaks into the repainted prompt.
+    }
 fn completion_display_form(text: &str) -> String {
     if !text.chars().any(char::is_control) {
         return text.to_string();
@@ -8758,9 +8861,7 @@ fn perform_completion(executor: &mut Executor, st: &mut EditState, insert: bool)
     // variable's -1 form, "never ask", always lists).
     let list = if !insert {
         true
-    } else if candidates.len() <= 1 {
-        false
-    } else if query_items >= 0 && candidates.len() as i64 > query_items {
+    } else if candidates.len() <= 1 || (query_items >= 0 && candidates.len() as i64 > query_items) {
         false
     } else {
         show_all || (show_unmodified && !extended) || (!extended && was_tabbed)
@@ -9216,6 +9317,7 @@ struct UnixTtyEditGuard {
 
 #[cfg(unix)]
 impl UnixTtyEditGuard {
+    }
     fn acquire() -> Option<UnixTtyEditGuard> {
         let mut saved: libc::termios = unsafe { std::mem::zeroed() };
         if unsafe { libc::tcgetattr(0, &mut saved) } != 0 {
@@ -9594,7 +9696,7 @@ pub fn run_stdin_script(executor: &mut Executor) -> i32 {
             ));
         }
 
-        let stdin_posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+        let stdin_posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
         if !pending_heredocs.is_empty() || stdin_source_needs_more_posix(&pending, stdin_posix) {
             continue;
         }
@@ -9728,7 +9830,7 @@ pub fn run_stdin_script(executor: &mut Executor) -> i32 {
 /// line between `set -o history' and the first `history' builtin was
 /// silently dropped (rubash#1629, #1668).
 fn record_stdin_group_if_armed(executor: &mut Executor, pending: &str) {
-    if executor.get_env("__RUBASH_SETOPT_history").as_deref() != Some("1") {
+    if executor.get_env("__RUBASH_SETOPT_history") != Some("1") {
         return;
     }
     let Some(session) = executor.ensure_session_history() else {
@@ -9747,7 +9849,7 @@ fn record_stdin_group_if_armed(executor: &mut Executor, pending: &str) {
         || executor.get_env("HISTTIMEFORMAT").is_some();
     session
         .borrow_mut()
-        .record(trimmed, &control, &ignore, histsize, comment_char_armed);
+        .record(trimmed, control, ignore, histsize, comment_char_armed);
 }
 
 /// Whether a finish pass's stream-end duties write the engine
@@ -9891,7 +9993,7 @@ impl<'e> FinishPass<'e> {
         // dying by another terminating signal — dies by the
         // signal without it.
         #[cfg(unix)]
-        if termsig_death == Some(libc::SIGHUP as i32) && self.executor.invocation_interactive() {
+        if termsig_death == Some(libc::SIGHUP) && self.executor.invocation_interactive() {
             self.executor.hangup_all_jobs();
         }
         // rubash#1853: end-of-stream job notifications. The
@@ -9942,6 +10044,7 @@ impl<'e> FinishPass<'e> {
     /// its position relative to the trap step is the caller's
     /// (see the type's order contract). Once-only; records
     /// whether a write actually happened for the outcome.
+    }
     fn run_history_write(&mut self) {
         if self.history_step_done {
             return;
@@ -9958,8 +10061,7 @@ impl<'e> FinishPass<'e> {
             // NOT gated on interactivity: a non-interactive shell that ran
             // `set -o history` appends its session lines at exit too
             // (rubash#1049 — the save used to sit inside `if interactive`).
-            let remember_on_history =
-                self.executor.get_env("__RUBASH_SETOPT_history").as_deref() == Some("1");
+            let remember_on_history = self.executor.get_env("__RUBASH_SETOPT_history") == Some("1");
             if remember_on_history {
                 if let Some(session) = self.executor.get_session_history() {
                     let write_ts = self.executor.get_env("HISTTIMEFORMAT").is_some();
@@ -10100,7 +10202,7 @@ impl<'e> FinishPass<'e> {
         let termsig_death = match self.executor.take_termsig_death_pending() {
             Some(late) => {
                 if self.termsig_death.is_none()
-                    && late == libc::SIGHUP as i32
+                    && late == libc::SIGHUP
                     && self.executor.invocation_interactive()
                 {
                     self.executor.hangup_all_jobs();
@@ -10245,7 +10347,7 @@ pub enum InteractiveExpansion {
 /// HISTEXPAND_DEFAULT (bashhist.c:288): on. Expansion state (histexpand.c
 /// statics) persists in the shell state across calls.
 pub fn pre_process_interactive_line(executor: &mut Executor, line: &str) -> InteractiveExpansion {
-    let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
+    let posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     let chars = executor.get_env("histchars").unwrap_or("!^#");
     let mut chars = chars.chars();
     let ctx = HistCtx {
@@ -10274,7 +10376,7 @@ pub fn pre_process_interactive_line(executor: &mut Executor, line: &str) -> Inte
     let wants_expansion = line.contains(ctx.chars.expand) || line.contains(ctx.chars.subst);
     // bashhist.c:574 gate on history_expansion; `set +H` writes the flag
     // off, unset means the interactive default (bashhist.c:288).
-    let histexpand_on = executor.get_env("__RUBASH_SETOPT_histexpand").as_deref() != Some("0");
+    let histexpand_on = executor.get_env("__RUBASH_SETOPT_histexpand") != Some("0");
     if !wants_expansion || !histexpand_on {
         return InteractiveExpansion::Execute(line.to_string());
     }
@@ -10306,7 +10408,6 @@ pub fn pre_process_interactive_line(executor: &mut Executor, line: &str) -> Inte
             // report_prolog via get_name_for_error).
             let name = executor
                 .get_env("__RUBASH_SHELL_NAME")
-                .as_deref()
                 .unwrap_or("bash")
                 .to_string();
             eprintln!("{name}: {}", result.text);
@@ -10578,6 +10679,8 @@ mod group_text_scans_tests {
     }
 
     #[test]
+        }
+    }
     fn fnbody_incremental_matches_full_park_shapes() {
         // The paren scanner's undecided `(`-followed-by-whitespace tail:
         // prefix 1 accepts the `(` as the body delimiter (EOF decides),
@@ -10598,6 +10701,11 @@ mod group_text_scans_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
+                    }
+                }
+            }
+        }
+    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -10673,6 +10781,7 @@ mod group_text_scans_tests {
     /// appended-line prefix, for both POSIX modes — covering the quotes and
     /// comsub machines re-driven over the pending mirror as well as the
     /// perf9 machines and the fresh-tail probes.
+    }
     fn assert_battery_matches_fresh(lines: &[&str], posix: bool) {
         let mut scans = GroupTextScans::new(posix);
         let mut pending = String::new();
@@ -10717,6 +10826,8 @@ mod group_text_scans_tests {
     }
 
     #[test]
+        }
+    }
     fn battery_matches_fresh_park_shapes() {
         for posix in [false, true] {
             // Every tail-lookahead park, exercised by a second line that
@@ -10807,6 +10918,9 @@ mod group_text_scans_tests {
     /// The fresh signature probe the battery keeps (fast-reject) must agree
     /// with the oracle's own shapes at group prefixes.
     #[test]
+            }
+        }
+    }
     fn function_signature_probe_shapes() {
         assert!(stdin_source_is_function_signature("f()\n"));
         assert!(stdin_source_is_function_signature("function f\n"));
@@ -10877,6 +10991,7 @@ mod issue302_tests {
 mod perf10_token_reuse_tests {
     use super::*;
 
+    }
     fn assert_reuse_matches_fresh(text: &str) -> usize {
         let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
             .lock()
@@ -11312,3 +11427,5 @@ mod completion_wiring_tests {
         );
     }
 }
+#[path = "script_driver_tests.rs"]
+mod tests;

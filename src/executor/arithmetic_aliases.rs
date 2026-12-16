@@ -423,6 +423,8 @@ impl Executor {
     /// Only `$name`, `${name}`, positional, and special parameters are expanded
     /// here — `$(...)` command substitution and `${name:-...}` operators are left
     /// literal so nothing executes twice (the evaluation already expanded them).
+        }
+    }
     fn arith_display_expand(&self, expression: &str) -> String {
         if !expression.contains('$') {
             return expression.to_string();
@@ -738,6 +740,8 @@ impl Executor {
     /// `comsub_body_alias_splice` plus expansion-introduced newline byte
     /// offsets for the spliced body and any nested comsub bodies
     /// (rubash#3838).
+    // nested aggregate named by its use sites; an alias would only restate it
+    #[allow(clippy::type_complexity)]
     pub(in crate::executor) fn comsub_body_alias_splice_marked(
         &self,
         source: &str,
@@ -779,6 +783,8 @@ impl Executor {
     /// newline byte offsets (looked up from the pre-pass map when
     /// already streamed, or computed live for unstreamed/backtick
     /// bodies, rubash#3838).
+    // nested aggregate named by its use sites; an alias would only restate it
+    #[allow(clippy::type_complexity)]
     pub(in crate::executor) fn comsub_body_alias_splice_extracted_marked(
         &self,
         source: &str,
@@ -977,6 +983,7 @@ impl Executor {
         }
     }
 
+    }
     fn alias_defined_on_current_line(&self, word: &str) -> bool {
         let Some(current_line) = self
             .shell_state
@@ -1082,4 +1089,5 @@ fn alias_value_starts_reserved_word(value: &str) -> bool {
                 | "coproc",
         )
     )
+}
 }

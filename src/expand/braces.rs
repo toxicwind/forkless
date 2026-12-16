@@ -10,6 +10,24 @@ pub fn expand_braces(word: &str) -> Vec<String> {
     brace_expand(word)
 }
 
+/// Report whether `expand_braces(text)` would produce more than one word,
+/// without materializing the Cartesian product of multiple brace groups
+/// (rubash#4519).
+pub(crate) fn has_brace_expansion(text: &str) -> bool {
+    let mut rest = text;
+    while let Some((open, close, etype)) = find_first_valid_brace(rest) {
+        let amble = &rest[open + 1..close];
+        if etype == BRACE_COMMA {
+            return true;
+        }
+        if etype == BRACE_SEQ && expand_range_tagged(amble).is_some_and(|seq| seq.len() > 1) {
+            return true;
+        }
+        rest = &rest[close + 1..];
+    }
+    false
+}
+
 /// One product of brace expansion, with the one fact about it that the
 /// plain text cannot carry: whether an empty product is a word that
 /// nevertheless exists.
@@ -534,6 +552,8 @@ fn find_first_valid_brace(text: &str) -> Option<(usize, usize, i32)> {
 /// Index just past the matching close brace of the ${ at `start` (which
 /// points at the $). Tracks brace nesting while staying inside quoted
 /// spans, mirroring subst.c extract_dollar_brace_string's search.
+        }
+    }
 fn skip_dollar_brace_body(bytes: &[u8], start: usize) -> usize {
     let mut i = start + 2;
     let mut depth = 1usize;
@@ -765,9 +785,9 @@ pub(crate) fn unclosed_backquote_index(text: &str) -> Option<usize> {
             b'\'' => {
                 // Plain single quote: everything to the next `'` (or to
                 // the end of the word) is quoted data.
-                match bytes[i + 1..].iter().position(|&b| b == b'\'') {
-                    Some(offset) => i += offset + 2,
-                    None => return None,
+                {
+                    let offset = bytes[i + 1..].iter().position(|&b| b == b'\'')?;
+                    i += offset + 2
                 }
             }
             b'"' => match double_quoted_unclosed_backquote(bytes, i + 1) {
@@ -819,6 +839,8 @@ enum DoubleQuotedScan {
 /// their own unit — inside the double-quoted content a single quote is
 /// ordinary data (subst.c:11882-11886) but `$`/`(`, `${` and backquote
 /// expansions are live.
+        }
+    }
 fn double_quoted_unclosed_backquote(bytes: &[u8], open: usize) -> DoubleQuotedScan {
     let mut i = open;
     while i < bytes.len() {
@@ -842,6 +864,7 @@ fn double_quoted_unclosed_backquote(bytes: &[u8], open: usize) -> DoubleQuotedSc
     DoubleQuotedScan::Unclosed
 }
 
+    }
 fn split_brace_commas(s: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut depth = 0u32;
@@ -943,6 +966,7 @@ fn split_brace_commas(s: &str) -> Vec<&str> {
 }
 
 #[cfg(test)]
+    }
 fn expand_range(s: &str) -> Option<Vec<String>> {
     expand_range_tagged(s)
         .map(|products| products.into_iter().map(|product| product.text).collect())
@@ -974,21 +998,12 @@ fn expand_range_tagged(s: &str) -> Option<Vec<BraceProduct>> {
         let abs_incr = step;
         let incr: i64 = if start <= end { abs_incr } else { -abs_incr };
         let prevn: i64 = if start < end {
-            match end.checked_sub(start) {
-                Some(v) => v,
-                None => return None,
-            }
+            end.checked_sub(start)?
         } else {
-            match start.checked_sub(end) {
-                Some(v) => v,
-                None => return None,
-            }
+            start.checked_sub(end)?
         };
         let count: usize = match usize::try_from(prevn / abs_incr) {
-            Ok(q) => match q.checked_add(1) {
-                Some(c) => c,
-                None => return None,
-            },
+            Ok(q) => q.checked_add(1)?,
             Err(_) => return None,
         };
         let mut result = Vec::with_capacity(count);
@@ -1082,6 +1097,7 @@ mod dollar_probe_tests {
     use super::expand_braces;
 
     #[test]
+    }
     fn dollar_body_splits_like_gnu() {
         assert_eq!(expand_braces("foo{bar,${a}.}"), vec!["foobar", "foo${a}."]);
         assert_eq!(expand_braces("${a}{x,y}"), vec!["${a}x", "${a}y"]);
@@ -1197,6 +1213,7 @@ mod tests {
     /// quoting had made literal and downstream remove_shell_quotes ate the
     /// word's data backslashes (`'a\nb${VAR}c'` -> `anb${VAR}c`).
     #[test]
+    }
     fn data_dollar_carrier_opens_a_parameter_body_not_a_brace_group() {
         let cooked_single_quoted = "a\\nb\u{1f}{VAR}c";
         assert_eq!(
@@ -1229,6 +1246,7 @@ mod tests {
     /// span still expands — `a=('X{16,}Y')` is one literal element and
     /// `a=('a'{1,2})` is two.
     #[test]
+    }
     fn hoisted_squote_carrier_span_is_opaque_to_braces() {
         const SQ: char = crate::executor::markers::ASSIGN_HOISTED_SQUOTE;
         let quoted = format!("{SQ}X{{16,}}Y{SQ}");

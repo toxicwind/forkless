@@ -134,6 +134,8 @@ pub(super) fn token_is_redirection(kind: &TokenKind) -> bool {
 /// consumed by the redirection production — but it arrives wearing one
 /// of these kinds, so record_token tells the two apart by whether the
 /// previous token was a redirection operator.
+        }
+    }
 fn token_is_word_element(kind: &TokenKind) -> bool {
     matches!(
         kind,
@@ -379,6 +381,14 @@ impl<'a> Lexer<'a> {
 
     /// GNU parse.y:5899 reserved_word_acceptable: whether a reserved word
     /// (here `{`) may appear after the previously emitted token.
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fn reserved_word_position(&self) -> bool {
         let Some((kind, value)) = &self.parse_state.last_token else {
             return true;
@@ -477,6 +487,7 @@ impl<'a> Lexer<'a> {
 
     /// Track the GNU reader state that affects `{` handling:
     /// reserved-word acceptability (last two tokens) and PST_CASEPAT.
+    }
     fn record_token(&mut self, token: &mut Token) {
         // rubash#1871: the reserved-word verdict for THIS token in the
         // state in which it was READ — captured before any of this
@@ -985,6 +996,10 @@ impl<'a> Lexer<'a> {
     /// `((` to parse_dparen, which consumes the body through
     /// parse_matched_pair before read_token's REDIR_LESSLESS branch at
     /// parse.y:2630+ could ever see the `<<`).
+                }
+            }
+        }
+    }
     fn note_open_paren_group(&mut self, token: &Token) {
         if token.kind == TokenKind::Keyword {
             match token.value.as_str() {
@@ -1234,10 +1249,7 @@ impl<'a> Lexer<'a> {
                 if self.peek() == Some('>') {
                     self.advance();
                     Some(Token::new(TokenKind::Append, self.slice(start), start))
-                } else if self.peek() == Some('&') {
-                    self.advance();
-                    Some(Token::new(TokenKind::RedirectOut, self.slice(start), start))
-                } else if self.peek() == Some('|') {
+                } else if matches!(self.peek(), Some('&') | Some('|')) {
                     self.advance();
                     Some(Token::new(TokenKind::RedirectOut, self.slice(start), start))
                 } else {
@@ -1516,7 +1528,7 @@ impl<'a> Lexer<'a> {
                     if self.input[start + 1..]
                         .chars()
                         .next()
-                        .map_or(true, |ch| "()<>;&| \t\n\r".contains(ch))
+                        .is_none_or(|ch| "()<>;&| \t\n\r".contains(ch))
                     {
                         self.position = start + 1;
                         return Some(Token::new(TokenKind::Keyword, "{", start));
@@ -1633,6 +1645,19 @@ impl<'a> Lexer<'a> {
         }
     }
 
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fn brace_group_contains_heredoc_operator(&mut self) -> bool {
         // rubash#176/#178: this query used to rebuild and walk the whole
         // rest of the buffer per `{` per re-tokenize pass. Like `skip_brace`
@@ -1672,6 +1697,7 @@ impl<'a> Lexer<'a> {
     /// query — `self.position` is not moved. Returns the answer plus the
     /// cache entry describing how the scan ended (found / closed cleanly /
     /// resumable).
+    }
     fn scan_brace_group_for_heredoc_operator(
         &self,
         resume: Option<HeredocOpScanResume>,
@@ -1854,4 +1880,5 @@ fn closes_as_arithmetic_group(input: &str, open_pos: usize) -> bool {
         index += 1;
     }
     false
+}
 }

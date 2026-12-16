@@ -18,7 +18,7 @@
 #![cfg(windows)]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn fixture_root(tag: &str) -> PathBuf {
@@ -36,6 +36,7 @@ fn fixture_root(tag: &str) -> PathBuf {
 
 fn run_rubash(root: &PathBuf, script: &str) -> (String, String, bool) {
     let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+fn run_rubash(root: &Path, script: &str) -> (String, String, bool) {
         .arg("-c")
         .arg(script)
         .env("__RUBASH_SHELL_ROOT", root.to_string_lossy().into_owned())
@@ -142,4 +143,5 @@ fn test_builtin_and_operand_view_stay_consistent() {
     assert!(ok, "stderr: {stderr}");
     assert_eq!(stdout, "hello\n", "stderr: {stderr}");
     let _ = fs::remove_dir_all(&root);
+}
 }

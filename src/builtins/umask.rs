@@ -199,7 +199,7 @@ fn current_mask<S: BuildHasher>(env_vars: &HashMap<String, String, S>) -> u32 {
         unsafe {
             let mask = libc::umask(0);
             libc::umask(mask);
-            return mask as u32;
+            mask as u32
         }
     }
     #[cfg(not(unix))]
@@ -368,6 +368,7 @@ mod tests {
         saved: u32,
     }
     impl UmaskGuard {
+    }
         fn take() -> Self {
             // SAFETY: read-restore dance, same as production code.
             #[cfg(unix)]
@@ -434,7 +435,7 @@ mod tests {
         // GNU: flags must precede the mode operand (rubash#1381: trailing
         // flags after the mode are ignored, not parsed).
         let status = run_args(
-            &vec!["-S".to_string(), mode.to_string()],
+            &["-S".to_string(), mode.to_string()],
             &mut env,
             &mut stdout,
             &mut stderr,

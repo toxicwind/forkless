@@ -18,13 +18,13 @@
 //!   expression `['s']` over the class {`'`, `s`};
 //! - with a matching file the word is REPLACED by the matched filename
 //!   (`s`), without one the literal survives quote removal (`['s']`).
-//! WSL GNU Bash 5.3.0 oracle (script file, 2026-10-19): byte-identical to
-//! rubash on the whole class in every CWD state — see the pins below.
-//! The cargo-test pollution was the TEST: the probe wrapped comsub output
-//! in an unquoted `[...]` display word, which is exactly the glob face.
-//! tests/cli_tests/compat_issue_regressions.rs now quotes its wrappers;
-//! this file pins the CWD-sensitive face itself so no future change can
-//! "fix" it into GNU divergence.
+//!   WSL GNU Bash 5.3.0 oracle (script file, 2026-10-19): byte-identical to
+//!   rubash on the whole class in every CWD state — see the pins below.
+//!   The cargo-test pollution was the TEST: the probe wrapped comsub output
+//!   in an unquoted `[...]` display word, which is exactly the glob face.
+//!   tests/cli_tests/compat_issue_regressions.rs now quotes its wrappers;
+//!   this file pins the CWD-sensitive face itself so no future change can
+//!   "fix" it into GNU divergence.
 //!
 //! Family sweep (same admission function, glob.rs pathname_expand_word):
 //! the legacy text sniffs `starts_with('"')/starts_with('\'')` and
@@ -61,6 +61,7 @@ struct Outcome {
 /// Run rubash -c with the CHILD's CWD pinned to `dir` (files pre-created by
 /// the caller). The shell inherits the fixture CWD directly, so no `cd` is
 /// needed in the payload and no test-global CWD mutation happens.
+    }
 fn run_in_dir(dir: &PathBuf, payload: &str) -> Outcome {
     let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
@@ -187,6 +188,18 @@ fn expansion_output_quote_and_brace_chars_do_not_block_globbing() {
 }
 
 #[test]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 fn command_v_and_type_do_not_resolve_cwd_files_off_path() {
     // #805/#822 cross-check: command resolution walks PATH only
     // (findcmd.c:623 find_user_command_in_path) — a 0-byte `s` in the CWD
@@ -202,4 +215,5 @@ fn command_v_and_type_do_not_resolve_cwd_files_off_path() {
     // (rc 1) — the only output is the two rc echoes.
     assert_eq!(out.stdout, "rc=1\nrc=1\n");
     drop_dir(&with_s);
+}
 }

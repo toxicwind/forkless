@@ -474,6 +474,15 @@ impl Executor {
         Ok(Some(next_index))
     }
 
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     fn alias_case_command_from_ast<'a>(
         &self,
         commands: &'a [CommandNode],
@@ -758,7 +767,7 @@ fn alias_time_source(
         }
         let command_source = alias_reparse_command_source(next_command);
         if !command_source.is_empty() {
-            source.push_str(" ");
+            source.push(' ');
             source.push_str(&command_source);
         }
         next_index += 1;
@@ -879,6 +888,7 @@ fn alias_time_arithmetic_command(
     ))
 }
 
+    }
 fn alias_time_arithmetic_expression_likely(expression: &str) -> bool {
     let trimmed = expression.trim();
     if trimmed.parse::<i128>().is_ok() {
@@ -1148,4 +1158,5 @@ fn command_is_function_body_candidate(command: &CommandNode) -> bool {
         || command.time_command.is_some()
         || command.arithmetic_command.is_some()
         || command.conditional_command.is_some()
+}
 }
