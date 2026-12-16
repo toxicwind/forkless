@@ -134,8 +134,6 @@ pub(super) fn command_word_is_array_element_assignment(cmd: &CommandNode, index:
 /// Skip a `$(`/`${` body starting at the delimiter (`(`/`{`) position,
 /// tracking nested delimiters, quotes, escapes and backticks
 /// (skip_matched_pair handling of `$(...)`/`${...}`).
-        }
-    }
 fn skip_dollar_pair(bytes: &[u8], open_pos: usize) -> usize {
     let (open, close) = if bytes[open_pos] == b'(' {
         (b'(', b')')
@@ -786,7 +784,6 @@ mod field_split_tests {
     use super::field_split_values_with_ifs;
 
     #[test]
-    }
     fn non_whitespace_ifs_keeps_leading_empty_fields() {
         assert_eq!(field_split_values_with_ifs(":", Some(":")), vec![""]);
         assert_eq!(field_split_values_with_ifs("::", Some(":")), vec!["", ""]);
@@ -1925,5 +1922,4 @@ pub(in crate::executor) fn is_live_noassign_bash_array(
 ) -> bool {
     let base = name.split('[').next().unwrap_or(name);
     is_noassign_bash_array(base) && !is_marked_var(env_vars, super::UNSET_DYNAMIC_VARS, base)
-}
 }

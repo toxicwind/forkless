@@ -1401,8 +1401,6 @@ pub(in crate::executor) fn unquote_storage_value(value: &str) -> String {
         return crate::lexer::escape_decoded_ansi_c_quotes(&decoded);
     }
 
-        }
-    }
     fn restore_quote_markers(value: &str) -> String {
         // The registry-zone sentinels restore in ONE E400-aware scan: a
         // typed `$'\uE0xx'`/`$'\uE3xx'` arrives as the escaped member of

@@ -128,7 +128,6 @@ fn case_pattern_raw_has_outside_quotes(raw: &str) -> bool {
 /// without a `${` have no quote-context-sensitive consumer and keep
 /// the plain cooked path (the lexer's own admission rule for the
 /// marker is likewise `${`-carrying words only).
-    }
 fn expand_case_dq_segment(expand_word: &mut impl FnMut(&str) -> String, cooked: &str) -> String {
     // A bare `$*` is the second consumer with the same provenance need
     // (rubash#4273): unmarked, the walk reads it as the unquoted Posix
@@ -149,7 +148,6 @@ fn expand_case_dq_segment(expand_word: &mut impl FnMut(&str) -> String, cooked: 
     }
 }
 
-    }
 fn quote_aware_case_word(raw: &str, mut expand_word: impl FnMut(&str) -> String) -> String {
     let chars = raw.chars().collect::<Vec<_>>();
     let mut output = String::new();
@@ -345,7 +343,6 @@ enum CasePatternSegment {
 /// quote_aware_glob_rhs, rubash#2981): `\"`/`\$`/`\\`/`` \` `` resolve as
 /// double-quote escapes and `'` travels as DATA_SQUOTE data, instead of the
 /// raw fragment being re-read without its quoting context.
-    }
 fn cook_dquoted_case_segment(chunk: &str) -> String {
     crate::lexer::quotes::cook_double_quoted_segment(chunk)
 }
@@ -618,8 +615,6 @@ pub(in crate::executor) fn quoted_case_pattern_end(
     None
 }
 
-        }
-    }
 fn escape_case_pattern_literal(value: &str) -> String {
     // GNU subst.c add_quoted_string, reached from the case-pattern
     // expansion path (execute_cmd.c:3670 -> expand_word_leave_quoted):
@@ -942,7 +937,6 @@ impl Executor {
         Ok(())
     }
 
-    }
     fn expand_case_pattern<'a>(
         &mut self,
         pattern: &'a crate::parser::CasePattern,
@@ -1218,7 +1212,6 @@ impl Executor {
     /// applied to the protected text (rubash#2421). The decode runs in
     /// expansion-result mode: quote characters the expansion produced
     /// are data, not pattern quoting (rubash#2428).
-    }
     fn expand_case_pattern_run(&mut self, run: &str) -> String {
         let expanded = self.expand_word_mut(run);
         decode_case_pattern_expansion(&expanded)

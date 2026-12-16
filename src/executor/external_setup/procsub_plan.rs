@@ -160,7 +160,6 @@ impl Executor {
         input_streamed_by_position: &std::collections::HashMap<usize, std::rc::Rc<FileFd>>,
         include_fd0: bool,
     ) -> ProcsubSpawnPlan {
-    }
         fn set(plan: &mut ProcsubSpawnPlan, fd: u32, disposition: ProcsubSpawnFd) {
             if let Some(slot) = plan.fds.iter_mut().find(|(candidate, _)| *candidate == fd) {
                 slot.1 = disposition;

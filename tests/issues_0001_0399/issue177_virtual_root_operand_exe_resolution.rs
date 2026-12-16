@@ -144,4 +144,3 @@ fn test_builtin_and_operand_view_stay_consistent() {
     assert_eq!(stdout, "hello\n", "stderr: {stderr}");
     let _ = fs::remove_dir_all(&root);
 }
-}

@@ -524,8 +524,6 @@ impl Executor {
     /// (rubash#3089): prefixed so it can never collide with a plain
     /// target-memo key, which always begins with the Debug form of the
     /// redirect kind.
-        }
-    }
     fn redirect_target_field_memo_key(redirect: &crate::parser::Redirect, single: bool) -> String {
         format!(
             "{}\x1f{}",
@@ -653,7 +651,6 @@ impl Executor {
     /// by its re-expansion (the marked count described the un-rewritten
     /// word), and a zero-field count by the callers' anchored-empty
     /// rules — so those arms all report `None` and keep prior behavior.
-    }
     fn expand_redirect_operand_fields(
         &self,
         redirect: &crate::parser::Redirect,

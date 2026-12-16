@@ -211,4 +211,3 @@ fn builder_env_seed_plain_value_round_trips() {
         "plain builder env seed must round-trip byte-identical"
     );
 }
-}

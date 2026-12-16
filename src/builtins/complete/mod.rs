@@ -1041,7 +1041,6 @@ enum CompletionFrame {
 /// (find_cmd_start's `>|` guard). Newlines separate: the engine's
 /// completion surface takes whole buffers, where GNU's parser would
 /// terminate the command at the newline the same way.
-    }
 fn completion_segment_bounds(line: &str, cursor: usize) -> (usize, usize) {
     let mut seg_start = 0usize;
     let mut seg_end = line.len();
@@ -1199,7 +1198,6 @@ fn completion_segment_bounds(line: &str, cursor: usize) -> (usize, usize) {
 /// word list GNU hands a hook starts at the name (pcomplete.c:1323's
 /// substring starts at the name index s1; probed on GNU bash 5.3.20:
 /// `X=1 mycmd sp` binds COMP_WORDS [mycmd sp]).
-    }
 fn completion_name_start(line: &str, seg_start: usize, seg_end: usize, cursor: usize) -> usize {
     let seg = &line[seg_start..seg_end];
     let bytes = seg.as_bytes();
@@ -2138,7 +2136,6 @@ pub(crate) fn complete_line_candidates_with_dynamic_detailed(
 /// -o bashdefault alone (the filename set comes from -o default).
 /// Command-substitution (`$(`/`${`) and glob-pattern words are not
 /// materialized; see the #2570 report's residuals.
-    }
 fn bash_default_candidates(
     word: &str,
     cur_idx: usize,
@@ -2193,7 +2190,6 @@ fn bash_default_candidates(
 /// gen_compspec_completions — the word arrives with shell quotes stripped,
 /// an unterminated quote simply quotes the rest), so `compgen -W ... --
 /// '"al'` matches `alpha` (rubash#1087).
-    }
 fn dequote_completion_word(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
     let mut chars = word.chars();
@@ -3566,7 +3562,6 @@ where
 }
 
 impl CompletionBuiltin {
-    }
     fn name(self) -> &'static str {
         match self {
             CompletionBuiltin::Complete => "complete",

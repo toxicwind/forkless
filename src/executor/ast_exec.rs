@@ -2616,8 +2616,6 @@ impl Executor {
                         }
                         self.exit_code = 0;
                     }
-                    self.exit_code = 0;
-                }
                 Err(ExecuteError::CommandNotFound(cmd)) => {
                     crate::executor::fluxling_hook::notify_failed(&cmd);
                     eprintln!(
@@ -2647,26 +2645,6 @@ impl Executor {
                     if !self.at_discard_boundary() {
                         return Err(ExecuteError::ExpansionFailure(code));
                     }
-                    Err(ExecuteError::UnknownBuiltin(name)) => {
-                        eprintln!(
-                            "{}{}",
-                            self.diagnostic_prefix(),
-                            ExecuteError::UnknownBuiltin(name)
-                        );
-                        self.exit_code = 1;
-                    }
-                    Err(ExecuteError::ExpansionFailure(code)) => {
-                        self.exit_code = code;
-                        // GNU expr.c evalerror -> jump_to_top_level
-                        // (DISCARD): a fatal expansion failure inside a brace
-                        // group discards the rest of the current list, not
-                        // just the group (rubash#1240). In a nested list the
-                        // error keeps unwinding to the discard boundary; only
-                        // there is the remainder of the line skipped
-                        // (mirroring the plain-command DISCARD skip below).
-                        if !self.at_discard_boundary() {
-                            return Err(ExecuteError::ExpansionFailure(code));
-                        }
                         let failed_line = command
                             .logical_line
                             .or(command.line)
@@ -2823,6 +2801,7 @@ impl Executor {
                         self.exit_code = 0;
                     }
                     Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
                         eprintln!(
                             "{}{}",
                             self.diagnostic_prefix(),
@@ -2868,54 +2847,6 @@ impl Executor {
                         close_subshell_region_if_ended!(command);
                         return Err(error);
                     }
-                    self.exit_code = 0;
-                }
-                Err(ExecuteError::CommandNotFound(cmd)) => {
-                    crate::executor::fluxling_hook::notify_failed(&cmd);
-                    eprintln!(
-                        "{}{}",
-                        self.diagnostic_prefix(),
-                        ExecuteError::CommandNotFound(cmd)
-                    );
-                    self.exit_code = 127;
-                }
-                Err(ExecuteError::UnknownBuiltin(name)) => {
-                    eprintln!(
-                        "{}{}",
-                        self.diagnostic_prefix(),
-                        ExecuteError::UnknownBuiltin(name)
-                    );
-                    self.exit_code = 1;
-                }
-                Err(ExecuteError::ExpansionFailure(code)) => {
-                    self.exit_code = code;
-                }
-                Err(ExecuteError::IoError(error)) => {
-                    // rubash#440: a closed output (SIGPIPE analogue) is this
-                    // command's write failure — GNU's parent shell ignores
-                    // SIGPIPE, reports the failed write with status 1 and
-                    // keeps executing the list.
-                    self.report_io_error_routed(command, &error)?;
-                }
-                Err(ExecuteError::ExitCode(code)) => {
-                    handle_exit_code!(code, command)
-                }
-                Err(ExecuteError::Return(code)) if subshell_state.is_some() => {
-                    // GNU: `return N` inside a `( )` subshell ends the child
-                    // with status N (return.def:57-76 return_builtin — the
-                    // child's own return_catch), the parent observes a plain
-                    // status-N completion and the function continues after
-                    // the region. Absorb at the boundary (rubash#720 CR
-                    // round 2).
-                    handle_exit_code!(code, command)
-                }
-                Err(error) => {
-                    // CR round 2 (rubash#720): an unwind crossing a flat
-                    // region boundary must not leak the saved parent state —
-                    // close first (a no-op outside a region), then let the
-                    // unwind continue.
-                    close_subshell_region_if_ended!(command);
-                    return Err(error);
                 }
             }
 
@@ -3430,8 +3361,6 @@ impl Executor {
     /// rendering, and the line is the opener's close-paren end_line
     /// (execute_cmd.c:696). Callers run it after restore_flat_subshell, so
     /// the trap table is the parent's — GNU's child died with its own.
-        }
-    }
     fn close_flat_region_err_adjudication(
         &mut self,
         commands: &[CommandNode],

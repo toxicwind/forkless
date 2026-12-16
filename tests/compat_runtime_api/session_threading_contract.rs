@@ -27,9 +27,6 @@ macro_rules! assert_not_impl {
     ($x:ty: $t:path) => {
         const _: fn() = || {
             trait AmbiguousIfImpl<A> {
-            }
-        }
-    }
                 fn some_item() {}
             }
 

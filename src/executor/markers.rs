@@ -2087,7 +2087,6 @@ mod tests {
             families.len()
         );
 
-    }
         fn scan_tokens(text: &str, found: &mut BTreeSet<String>) {
             let bytes = text.as_bytes();
             let mut i = 0;

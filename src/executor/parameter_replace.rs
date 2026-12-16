@@ -1108,7 +1108,6 @@ struct LiteralMatches<'a> {
 }
 
 impl<'a> LiteralMatches<'a> {
-    }
     fn new(value: &'a str, needle: &'a str, nocase: bool) -> Self {
         Self {
             value,

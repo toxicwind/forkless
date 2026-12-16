@@ -66,8 +66,6 @@ fn nospace_brace_form_is_rejected_silently() {
 }
 
 #[test]
-        }
-    }
 fn leading_space_value_is_rejected_silently() {
     let (stdout, stderr) = run_import(" () { echo OK; }", DEFINED_PROBE);
     assert_eq!(stdout, "UNDEF\n");
@@ -149,9 +147,6 @@ fn unclosed_body_reports_eof_diagnostic_then_error_line() {
 }
 
 #[test]
-            }
-        }
-    }
 fn valid_definition_imports_and_runs() {
     let (stdout, stderr) = run_import("() { echo OK; }", "f");
     assert_eq!(stdout, "OK\n");
@@ -183,5 +178,4 @@ fn multiline_body_imports() {
     let (stdout, stderr) = run_import("() { echo a;\necho b; }", "f");
     assert_eq!(stdout, "a\nb\n");
     assert_eq!(stderr, "", "stderr: {stderr}");
-}
 }

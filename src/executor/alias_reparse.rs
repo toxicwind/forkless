@@ -474,15 +474,6 @@ impl Executor {
         Ok(Some(next_index))
     }
 
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn alias_case_command_from_ast<'a>(
         &self,
         commands: &'a [CommandNode],
@@ -888,7 +879,6 @@ fn alias_time_arithmetic_command(
     ))
 }
 
-    }
 fn alias_time_arithmetic_expression_likely(expression: &str) -> bool {
     let trimmed = expression.trim();
     if trimmed.parse::<i128>().is_ok() {
@@ -1158,5 +1148,4 @@ fn command_is_function_body_candidate(command: &CommandNode) -> bool {
         || command.time_command.is_some()
         || command.arithmetic_command.is_some()
         || command.conditional_command.is_some()
-}
 }

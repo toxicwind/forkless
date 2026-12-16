@@ -593,7 +593,6 @@ impl Executor {
     /// (subst.c:10404 path): the error fires only when the parameter is
     /// UNSET (`=`) or unset-or-null (`:=`). `!` is unset until the first
     /// background job; `@` / `*` are unset with zero positional parameters.
-    }
     fn special_assignment_required(&self, name: &str, require_non_empty: bool) -> bool {
         let is_set = match name {
             "!" => self.shell_state.last_background_pid.is_some(),
@@ -1036,7 +1035,6 @@ impl Executor {
     /// operator tail means GNU re-expands the base variable's value as the
     /// indirect target (indirection), unlike the bare `${!name[sub]}` keys
     /// form.
-    }
     fn is_indirect_array_operator_expression(indirect: &str) -> bool {
         let Some(open) = indirect.find('[') else {
             return false;
@@ -1635,14 +1633,6 @@ impl Executor {
         verdict
     }
 
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn parameter_expansion_error_in_heredoc_body_scanned(
         &self,
         body: &str,
@@ -1689,7 +1679,6 @@ impl Executor {
     /// rubash#4068 defer twin of
     /// `parameter_expansion_error_in_word_with_raw` for the pre-scan's
     /// brace-product path.
-    }
     fn parameter_expansion_error_in_word_with_raw_and_defer(
         &self,
         word: &str,
@@ -2090,8 +2079,6 @@ impl Executor {
     /// left side is a valid parameter reference, which keeps
     /// operator-shaped text inside a message or pattern from being
     /// mistaken for the span's own operator (rubash#2343).
-        }
-    }
     fn nested_operator_word_error(
         &self,
         inner: &str,
@@ -2226,7 +2213,6 @@ impl Executor {
     /// to the inner command, which reports it itself while the outer
     /// command continues. `$((...))` arithmetic units stay opaque
     /// like the top-level scan's P_ARITH rule (rubash#533).
-    }
     fn scan_subscript_text_for_errors(
         &self,
         text: &str,
@@ -2983,7 +2969,6 @@ impl Executor {
     /// the common `$((...))`-only command skips the duplicate
     /// evaluation entirely; every other entry passes `true` and keeps
     /// the historical behavior byte for byte.
-    }
     fn parameter_expansion_error_in_word_context_with_raw_and_defer(
         &self,
         word: &str,
@@ -4073,14 +4058,6 @@ impl Executor {
     /// Byte length of the balanced `open`/`close` group whose opener sits at
     /// `text[0]` (quote-aware), opener excluded from the count; `None` when
     /// the group never closes.
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn balanced_group_span(text: &str, open: char, close: char) -> Option<usize> {
         let mut depth = 1usize;
         let mut single = false;
@@ -4422,7 +4399,6 @@ impl Executor {
     /// resolve (`${a[$k]:=}`) is not materialized — no verdict body
     /// can reference it either, since a body holding `$` gets no
     /// verdict — and stays answered by the simulated table alone.
-    }
     fn scan_evolved_env_vars(&self) -> crate::shell::var_table::VarTable {
         let mut env =
             crate::executor::expand_braced_indices::env_vars_with_pending_subscript_writes(

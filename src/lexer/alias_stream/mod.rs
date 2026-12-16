@@ -932,7 +932,6 @@ fn skip_double_quote(buf: &[char], mut pos: usize) -> usize {
     pos
 }
 
-    }
 fn skip_backtick(buf: &[char], mut pos: usize) -> usize {
     pos += 1;
     while pos < buf.len() {
@@ -1072,13 +1071,6 @@ fn expand_comsub_alias_bodies_marked(
     (out, comsub_char_marks, comsub_body_records)
 }
 
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn byte_offsets_to_char_offsets(text: &str, byte_offsets: &[usize]) -> Vec<usize> {
     if byte_offsets.is_empty() {
         return Vec::new();
@@ -1130,7 +1122,6 @@ fn char_offsets_to_byte_offsets(text: &str, char_offsets: &[usize]) -> Vec<usize
 /// `extent(chars, open)` returns the index just past the closer, like
 /// skip_parenthesized_unit_corrected.
 #[allow(clippy::too_many_arguments)]
-    }
 fn splice_substitution_body(
     chars: &mut Vec<char>,
     pos: usize,

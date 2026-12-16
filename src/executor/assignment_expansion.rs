@@ -103,7 +103,6 @@ impl QuotedAtOperator<'_> {
 /// Replace `"` with `marker` but skip a `"` preceded by a backslash (`\"`),
 /// which is element-level data in a compound array assignment (unicode1.sub
 /// `[0x0022]=\"` must stay `\"`, not become `\<marker>`).
-    }
 fn replace_unescaped_double_quotes(value: &str, marker: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars().peekable();
@@ -454,12 +453,6 @@ enum CompoundElementDiag {
     Value(String),
 }
 
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn unhoist_compound_diag_raw(text: &str) -> String {
     // One E400-aware scan (markers::restore_bare_sentinels): a bare hoisted
     // carrier is protocol and unhoists, while the escaped member of a
@@ -567,7 +560,6 @@ fn compound_brace_product_transport(product: &crate::expand::braces::BraceProduc
 impl Executor {
     // #609 slice 1: `name=literal|$other|"$other"` fast expansion (GNU
     // subst.c:3524 do_assignment_internal; variables.c:3225 bind_variable).
-    }
     fn fast_plain_scalar_rhs(&self, value: &str, raw: Option<&str>) -> Option<String> {
         let raw = raw?;
         if value == raw {
@@ -1053,8 +1045,6 @@ impl Executor {
         // join (array26.sub: `A=${*/a/x}` under IFS='' yields `xabb`).
         struct AssignmentRhsGuard(bool);
         impl Drop for AssignmentRhsGuard {
-        }
-    }
             fn drop(&mut self) {
                 super::expand_braced_replacement::ASSIGNMENT_RHS.with(|f| f.set(self.0));
             }
@@ -4588,7 +4578,6 @@ pub(in crate::executor) fn split_requoted_hoisted_compound_word(
     text: &str,
     ifs: Option<&str>,
 ) -> Vec<String> {
-    }
     fn push_span_char(current: &mut String, ch: char) {
         if ch == '\'' {
             current.push_str("'\\''");
@@ -5106,8 +5095,6 @@ pub(in crate::executor) fn split_compound_element_words(value: &str) -> Vec<Stri
 /// expand_assignment_value_hoisting) counting as quotes like the shadow walk
 /// it replaces. Returns a byte index, always a char boundary (it stops just
 /// past the ASCII `]`).
-        }
-    }
 fn compound_subscript_span_len(text: &str) -> Option<usize> {
     let mut bytes = text.char_indices();
     match bytes.next() {
@@ -5271,6 +5258,4 @@ fn word_level_quote_syntax(word: &str) -> bool {
         index += 1;
     }
     false
-}
-}
 }

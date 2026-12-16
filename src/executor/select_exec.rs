@@ -248,7 +248,6 @@ impl Executor {
         Ok(())
     }
 
-    }
     fn execute_select_loop(
         &mut self,
         select_command: &SelectCommand,

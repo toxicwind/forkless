@@ -1344,7 +1344,6 @@ mod tests {
     struct SingleEntryHist;
 
     impl HistLookup for SingleEntryHist {
-    }
         fn base(&self) -> usize {
             1
         }

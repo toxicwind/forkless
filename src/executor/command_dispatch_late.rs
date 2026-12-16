@@ -37,7 +37,6 @@ impl Executor {
         // chain (GNU test.c test_command works on `argv` in place) is one
         // merge; `-t` presence fuses into the same `-v` scan so `while [ ]`
         // pays no second linear pass.
-    }
         fn strip(arg: &str) -> &str {
             crate::builtins::arrayref::take_arrayref_flag(arg).1
         }

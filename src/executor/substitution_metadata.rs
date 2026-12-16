@@ -2364,7 +2364,6 @@ mod tests {
         // chars (byte value == code point) for verbatim chars it keeps.
         // Walk each input once, render the expected decode in both
         // domains, and require both decoders to match.
-    }
         fn expected_decodes(input: &str) -> (Vec<u8>, String) {
             let esc = crate::executor::markers::LITERAL_CHAR_ESCAPE;
             let mut bytes = Vec::new();

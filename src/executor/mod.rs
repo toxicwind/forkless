@@ -493,7 +493,6 @@ pub(crate) struct FunctionDefinitionLocation {
 }
 
 impl LoopControlKind {
-    }
     fn name(self) -> &'static str {
         match self {
             LoopControlKind::Break => "break",

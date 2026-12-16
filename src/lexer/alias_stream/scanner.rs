@@ -51,7 +51,6 @@ struct ComsubAliasScanner<'a> {
 }
 
 impl<'a> ComsubAliasScanner<'a> {
-    }
     fn new(lookup: &'a AliasLookup<'a>, posix: bool) -> Self {
         Self {
             lookup,
@@ -340,8 +339,6 @@ struct MainAliasScanner<'a> {
 }
 
 impl<'a> MainAliasScanner<'a> {
-        }
-    }
     fn new(lookup: &'a AliasLookup<'a>, posix: bool) -> Self {
         Self {
             lookup,
@@ -1109,5 +1106,4 @@ impl<'a> AliasStreamScanner<'a> {
         self.main.drive(true);
         self.main.rest()
     }
-}
 }

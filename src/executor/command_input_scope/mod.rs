@@ -2628,7 +2628,6 @@ impl Executor {
     /// NOT claimed here). `$'` opens nothing in a heredoc body — quote
     /// processing does not run there — so it stays literal text, as do
     /// bare quotes.
-    }
     fn heredoc_body_first_failure(&self, body: &str) -> Option<HeredocBodyFailure> {
         let current_line = self
             .shell_state
@@ -2857,5 +2856,4 @@ impl Executor {
             &restore_command_substitution_output(&expanded),
         ))
     }
-}
 }

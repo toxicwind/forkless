@@ -61,7 +61,6 @@ struct Outcome {
 /// Run rubash -c with the CHILD's CWD pinned to `dir` (files pre-created by
 /// the caller). The shell inherits the fixture CWD directly, so no `cd` is
 /// needed in the payload and no test-global CWD mutation happens.
-    }
 fn run_in_dir(dir: &PathBuf, payload: &str) -> Outcome {
     let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
         .arg("-c")
@@ -188,18 +187,6 @@ fn expansion_output_quote_and_brace_chars_do_not_block_globbing() {
 }
 
 #[test]
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn command_v_and_type_do_not_resolve_cwd_files_off_path() {
     // #805/#822 cross-check: command resolution walks PATH only
     // (findcmd.c:623 find_user_command_in_path) — a 0-byte `s` in the CWD
@@ -215,5 +202,4 @@ fn command_v_and_type_do_not_resolve_cwd_files_off_path() {
     // (rc 1) — the only output is the two rc echoes.
     assert_eq!(out.stdout, "rc=1\nrc=1\n");
     drop_dir(&with_s);
-}
 }

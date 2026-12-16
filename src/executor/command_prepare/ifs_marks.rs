@@ -647,8 +647,6 @@ pub(in crate::executor) fn mark_quoted_ifs_from_raw_checked(
     // ANSI_C_IFS_GUARD blank pair — split sites convert the guard to
     // IFS_GLUE, and a doubled glue would spend the first glue on the second
     // and re-release the blank.
-        }
-    }
     fn push_quoted_char(
         simulated: &mut String,
         quoted_ifs_positions: &mut Vec<usize>,
@@ -1588,10 +1586,6 @@ pub(super) fn alternate_raw_has_list_expansion(raw: &str, squotes_literal: bool)
 /// quoted outer word (subst.c:12098-12160). `$*`/`${name[*]}` join into
 /// one field and do not split the literal affixes (measured GNU 5.3.20:
 /// `"${u- x:'$*' }"` -> one field `x:'p:q:r s'`).
-                }
-            }
-        }
-    }
 fn alternate_list_token_is_at(chars: &[char], index: usize, end: usize) -> bool {
     match chars.get(index + 1) {
         Some('@') => true,
@@ -1727,8 +1721,6 @@ pub(super) fn merge_alternate_emits(emits: Vec<AlternateEmit>) -> Vec<String> {
 /// for the caller's split (subst.c:4462-4501, :11950-11980,
 /// :12098-12160). In-band carriers keep themselves plus their payload
 /// byte opaque so an escaped or protected character cannot delimit.
-        }
-    }
 fn emit_alternate_scanned_text(text: &str, ifs_chars: &str, emits: &mut Vec<AlternateEmit>) {
     let Some(raw_byte_sentinel) =
         char::from_u32(crate::executor::substitution_metadata::RAW_BYTE_MARKER_ESCAPE)
@@ -1792,5 +1784,4 @@ pub(super) fn emit_unquoted_alternate_fields(
     };
     let ifs_first = ifs_first.to_string();
     emit_alternate_scanned_text(&fields.join(&ifs_first), ifs_chars, emits);
-}
 }

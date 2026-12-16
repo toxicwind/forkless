@@ -368,7 +368,6 @@ mod tests {
         saved: u32,
     }
     impl UmaskGuard {
-    }
         fn take() -> Self {
             // SAFETY: read-restore dance, same as production code.
             #[cfg(unix)]

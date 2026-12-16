@@ -250,8 +250,6 @@ pub(super) fn ere_char(c: char) -> bool {
 /// - an unquoted backslash (e.g. from variable expansion) passes through
 ///   untouched (pathexp.c:390-393).
 pub(super) fn quote_marked_chars_for_regexp(marked: &[(char, bool)]) -> String {
-        }
-    }
     fn unquoted(marked: &[(char, bool)], j: usize, c: char) -> bool {
         marked.get(j).is_some_and(|&(mc, q)| !q && mc == c)
     }
@@ -874,12 +872,6 @@ pub(super) fn translate_posix_ere_quantifiers(pattern: &str) -> String {
 ///   content of \{\}" (`a{}`, `a{abc}`, `a{2,1}`); `{5,}` is a valid
 ///   interval, while `{,5}` (omitted minimum) is rejected with
 ///   "invalid repetition count(s)" (rubash#1658).
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn regexp_repetition_error(pattern: &str) -> Option<&'static str> {
     let chars: Vec<char> = pattern.chars().collect();
     let mut prev_atom = false;
@@ -1242,7 +1234,6 @@ pub(super) fn translate_posix_bracket_classes(pattern: &str, unicode_classes: bo
 /// index just past its closing ] and the regex-crate text with [=c=] and
 /// [.s.] spans rewritten. Returns None when the bracket is unterminated,
 /// in which case the caller emits the [ literally.
-    }
 fn translate_bracket_expression(
     chars: &[char],
     start: usize,
@@ -1413,5 +1404,4 @@ fn escape_bracket_char(c: char) -> Vec<char> {
     } else {
         vec![c]
     }
-}
 }

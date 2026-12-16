@@ -543,7 +543,6 @@ impl Executor {
 
     // wide flat parameter list mirrors the upstream bash call shape
     #[allow(clippy::too_many_arguments)]
-    }
     fn expand_embedded_parameters_ordered_mut(
         &mut self,
         word: &str,
@@ -576,7 +575,6 @@ impl Executor {
         // one `\`). The alternate walker sets only this flag, so its
         // trailing unescape pass cannot fold a spliced `$y` result while
         // source escapes still resolve exactly as before.
-    }
         fn protect_rhs_value(value: &str, protect: bool) -> std::borrow::Cow<'_, str> {
             if protect && value.contains('\\') {
                 std::borrow::Cow::Owned(value.replace(
@@ -2359,8 +2357,6 @@ impl Executor {
         output
     }
 
-        }
-    }
     fn expand_with_parameter_env<T>(
         &mut self,
         saved_parameter_state: Option<&(crate::shell::var_table::VarTable, Vec<(i64, i32)>)>,

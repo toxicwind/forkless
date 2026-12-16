@@ -140,7 +140,6 @@ enum SetWordRole {
     Operand,
 }
 
-    }
 fn set_option_words(args: &str) -> Vec<(&str, SetWordRole)> {
     let mut words = Vec::new();
     let mut operands_due = 0usize;
@@ -273,7 +272,6 @@ fn line_may_toggle_verbose(line: &str) -> bool {
     false
 }
 
-    }
 fn set_args_may_toggle_verbose(args: &str) -> bool {
     // A flag bundle carrying `v` in any position counts:
     // GNU's set parser works the bundle letter by letter,
@@ -316,7 +314,6 @@ fn line_enables_history(line: &str) -> bool {
     false
 }
 
-    }
 fn set_args_enable_history(args: &str) -> bool {
     // rubash#3410: the walk stops at `--` (and at a lone `-`,
     // and at the first non-option word) — `-H` / `-o history`
@@ -383,10 +380,6 @@ pub fn script_uses_aliases(contents: &str, alias_live_at_start: bool) -> bool {
 /// costs the grouped driver's speed, never semantics); a dynamically
 /// constructed command name still evades it — the same documented
 /// limitation `script_uses_runtime_parse_gates` carries.
-                }
-            }
-        }
-    }
 fn script_runs_foreign_text(contents: &str) -> bool {
     contents.contains("eval")
         || contents.contains("source")
@@ -1132,8 +1125,6 @@ struct ParkShadow {
 }
 
 impl ParkShadow {
-        }
-    }
     fn snapshot(
         scan: &crate::lexer::GroupScanFeeder,
         scans: &GroupTextScans,
@@ -1784,10 +1775,6 @@ struct FnBodyResidualState {
 }
 
 impl Default for FnBodyResidualState {
-                }
-            }
-        }
-    }
     fn default() -> Self {
         Self {
             phase: FnBodyPhase::Search,
@@ -1971,7 +1958,6 @@ struct GroupTextScans {
 }
 
 impl GroupTextScans {
-    }
     fn new(posix: bool) -> Self {
         Self {
             chars: Vec::new(),
@@ -2083,7 +2069,6 @@ impl GroupTextScans {
         false
     }
 
-    }
     fn advance_quotes(&mut self) -> bool {
         let (resume, snapshot) = match self.quotes.take() {
             Some(checkpoint) => (checkpoint.resume, checkpoint.snapshot),
@@ -2626,7 +2611,6 @@ fn build_recorded_entry(
 /// does for history delimiting: returns the still-open ' " or ` delimiter,
 /// or None when the text ends outside quotes. Backslash escapes work
 /// outside single quotes; inside double quotes only the shell-escaped set.
-    }
 fn advance_quote_state(state: Option<char>, text: &str) -> Option<char> {
     let mut state = state;
     let chars: Vec<char> = text.chars().collect();
@@ -2851,7 +2835,6 @@ enum TokenWalkVerdict {
     Terminal,
 }
 
-    }
 fn token_walk_verdict(source: &str) -> TokenWalkVerdict {
     let tokens = tokenize(source);
     let mut stack = Vec::new();
@@ -3163,7 +3146,6 @@ pub fn stdin_heredoc_line_declarations(
     scan_heredoc_operators_with_state(line, state)
 }
 
-    }
 fn scan_heredoc_operators_with_state(
     line: &str,
     state: &mut HeredocScanState,
@@ -3766,17 +3748,6 @@ fn scan_heredoc_operators_full(
 /// parens pair, so `function f()` / `function f ()` are headers awaiting a
 /// body exactly like `function f` (parse.y:1058). Any trailing content
 /// after the name or parens is not part of a bare header.
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn function_keyword_operand_name(operand: &str) -> &str {
     let operand = operand.trim();
     match operand.strip_suffix(')') {
@@ -3994,7 +3965,6 @@ struct CommentAwareScan {
 }
 
 impl CommentAwareScan {
-    }
     fn new() -> Self {
         CommentAwareScan {
             single: false,
@@ -8146,7 +8116,6 @@ fn apply_edit_char(executor: &mut Executor, st: &mut EditState, c: char) -> Edit
 /// prefix, \e, \d DEL, \s space, the C escapes, \nnn octal, \xHH hex;
 /// any other escaped char stands for itself).
 fn decode_bind_keyseq(written: &str) -> Vec<char> {
-    }
     fn control_of(c: char) -> char {
         if c == '?' {
             return '\x7f';
@@ -8689,7 +8658,6 @@ fn quote_completion_insertion(
 /// characters print in caret notation (^G, ^J, ^?) instead of
 /// reaching the terminal raw, where they would ring bells, move
 /// the cursor, or inject line breaks into the repainted prompt.
-    }
 fn completion_display_form(text: &str) -> String {
     if !text.chars().any(char::is_control) {
         return text.to_string();
@@ -9317,7 +9285,6 @@ struct UnixTtyEditGuard {
 
 #[cfg(unix)]
 impl UnixTtyEditGuard {
-    }
     fn acquire() -> Option<UnixTtyEditGuard> {
         let mut saved: libc::termios = unsafe { std::mem::zeroed() };
         if unsafe { libc::tcgetattr(0, &mut saved) } != 0 {
@@ -10044,7 +10011,6 @@ impl<'e> FinishPass<'e> {
     /// its position relative to the trap step is the caller's
     /// (see the type's order contract). Once-only; records
     /// whether a write actually happened for the outcome.
-    }
     fn run_history_write(&mut self) {
         if self.history_step_done {
             return;
@@ -10679,8 +10645,6 @@ mod group_text_scans_tests {
     }
 
     #[test]
-        }
-    }
     fn fnbody_incremental_matches_full_park_shapes() {
         // The paren scanner's undecided `(`-followed-by-whitespace tail:
         // prefix 1 accepts the `(` as the body delimiter (EOF decides),
@@ -10701,11 +10665,6 @@ mod group_text_scans_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
-                    }
-                }
-            }
-        }
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -10781,7 +10740,6 @@ mod group_text_scans_tests {
     /// appended-line prefix, for both POSIX modes — covering the quotes and
     /// comsub machines re-driven over the pending mirror as well as the
     /// perf9 machines and the fresh-tail probes.
-    }
     fn assert_battery_matches_fresh(lines: &[&str], posix: bool) {
         let mut scans = GroupTextScans::new(posix);
         let mut pending = String::new();
@@ -10826,8 +10784,6 @@ mod group_text_scans_tests {
     }
 
     #[test]
-        }
-    }
     fn battery_matches_fresh_park_shapes() {
         for posix in [false, true] {
             // Every tail-lookahead park, exercised by a second line that
@@ -10918,9 +10874,6 @@ mod group_text_scans_tests {
     /// The fresh signature probe the battery keeps (fast-reject) must agree
     /// with the oracle's own shapes at group prefixes.
     #[test]
-            }
-        }
-    }
     fn function_signature_probe_shapes() {
         assert!(stdin_source_is_function_signature("f()\n"));
         assert!(stdin_source_is_function_signature("function f\n"));
@@ -10991,7 +10944,6 @@ mod issue302_tests {
 mod perf10_token_reuse_tests {
     use super::*;
 
-    }
     fn assert_reuse_matches_fresh(text: &str) -> usize {
         let _gate_lock = crate::lexer::EXTENDED_GLOB_TEST_LOCK
             .lock()

@@ -593,10 +593,6 @@ impl Executor {
     /// expression, leading-0 octal, hex, letters, or a `'`-quoted span) returns
     /// None and falls through to the full eval, so GNU `evalexp` base handling and
     /// the invalid-offset expansion-error path are preserved unchanged.
-                }
-            }
-        }
-    }
     fn literal_arith_integer_text(s: &str) -> Option<isize> {
         let t = s.trim();
         let body = t

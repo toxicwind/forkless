@@ -507,7 +507,6 @@ struct ComsubScanCheckpoint {
 }
 
 impl ComsubScanCheckpoint {
-    }
     fn initial() -> Self {
         Self {
             resume: 0,
@@ -532,7 +531,6 @@ struct QuoteScanCheckpoint {
 }
 
 impl QuoteScanCheckpoint {
-    }
     fn initial() -> Self {
         Self {
             resume: 0,
@@ -574,8 +572,6 @@ struct ParamScanCheckpoint {
 }
 
 impl ParamScanCheckpoint {
-        }
-    }
     fn initial() -> Self {
         Self {
             resume: 0,
@@ -804,11 +800,6 @@ impl GroupScanFeeder {
         Self::with_origin(initial_posix, InputOrigin::Direct, 1, false)
     }
 
-                    }
-                }
-            }
-        }
-    }
     fn with_origin(
         initial_posix: bool,
         input_origin: InputOrigin,
@@ -964,7 +955,6 @@ impl GroupScanFeeder {
     /// parked, so every pass of the unit lexes under the unit-start
     /// mode: GNU's read-then-execute cadence (parse.y read_command;
     /// evalstring.c parse_and_execute).
-    }
     fn apply_deferred_posix_at_unit_boundary(&mut self) {
         // rubash#1544: a locked (folded-body) feeder never lands the
         // flip — the body was read under its fold token's mode in full.
@@ -1132,10 +1122,7 @@ impl GroupScanFeeder {
     /// watermark that no longer fits resets to a full scan — the same
     /// cost the old per-pass `heredoc_delimiters` call paid, now paid
     /// only on list-rewriting passes.
-        }
-    }
     fn heredoc_present_scan(&mut self, tokens: &[Token], tail_resumed: bool) -> bool {
-    }
         fn pair_present(pair: &[Token]) -> bool {
             pair[0].kind == TokenKind::HereDoc
         }
@@ -1489,7 +1476,6 @@ impl GroupScanFeeder {
     /// perf15: the parameter-expansion gate's checkpoint driver, mirroring
     /// `advance_quotes_scan`. The park is a single still-undecided `${`
     /// body; `open` (the fresh scan's `true`) is exactly "a park exists".
-    }
     fn advance_param_scan(&mut self) -> bool {
         let (resume, snapshot) = match self.param_checkpoint.take() {
             Some(checkpoint) => (checkpoint.resume, checkpoint.snapshot),
@@ -2771,18 +2757,6 @@ pub(crate) fn scan_line_for_comsub_heredoc_headers(
 
 /// UTF-8 length of the char starting at `index`; 1 when `index` is out of
 /// range (trailing escape at end of line), matching the old `+= 2` step.
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn char_len_at(line: &str, index: usize) -> usize {
     line.get(index..)
         .and_then(|rest| rest.chars().next())
@@ -2966,8 +2940,6 @@ pub fn stdin_line_ends_with_continuation(input: &str) -> bool {
 /// deeper than the outermost substitution. A false refusal only keeps
 /// the current unclosed-EOF report; a false completion would rewrite a
 /// line GNU errors on, so every ambiguity declines.
-        }
-    }
 fn complete_comsub_heredoc_header_close(input: &str) -> Option<String> {
     if !input.contains("$(") || !input.contains("<<") {
         return None;
@@ -3655,9 +3627,6 @@ fn tokenize_resume_from(
 /// accumulated before it.
 // wide flat parameter list mirrors the upstream bash call shape
 #[allow(clippy::too_many_arguments)]
-            }
-        }
-    }
 fn tokenize_with_boundary(
     checkpoint: Option<BoundaryCheckpoint>,
     opener: Option<BoundaryCheckpoint>,
@@ -3731,7 +3700,6 @@ pub(super) struct LinePosixScan {
 }
 
 impl LinePosixScan {
-    }
     fn new() -> Self {
         LinePosixScan {
             result: None,

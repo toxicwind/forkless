@@ -45,7 +45,6 @@ fn opts() -> RunOptions {
 
 mod send_sync_check {
     pub trait AmbiguousIfSend<A> {
-    }
         fn check() {}
     }
     impl<T: ?Sized> AmbiguousIfSend<()> for T {}

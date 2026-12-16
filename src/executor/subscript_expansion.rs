@@ -1250,8 +1250,6 @@ impl Executor {
             // parse-time only, parse.y:5786) — but the prefix is transport,
             // not key text, so it comes off before the expansion.
             let strict = tokens.first().is_some_and(|token| token.starts_with('['));
-        }
-    }
             fn strip_transport(token: &str) -> &str {
                 token
                     .strip_prefix(ARRAY_FIELD_SPLIT_MARKER)
@@ -2448,7 +2446,6 @@ mod tests {
     use super::split_subscript_plain_name;
 
     #[test]
-    }
     fn plain_name_admission_pins_literal_and_syntax_split() {
         // Admitted: literal text around exactly one plain `$name` read.
         assert_eq!(split_subscript_plain_name("k$i"), Some(("k", "i", "")));

@@ -1839,7 +1839,6 @@ impl Executor {
         writer: std::io::PipeWriter,
     ) {
         use std::os::windows::io::AsRawHandle as _;
-    }
         fn wait_process_exit(h: crate::fd::HANDLE) {
             use windows_sys::Win32::System::Threading::WaitForSingleObject;
 

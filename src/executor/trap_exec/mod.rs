@@ -354,7 +354,6 @@ enum ExecDiagStderr<'a> {
 }
 
 impl std::io::Write for ExecDiagStderr<'_> {
-    }
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         match self {
             ExecDiagStderr::Capture(capture) => capture.write(buf),

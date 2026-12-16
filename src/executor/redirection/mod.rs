@@ -429,7 +429,6 @@ struct OutputFdState {
 // Redirector side only. A {var} redirect receives a fresh descriptor.
 // Own no handles or target strings here: the ordered gate below remains
 // responsible for every open, diagnostic and fd-table mutation.
-    }
 fn redirect_bound_fds(redirect: &Redirect) -> [Option<u32>; 2] {
     use crate::parser::RedirectKind::*;
     if redirect.fd_var.is_some() {
@@ -928,7 +927,6 @@ impl Executor {
     /// including repeated identical entries. Only the five legacy mirrors
     /// can add a duplicate projection. Compare each against the preceding
     /// entries directly instead of formatting and hashing every target.
-    }
     fn redirect_gate_candidates(cmd: &CommandNode) -> Vec<&Redirect> {
         let mut candidates: Vec<_> = cmd.redirects.iter().collect();
         for redirect in [

@@ -108,9 +108,6 @@ pub(crate) fn scan_braced_parameter(input: &str, options: BraceContext) -> Optio
 /// The state machine shared by both entry points: GNU-style scanning of a
 /// `${...}` span whose opening `${` sits at `start` of `chars`. Returns
 /// CHAR indices (the closing-`}` position plus one, quote-event offsets).
-            }
-        }
-    }
 fn scan_braced_chars_from(
     chars: &[char],
     start: usize,

@@ -1249,4 +1249,3 @@ fn expand_array_parameter(
         Some(format!("'{}'", joined.replace('\'', "\\'")))
     }
 }
-}

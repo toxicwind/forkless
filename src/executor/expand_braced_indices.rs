@@ -188,9 +188,6 @@ impl WordCtxGuard {
 }
 
 impl Drop for WordCtxGuard {
-            }
-        }
-    }
     fn drop(&mut self) {
         CURRENT_WORD_CTX.with(|current| current.set(self.saved));
     }
@@ -241,7 +238,6 @@ impl SubSiteGuard {
 }
 
 impl Drop for SubSiteGuard {
-    }
     fn drop(&mut self) {
         CURRENT_FRAG_PATH.with(|path| {
             let mut path = path.borrow_mut();
@@ -878,9 +874,6 @@ impl Executor {
         None
     }
 
-            }
-        }
-    }
     fn expand_braced_length_parameter(&self, var_name: &str) -> String {
         if matches!(var_name, "@" | "*") {
             return self.shell_state.positional_window().len().to_string();

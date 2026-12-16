@@ -423,8 +423,6 @@ impl Executor {
     /// Only `$name`, `${name}`, positional, and special parameters are expanded
     /// here — `$(...)` command substitution and `${name:-...}` operators are left
     /// literal so nothing executes twice (the evaluation already expanded them).
-        }
-    }
     fn arith_display_expand(&self, expression: &str) -> String {
         if !expression.contains('$') {
             return expression.to_string();
@@ -983,7 +981,6 @@ impl Executor {
         }
     }
 
-    }
     fn alias_defined_on_current_line(&self, word: &str) -> bool {
         let Some(current_line) = self
             .shell_state
@@ -1089,5 +1086,4 @@ fn alias_value_starts_reserved_word(value: &str) -> bool {
                 | "coproc",
         )
     )
-}
 }

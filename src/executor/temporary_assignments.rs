@@ -2840,7 +2840,6 @@ impl Executor {
     /// evalexp path then reproduces the true result or error — so
     /// this can only ever skip work, never change an outcome.
     fn eval_integer_literal(value: &str) -> Option<i64> {
-    }
         fn digit_value(c: char, base: i64) -> Option<i64> {
             let v = match c {
                 '0'..='9' => i64::from(c as u32 - '0' as u32),

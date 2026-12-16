@@ -121,5 +121,3 @@ fn empty_value_and_genuine_errors_still_reject() {
     // redirection between prefix and compound has no GNU-accept evidence
     assert_eq!(parse_rc("x=1 < in.txt (echo hi)"), 2);
 }
-}
-}

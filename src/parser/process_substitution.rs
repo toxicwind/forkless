@@ -172,8 +172,6 @@ fn dollar_group_end(chars: &[char], dollar: usize) -> Option<usize> {
 /// only the `<`/`>` arms are), so the skip arms gate on `!single`
 /// only; skipping there also keeps a `"` in the body from corrupting
 /// the walker's quote state.
-        }
-    }
 fn backquote_group_end(chars: &[char], tick: usize) -> Option<usize> {
     crate::lexer::skip_backtick_corrected(chars, tick)
 }
@@ -267,7 +265,6 @@ fn embedded_process_substitutions_in_raw(raw: &str) -> Vec<ProcessSubstitution> 
 /// Index of the `)` closing a process-substitution group whose `(` is at
 /// `open` (just past the introducer). Mirrors the nesting/quote rules of
 /// skip_procsub_paren (parser/token_actions.rs) — GNU parse_matched_pair.
-    }
 fn embedded_procsub_close(chars: &[char], open: usize) -> Option<usize> {
     let mut depth = 1i32;
     let mut index = open;
@@ -624,8 +621,6 @@ pub(super) fn collect_process_substitution_target(
     collect_process_substitution_target_with_prefix(tokens, source_start, false)
 }
 
-        }
-    }
 fn collect_output_process_substitution_target(
     tokens: &[Token],
     source_start: usize,

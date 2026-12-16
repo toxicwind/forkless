@@ -571,7 +571,6 @@ pub(in crate::signals) mod kernel_signals {
     /// inputs (the kernel applier skips sigaction traffic whose target
     /// already matches) — so the boundary poll may skip it.
     pub(in crate::signals) fn verdict_epoch() -> u64 {
-    }
         fn mix(epoch: u64, value: u64) -> u64 {
             (epoch ^ value).wrapping_mul(0x100_0000_01B3)
         }

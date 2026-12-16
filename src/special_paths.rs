@@ -597,7 +597,6 @@ mod tests {
     /// answer. (The net/null/alias bodies were copied verbatim into
     /// this module; this reference copy lives only in the test so a
     /// future edit to one side trips the comparison.)
-    }
     fn legacy_is_net(target: &str) -> bool {
         // Issue rubash#2359: the pre-registry body was the bare
         // prefix (`starts_with("/dev/tcp/")`), which claimed
@@ -1058,7 +1057,6 @@ mod tests {
     /// this pin until the table is updated in the same change.
     #[test]
     fn special_dev_entries_match_classification() {
-    }
         fn family_is_special(name: &str) -> bool {
             classify_special_path(&format!("/dev/{name}")) != SpecialPathClass::Filesystem
                 || matches!(

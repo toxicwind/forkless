@@ -1244,7 +1244,6 @@ mod tests {
 
         /// Drive the builtin against one VarTable; returns (rc, stdout,
         /// stderr). `virtualized` is false — the top-level dispatch.
-    }
         fn run_in(vars: &mut VarTable, args: &[&str]) -> (i32, String, String) {
             let args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
             let mut stdout = Vec::new();

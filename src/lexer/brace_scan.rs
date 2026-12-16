@@ -68,17 +68,6 @@ pub(crate) struct ParamScanState {
 }
 
 impl Default for ParamScanState {
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn default() -> Self {
         Self {
             single: false,
@@ -417,24 +406,6 @@ pub(super) fn unquoted_brace_group_depth(input: &str) -> usize {
 }
 
 #[cfg(test)]
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn update_brace_group_case_depth(
     chars: &[char],
     index: usize,
@@ -660,9 +631,6 @@ mod tests {
     use super::{has_unclosed_brace_group, unquoted_brace_group_depth};
 
     #[test]
-            }
-        }
-    }
     fn comment_with_dollar_brace_does_not_continue_logical_line() {
         // braces.tests regression: a comment mentioning an unbalanced
         // parameter expansion must not swallow the rest of the script
@@ -686,9 +654,6 @@ mod tests {
     }
 
     #[test]
-            }
-        }
-    }
     fn comment_braces_do_not_move_group_depth() {
         assert_eq!(unquoted_brace_group_depth("{ # } still open"), 1);
         assert_eq!(unquoted_brace_group_depth("{\n# }\n}"), 0);
@@ -726,13 +691,4 @@ mod arith_unit_param_scan_tests {
         assert!(parked("((echo ${x)"));
         assert!(!parked("((echo hi); cat"));
     }
-}
-}
-}
-}
-}
-}
-}
-}
-}
 }

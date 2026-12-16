@@ -129,7 +129,6 @@ pub(super) fn command_substitutions_in_word(word: &str) -> Vec<CommandSubstituti
     substitutions
 }
 
-    }
 fn dollar_command_substitution(
     chars: &[char],
     start: usize,
@@ -592,10 +591,6 @@ fn dollar_command_substitution(
     None
 }
 
-                }
-            }
-        }
-    }
 fn braced_command_substitution(
     chars: &[char],
     start: usize,
@@ -1175,8 +1170,6 @@ fn command_substitution_node(
     }
 }
 
-        }
-    }
 fn delimiter_metadata(delimiter: &str) -> Box<crate::parser::WordMetadata> {
     Box::new(crate::parser::WordMetadata::new(
         0,
@@ -1191,7 +1184,6 @@ mod case_reclassification_tests {
 
     /// The extracted body of the `$(...)` at the start of `word`,
     /// when the extractor finds one.
-    }
     fn extract(word: &str) -> Option<String> {
         let chars: Vec<char> = word.chars().collect();
         dollar_command_substitution(&chars, 0).map(|(node, _)| node.source)

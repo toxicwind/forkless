@@ -694,7 +694,6 @@ pub(super) fn parameter_expansion_assigns(raw: &str) -> bool {
 /// never adjudicates for ERR at their own level beyond their own
 /// do_redirections failure (execute_cmd.c:854-883): brace group, if,
 /// for (both forms), while/until, case, select.
-    }
 fn timed_root_is_statement_compound(root: &CommandNode) -> bool {
     root.brace_group.is_some()
         || root.if_command.is_some()
@@ -1037,7 +1036,6 @@ impl Executor {
         Ok(())
     }
 
-    }
     fn execute_time_reparsed_coproc(&mut self, command: &CommandNode) -> Result<(), ExecuteError> {
         let source = bash_command_source_text(command);
         let tokens = crate::lexer::tokenize(&source);

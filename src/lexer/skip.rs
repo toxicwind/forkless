@@ -4973,13 +4973,6 @@ enum OpenerKind {
 /// word-paren (which needs a command NAME before the paren). An
 /// argument-position `for` (`echo for ((`) does not qualify: the word
 /// itself must open in command position.
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn arith_for_pair_at(chars: &[char], idx: usize) -> bool {
     if chars.get(idx) != Some(&'(') || chars.get(idx + 1) != Some(&'(') {
         return false;
@@ -5260,7 +5253,6 @@ pub(crate) fn skip_extglob_group_chars(chars: &[char], open: usize) -> Option<us
 /// are parsed); only bare top-level `shopt` commands on this line are
 /// recognized — `;`-separated segments each get a chance, quoted or
 /// indirected flips stay out of scope and keep the previous state.
-    }
 fn shopt_line_sets_extglob(line: &[char], current: bool) -> bool {
     let text: String = line.iter().collect();
     let mut result = current;
@@ -5804,10 +5796,6 @@ pub(crate) fn dparen_subshell_reparse_compound_eof(input: &str, open_line: usize
 /// never applies. An earlier line's `((` group that closes is
 /// skipped reader-style; one that never closes swallows the rest
 /// of the input, so no later line can hold the verdict's opener.
-                }
-            }
-        }
-    }
 fn dparen_open_index(chars: &[char], open_line: usize) -> Option<usize> {
     let len = chars.len();
     let mut index = 0usize;
@@ -5993,9 +5981,6 @@ fn dparen_open_index(chars: &[char], open_line: usize) -> Option<usize> {
 /// parse_matched_pair(`(', `)', P_ARITH) from `from`: quote recursions,
 /// backslash escapes, `$(`/`${`/`$[` groups (parse.y:4131-4145). Returns
 /// the index of the balancing `)`, or None when the group never closes.
-            }
-        }
-    }
 fn paren_group_close(chars: &[char], from: usize) -> Option<usize> {
     let mut depth = 1usize;
     let mut scan = from;
@@ -6320,12 +6305,6 @@ enum DbScan {
 /// `$(`/`${` recurse via parse_dollar_word (parse.y:4166) — an unclosed one
 /// inside the hunt is the innermost failed scan and defers to its own
 /// rubash family (GNU names `)`/`}' there).
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn db_scan_bracket_hunt(
     chars: &[char],
     mut i: usize,
@@ -6486,7 +6465,6 @@ fn db_scan_bracket_hunt(
 /// (`t "${v/$'\''/$'\''}"`, bash tests nquote2.sub:20-23) report phantom
 /// `unexpected EOF while looking for matching `'' at every `${v/$'\''/...}`
 /// substitution (GNU prints `'  |  '` there; WSL bash 5.3.0, 2026-10-13).
-    }
 fn db_scan_quote_unit(
     chars: &[char],
     open: usize,
@@ -6553,12 +6531,6 @@ fn db_scan_quote_unit(
 /// past its `}` through the rest of the library and the phantom-open body let
 /// a much later quote report `unexpected EOF while looking for matching
 /// `''` attributed to the `${` line (wt56-bash-completion-syntax layer 3).
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn db_scan_dolbrace_body(
     chars: &[char],
     mut i: usize,

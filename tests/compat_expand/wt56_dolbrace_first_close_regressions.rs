@@ -36,9 +36,6 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 /// Run a SCRIPT FILE and return (stdout+stderr text, exit code).
-            }
-        }
-    }
 fn rubash_file(script: &str) -> (String, Option<i32>) {
     let path = std::env::temp_dir().join(format!(
         "rubash_wt56_{}_{}.sh",
@@ -99,10 +96,6 @@ const PNAMES_LOOP: &str = "            local line i=-1\n            for line in 
 
 /// The minimal journey shape: the pattern-brace line inside a function plus a
 /// downstream `$(...)`/quote loop, extglob live — GNU sources it rc=0.
-                }
-            }
-        }
-    }
 fn minimal_composite() -> String {
     format!(
         "shopt -s extglob\nf()\n{{\n{}}}\ng()\n{{\n{}}}\necho MARK_F\ng\necho MARK_DONE\n",
@@ -159,7 +152,6 @@ fn dollar_bracket_route_stays_silent_on_pattern_brace_data() {
 /// verified, 2026-10-13): pattern braces never nest, the first unquoted `}`
 /// closes, and a `}` after the expansion stays literal.
 #[test]
-    }
 fn first_close_brace_semantics_match_gnu() {
     let (text, code) = rubash_file(
         "\
@@ -196,10 +188,6 @@ echo T6=[$option2]
 /// double-quoted contexts, with extglob on (GNU outputs verified 2026-10-13
 /// with the identical probe text).
 #[test]
-                }
-            }
-        }
-    }
 fn single_quote_backslash_family_matrix() {
     let (text, code) = rubash_file(
         "\
@@ -273,5 +261,4 @@ t  ${v/\\'/\\'}               \"'\"
     );
     assert!(!text.contains("unexpected"), "text={text:?}");
     assert!(!text.contains("looking for matching"), "text={text:?}");
-}
 }

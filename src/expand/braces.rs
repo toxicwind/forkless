@@ -552,8 +552,6 @@ fn find_first_valid_brace(text: &str) -> Option<(usize, usize, i32)> {
 /// Index just past the matching close brace of the ${ at `start` (which
 /// points at the $). Tracks brace nesting while staying inside quoted
 /// spans, mirroring subst.c extract_dollar_brace_string's search.
-        }
-    }
 fn skip_dollar_brace_body(bytes: &[u8], start: usize) -> usize {
     let mut i = start + 2;
     let mut depth = 1usize;
@@ -839,8 +837,6 @@ enum DoubleQuotedScan {
 /// their own unit — inside the double-quoted content a single quote is
 /// ordinary data (subst.c:11882-11886) but `$`/`(`, `${` and backquote
 /// expansions are live.
-        }
-    }
 fn double_quoted_unclosed_backquote(bytes: &[u8], open: usize) -> DoubleQuotedScan {
     let mut i = open;
     while i < bytes.len() {
@@ -864,7 +860,6 @@ fn double_quoted_unclosed_backquote(bytes: &[u8], open: usize) -> DoubleQuotedSc
     DoubleQuotedScan::Unclosed
 }
 
-    }
 fn split_brace_commas(s: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut depth = 0u32;
@@ -966,7 +961,6 @@ fn split_brace_commas(s: &str) -> Vec<&str> {
 }
 
 #[cfg(test)]
-    }
 fn expand_range(s: &str) -> Option<Vec<String>> {
     expand_range_tagged(s)
         .map(|products| products.into_iter().map(|product| product.text).collect())
@@ -1097,7 +1091,6 @@ mod dollar_probe_tests {
     use super::expand_braces;
 
     #[test]
-    }
     fn dollar_body_splits_like_gnu() {
         assert_eq!(expand_braces("foo{bar,${a}.}"), vec!["foobar", "foo${a}."]);
         assert_eq!(expand_braces("${a}{x,y}"), vec!["${a}x", "${a}y"]);
@@ -1213,7 +1206,6 @@ mod tests {
     /// quoting had made literal and downstream remove_shell_quotes ate the
     /// word's data backslashes (`'a\nb${VAR}c'` -> `anb${VAR}c`).
     #[test]
-    }
     fn data_dollar_carrier_opens_a_parameter_body_not_a_brace_group() {
         let cooked_single_quoted = "a\\nb\u{1f}{VAR}c";
         assert_eq!(
@@ -1246,7 +1238,6 @@ mod tests {
     /// span still expands — `a=('X{16,}Y')` is one literal element and
     /// `a=('a'{1,2})` is two.
     #[test]
-    }
     fn hoisted_squote_carrier_span_is_opaque_to_braces() {
         const SQ: char = crate::executor::markers::ASSIGN_HOISTED_SQUOTE;
         let quoted = format!("{SQ}X{{16,}}Y{SQ}");

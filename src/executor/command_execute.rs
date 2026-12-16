@@ -59,8 +59,6 @@ struct ThisCommandNameGuard {
 }
 
 impl Drop for ThisCommandNameGuard {
-        }
-    }
     fn drop(&mut self) {
         *self.slot.borrow_mut() = None;
     }
@@ -2997,7 +2995,6 @@ mod per_command_cache_equiv_tests {
     }
 
     #[test]
-    }
     fn cached_command_text_matches_uncached_and_resets_on_clone() {
         let tokens = crate::lexer::tokenize("echo hello world");
         let ast = crate::parser::parse(&tokens);

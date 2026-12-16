@@ -193,4 +193,3 @@ fn is_shell_name(name: &str) -> bool {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
-}

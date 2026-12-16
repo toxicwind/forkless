@@ -348,11 +348,6 @@ impl Executor {
         None
     }
 
-                    }
-                }
-            }
-        }
-    }
     fn execute_bare_colon_command(&mut self, cmd: &CommandNode) -> Result<(), ExecuteError> {
         self.note_simple_command_dispatch(":");
         self.note_builtin_dispatch(Self::builtin_dispatch_class(":"));
@@ -3812,13 +3807,6 @@ impl Executor {
     /// on the raw word text by raw_empty_word_keeps_field (quoted_dollar_at
     /// / had_quoted_null / PARTIALLY_QUOTED). Synthetic words without raw
     /// metadata fall back to the cooked-word null-removal rule.
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn empty_expanded_word_keeps_field(
         &self,
         cmd: &CommandNode,
@@ -4752,12 +4740,6 @@ impl Executor {
     /// literal, `'` is an ordinary character, `\` only escapes the
     /// dquote set, and expansions do not split — so expand it as the
     /// body of a double-quoted span (subst.c:11950-11980).
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn expand_alternate_run(&mut self, piece: &str, quoted_outer: bool) -> Vec<String> {
         if !quoted_outer {
             return self.expand_alternate_piece(piece);
@@ -5001,8 +4983,6 @@ impl Executor {
     }
 
     /// The element list an unquoted rhs list-expansion token contributes.
-        }
-    }
     fn alternate_list_fields(&mut self, token: &str, ifs_chars: &str, quoted: bool) -> Vec<String> {
         let ifs_first = ifs_chars.chars().next().unwrap_or(' ').to_string();
         match token {
@@ -5802,5 +5782,3 @@ impl Executor {
 #[cfg(test)]
 #[path = "../command_prepare_tests.rs"]
 mod command_word_materialization_tests;
-}
-}

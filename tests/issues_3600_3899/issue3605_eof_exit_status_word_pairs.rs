@@ -103,4 +103,3 @@ fn unclosed_quote_after_comsub_exits_two() {
         "{stderr:?}"
     );
 }
-}

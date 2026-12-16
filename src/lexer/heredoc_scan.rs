@@ -223,9 +223,6 @@ pub(super) fn scan_heredoc_header_facts(
 /// fifth an open substitution introducer on the header line, so the
 /// top-level variant can refuse to decide those shapes.
 #[allow(clippy::type_complexity)]
-            }
-        }
-    }
 fn skip_heredoc_in_chars_core(
     chars: &[char],
     start: usize,
@@ -498,6 +495,4 @@ pub(crate) fn dequote_heredoc_delimiter(raw: &str) -> String {
         }
     }
     out
-}
-}
 }

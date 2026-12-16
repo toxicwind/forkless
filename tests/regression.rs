@@ -116,7 +116,6 @@ fn run_golden_fixture(name: &str, timeout_secs: u64, corpus: &[&str]) {
 macro_rules! golden_fixture {
     ($fn_name:ident => $name:literal, timeout $secs:literal, corpus [$($rel:literal),*]) => {
         #[test]
-    }
         fn $fn_name() {
             run_golden_fixture($name, $secs, &[$($rel),*]);
         }

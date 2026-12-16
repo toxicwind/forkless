@@ -376,9 +376,6 @@ pub(super) fn push_unclosed_paren_error(
 /// compoundcmd_lineno stack (parse.y:344-358): `(` `{` if for while until
 /// select case push; their closers pop only a matching top, so a `)` inside
 /// an unclosed `case` pattern list never pops a subshell.
-            }
-        }
-    }
 fn innermost_unclosed_compound(region: &[Token]) -> Option<(String, usize)> {
     let mut stack: Vec<(&'static str, usize)> = Vec::new();
     for token in region {
@@ -557,19 +554,6 @@ pub(in crate::parser) fn unclosed_paren_eof_node(
 /// consumed before the failed fetch — parse.y:2504's per-line bump plus
 /// the final exhaustion read — so the last consumed line is the max over
 /// all three stamps.
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn token_last_consumed_line(token: &Token) -> usize {
     token
         .position
@@ -1400,11 +1384,4 @@ pub(super) fn compound_eof_error_node(
         );
     }
     command
-}
-}
-}
-}
-}
-}
-}
 }

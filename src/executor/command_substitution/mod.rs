@@ -216,7 +216,6 @@ pub(in crate::executor) fn parse_procsub_body(
 
 /// The RUBASH_DBG_TRAP debug switch is fixed for the process lifetime, so
 /// read it once (same contract as trace_stdio_write's cached switch).
-    }
 fn dbg_trap_enabled() -> bool {
     static DBG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *DBG.get_or_init(|| std::env::var_os("RUBASH_DBG_TRAP").is_some())
@@ -232,7 +231,6 @@ impl Executor {
     /// The single-command substitution shortcuts expand the raw words
     /// directly, so splice brace-expansion results in place, preserving the
     /// parent word's quote flag for the remaining per-word passes.
-    }
     fn brace_expanded_substitution_args(
         &self,
         words: &[String],
@@ -291,7 +289,6 @@ impl Executor {
         expanded_args
     }
 
-    }
     fn expand_protected_tilde(&self, word: &str, was_quoted: Option<bool>) -> String {
         let expanded = if was_quoted == Some(true) && word.starts_with('~') {
             self.expand_word(&format!(

@@ -444,8 +444,6 @@ pub(super) fn command_body_delimiter_metadata(
     }
 }
 
-        }
-    }
 fn synthetic_delimiter_metadata(delimiter: &str) -> Box<WordMetadata> {
     Box::new(build_word_metadata(0, delimiter, delimiter))
 }
@@ -521,7 +519,6 @@ fn for_brace_body_start(tokens: &[Token], index: usize) -> bool {
     })
 }
 
-    }
 fn parse_for_brace_body(
     tokens: &[Token],
     index: usize,
@@ -558,6 +555,4 @@ fn parse_for_brace_body(
         parse_for_body_commands(&tokens[index + 1..i], source, source_line_offset),
         i + 1,
     ))
-}
-}
 }

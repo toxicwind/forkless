@@ -622,8 +622,6 @@ impl Executor {
             .unwrap_or_default()
     }
 
-        }
-    }
     fn expand_marked_or_special_word(&self, word: &str) -> Option<String> {
         if let Some(word) = word.strip_prefix(crate::executor::markers::QUOTED_WORD_PREFIX) {
             return Some(self.expand_embedded_parameters(word));
@@ -725,7 +723,6 @@ impl Executor {
         })
     }
 
-    }
     fn expand_plain_assignment_word(&self, name: &str, value: &str) -> String {
         let quoted = value.starts_with(tilde_expand::QUOTED_ASSIGNMENT_VALUE);
         let value = tilde_expand::strip_assignment_quote_marker(value);
@@ -1180,7 +1177,6 @@ impl DeclareAssocHintGuard {
 }
 
 impl Drop for DeclareAssocHintGuard {
-    }
     fn drop(&mut self) {
         DECLARE_ASSOC_HINT.with(|slot| {
             *slot.borrow_mut() = std::mem::take(&mut self.previous);
@@ -1347,7 +1343,6 @@ impl PendingDiagnosticWordGuard {
     /// a here-document body (redir.c:348 heredoc_expand -> expand_string)
     /// or a prompt string (parse.y:6689 expand_prompt_string) — whose
     /// `$(` spans the diagnostic cites raw (rubash#3543).
-    }
     fn new(word: &str, runtime_text: bool) -> Self {
         let previous = PENDING_DIAGNOSTIC_WORD.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -1570,10 +1565,6 @@ pub(in crate::executor) fn bad_substitution_display(word: &str, runtime_text: bo
 
 /// GNU `sh_single_quote` (`parse.y:5572`): wrap `text` in single quotes,
 /// escaping each embedded `'` as `'\''`.
-                }
-            }
-        }
-    }
 fn sh_single_quote_for_diag(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('\'');
@@ -1900,8 +1891,6 @@ pub(in crate::executor) fn extract_double_quoted_diagnostic_segment(
     out
 }
 
-        }
-    }
 fn normalize_top_level_dollar_brace_for_diag(span: &str) -> String {
     let bytes = span.as_bytes();
     let mut out = String::with_capacity(span.len());
@@ -2207,7 +2196,6 @@ pub(in crate::executor) fn bad_substitution_diagnostic_word_from_raw(
 /// `}` ends the scan the same way in GNU's charlist.
 const BRACE_NAME_TERMINATORS: &[u8] = b"#%^,~:-=?+/@}";
 
-    }
 fn brace_name_terminator(byte: u8) -> bool {
     BRACE_NAME_TERMINATORS.contains(&byte)
 }

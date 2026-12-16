@@ -886,10 +886,6 @@ impl Executor {
     /// Splice current-shell `${ ...; }` / `${| ...; }` substitution values
     /// into an arithmetic expression before evaluation (subst.c: the
     /// expression undergoes normal expansion first).
-                }
-            }
-        }
-    }
     fn route_current_shell_substitutions(&mut self, expression: &str) -> String {
         if !expression.contains("${") {
             return expression.to_string();
@@ -954,9 +950,6 @@ impl Executor {
     /// where the skipped dynamic context, EXP_EXPANDED marker or write log
     /// are observable. Whitelist admission only: doubt returns false and
     /// the caller runs the full ticket.
-            }
-        }
-    }
     fn fast_arith_ticket_state_ok(&self, expression: &str) -> bool {
         if !ARITH_WRITES.with(|log| log.borrow().is_empty()) {
             return false;
@@ -2024,8 +2017,6 @@ impl Executor {
     /// recursion at expr.c:1241) onto the same flags + diagnostic line
     /// the entry-level scan produces, so the command reporters abort
     /// with 127 exactly as for a scanned name.
-        }
-    }
     fn report_arithmetic_unbound_variable_error(
         &mut self,
         category: Option<ArithmeticErrorCategory>,
@@ -2295,7 +2286,6 @@ impl Executor {
         self.expand_arith_indexed_subscripts_in(expression, unquoted)
     }
 
-    }
     fn expand_arith_indexed_subscripts_in(&mut self, expression: &str, unquoted: bool) -> String {
         let bytes = expression.as_bytes();
         let mut output = String::with_capacity(expression.len());
@@ -2423,7 +2413,6 @@ impl Executor {
     /// assignment path owns the faithful `expand_subscript_string`; this
     /// path keeps its own one-round word expansion until the `(( ))` body
     /// reaches the evaluator unescaped.
-    }
     fn expand_assoc_subscript_once(
         &mut self,
         raw: &str,
@@ -3501,7 +3490,6 @@ fn mask_arith_subscript_single_quoted_spans(expression: &str) -> String {
 /// reads survive), and nested `$(...)` / `` `...` `` / `$'...'` spans
 /// keep their own quoting rules. A nested `${...}` inherits the same
 /// unquoted context, so the walk recurses into it.
-    }
 fn mask_unquoted_context_spans(bytes: &[u8], masked: &mut [u8], start: usize, end: usize) {
     let mut index = start;
     while index < end {
@@ -3564,8 +3552,6 @@ fn mask_unquoted_context_spans(bytes: &[u8], masked: &mut [u8], start: usize, en
 /// GNU's expansion walks, so first-wins recording is correct).
 /// `let` operands must NOT use this: they arrive already expanded
 /// (EXP_EXPANDED), so a `$name` there is evalexp data, not a read.
-        }
-    }
 fn first_unbound_dollar_read_arith(
     expression: &str,
     env_vars: &crate::shell::var_table::VarTable,
@@ -4120,10 +4106,6 @@ pub(crate) fn decode_arithmetic_assoc_key(text: &str) -> Option<String> {
 /// quotes as bare used to short-circuit the whole evaluation here, and the
 /// caller's text heuristics then framed the diagnostic on the OUTER
 /// expression (`((: a['k'] : ... (error token is \"'k'] \")`).
-                }
-            }
-        }
-    }
 fn has_bare_single_quote(expression: &str, _env_vars: &crate::shell::var_table::VarTable) -> bool {
     let bytes = expression.as_bytes();
     let mut index = 0usize;
@@ -4605,7 +4587,6 @@ enum ArithmeticLiteralError {
 }
 
 impl ArithmeticLiteralError {
-    }
     fn message(self) -> &'static str {
         match self {
             Self::InvalidBase => "invalid arithmetic base",

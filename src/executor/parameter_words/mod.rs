@@ -69,7 +69,6 @@ fn secondary_assignment_texts(inner: &str) -> Vec<&str> {
     // operator split is tried and the shortest left-hand side wins
     // (string_extract, subst.c:9805, stops at the first operator
     // character outside a subscript).
-    }
     fn shorter<'a>(current: &'a str, candidate: &'a str) -> &'a str {
         if candidate.len() < current.len() {
             candidate
@@ -259,7 +258,6 @@ pub(in crate::executor) fn word_has_assignment_fragment(word: &str) -> bool {
 /// word expands only when its operator selects it, subst.c:7663
 /// parameter_brace_expand_word) and recurred at every nesting level,
 /// multiplying the inner expansion into the rubash#1953 exponential.
-    }
 fn parameter_assignment_target_form(name: &str) -> bool {
     let bare = name.strip_prefix('!').unwrap_or(name);
     if is_shell_name(bare) {
@@ -362,7 +360,6 @@ fn fragment_references_var(inner: &str, var: &str) -> bool {
 /// cover these fragments exactly like a textual `$IFS` read
 /// (dollar-star7.sub: `${*}${IFS=}${*}${IFS:=-}"${*}"` — the first `${*}`
 /// renders under the unset IFS, the second under the set-null IFS).
-    }
 fn fragment_depends_on_ifs(inner: &str) -> bool {
     // `${*}`/`${@}` subjects (after a `!` indirection prefix) join and
     // protect elements on the live IFS. `${#*}`/`${#@}` are COUNTS — the
@@ -487,8 +484,6 @@ impl Executor {
     /// and IFS is set-but-null, `expand_no_split_dollar_star` is cleared so
     /// `${x:-$*}` takes the interp-888 `' '`-join instead of inheriting an
     /// enclosing conditional/pattern no-split flag.
-        }
-    }
     fn expand_unquoted_operator_rhs_mut(&mut self, word: &str) -> String {
         let assign_rhs = self.inside_assignment_rhs.get()
             || super::expand_braced_replacement::ASSIGNMENT_RHS.with(|f| f.get());
@@ -2097,10 +2092,6 @@ impl Executor {
     /// error.c report_error) BEFORE the EX_BADUSAGE write, and
     /// report_error's errexit branch exit_shells with that earlier value
     /// (rubash#1542), so the consumer needs it snapshotted here.
-                }
-            }
-        }
-    }
     fn latch_parameter_assignment_failure(&self, prev_status: i32) {
         if !self.parameter_assignment_failure.replace(true) {
             self.parameter_assignment_failure_prev_status
@@ -2174,7 +2165,6 @@ impl Executor {
         }
     }
 
-    }
     fn apply_parameter_assignment_expansion_with_context(
         &mut self,
         inner: &str,
@@ -2433,10 +2423,6 @@ mod scanner_tests {
     }
 
     #[test]
-                }
-            }
-        }
-    }
     fn final_assignment_freezes_only_earlier_reads_with_a_literal_suffix() {
         let mut executor = crate::executor::Executor::new();
         executor.set_env("NIU_PREFIX", "");
@@ -2460,7 +2446,6 @@ mod scanner_tests {
     // `$(...)` body left in_double stuck true and its closing `)`
     // was swallowed — a fragment after the comsub read as inside_cs.
     #[test]
-    }
     fn cs_closes_after_quoted_span_in_comsub() {
         let word = "$(echo \"${v=x}\") ${w=y}";
         let after = word.find("${w").unwrap();
@@ -2470,7 +2455,6 @@ mod scanner_tests {
     }
 
     #[test]
-    }
     fn cs_span_in_quoted_word() {
         let word = format!(
             "{}{}",
@@ -2484,7 +2468,6 @@ mod scanner_tests {
     }
 
     #[test]
-    }
     fn direct_dquote_body() {
         let word = format!(
             "{}{}",
@@ -2498,7 +2481,6 @@ mod scanner_tests {
     }
 
     #[test]
-    }
     fn cs_closes_and_next_body_is_outer() {
         let word = format!(
             "{}{}",
@@ -2516,7 +2498,6 @@ mod scanner_tests {
     // FORK_PROCSUB), so a `${v=...}` inside one is not a top-level
     // fragment of the enclosing word — same as `$(...)`.
     #[test]
-    }
     fn procsub_span_in_plain_word() {
         let word = "<(echo \"${v=leak}\" >/dev/null) ${w=x}";
         let leak = word.find("${v").unwrap();
@@ -2528,8 +2509,6 @@ mod scanner_tests {
     }
 
     #[test]
-        }
-    }
     fn procsub_output_span_in_plain_word() {
         let word = ">(tee \"${v=leak}\" >/dev/null) ${w=x}";
         let leak = word.find("${v").unwrap();
@@ -2541,8 +2520,6 @@ mod scanner_tests {
     }
 
     #[test]
-        }
-    }
     fn procsub_nested_in_comsub() {
         let word = "$(cat <(echo \"${v=leak}\")) ${w=x}";
         let leak = word.find("${v").unwrap();
@@ -2559,8 +2536,6 @@ mod secondary_assignment_tests {
     use super::*;
 
     #[test]
-        }
-    }
     fn only_eager_nested_targets_are_collected() {
         // GNU subst.c:10346-10438 expands a default word only if selected.
         for text in [

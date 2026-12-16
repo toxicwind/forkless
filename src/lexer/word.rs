@@ -761,7 +761,6 @@ impl<'a> Lexer<'a> {
     /// and EVERY other character — spaces, `(` and `)` included — is span
     /// data. An unterminated scan runs to end of input (its own `]' EOF
     /// diagnostic family owns that case, skip::unclosed_array_subscript_*).
-    }
     fn skip_compound_element_subscript(&mut self) {
         let mut depth = 1usize;
         while let Some(c) = self.advance() {
@@ -976,7 +975,6 @@ impl<'a> Lexer<'a> {
         close.and_then(|offset| rest.get(offset + 1..))
     }
 
-    }
     fn looks_like_array_element_assignment(&self) -> bool {
         // GNU parse.y:5653 token_is_assignment: both `=` and `+=` make
         // the word an assignment.

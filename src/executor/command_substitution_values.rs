@@ -1325,8 +1325,6 @@ impl Executor {
     /// and its buffered routing — not a live handle — owns fd 2 there).
     /// Only then does `Stdio::inherit()` name exactly the object GNU's
     /// substitution fork leaves on the child's fd 2 (subst.c:7143).
-        }
-    }
     fn command_substitution_stderr_is_process_stderr(&self) -> bool {
         !self.fd_table.is_closed(2)
             && self.stderr_capture.is_none()

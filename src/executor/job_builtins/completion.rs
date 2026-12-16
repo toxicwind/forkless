@@ -1169,7 +1169,6 @@ impl CompgenWordlistScanner<'_> {
         (piece, quoted)
     }
 
-    }
     fn push_bump(&mut self, piece: &mut String) {
         if let Some(ch) = self.bump() {
             piece.push(ch);
@@ -1228,7 +1227,6 @@ impl CompgenWordlistScanner<'_> {
         }
     }
 
-    }
     fn backquote_span(&mut self, piece: &mut String) {
         piece.push(self.bump().unwrap_or('`'));
         while let Some(c) = self.peek() {
@@ -1282,7 +1280,6 @@ impl CompgenWordlistScanner<'_> {
         }
     }
 
-    }
     fn dollar_brace_span(&mut self, piece: &mut String) {
         piece.push(self.bump().unwrap_or('$'));
         piece.push(self.bump().unwrap_or('{'));
@@ -1328,7 +1325,6 @@ impl CompgenWordlistScanner<'_> {
 /// fd 1/2, and input-side kinds name fd 0; neither installs a stdio
 /// frame in GNU either (do_redirections binds exactly the listed
 /// descriptors).
-    }
 fn compgen_stdio_redirected(cmd: &CommandNode) -> bool {
     use crate::parser::RedirectKind;
     cmd.redirects.iter().any(|redirect| {
@@ -1346,5 +1342,4 @@ fn compgen_stdio_redirected(cmd: &CommandNode) -> bool {
             _ => false,
         }
     })
-}
 }

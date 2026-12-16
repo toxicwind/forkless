@@ -607,4 +607,3 @@ fn skip_raw_command_substitution_does_not_skip_closer_after_quote_or_backtick() 
         "$(echo `true`)\"\""
     )));
 }
-}

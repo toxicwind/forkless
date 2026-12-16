@@ -877,7 +877,6 @@ fn parse_bre_atoms(
     Some((atoms, index))
 }
 
-    }
 fn atoms_to_pieces(atoms: &[BreAtom]) -> Vec<BrePiece> {
     let mut pieces = Vec::new();
     for atom in atoms {
@@ -1228,5 +1227,4 @@ fn split_unquoted_token<'a>(source: &'a str, token: &str) -> Option<(&'a str, &'
     }
 
     None
-}
 }

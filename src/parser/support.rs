@@ -1437,7 +1437,3 @@ pub(super) fn empty_compound_body_error_node(
 pub(super) fn is_quoted_function_name(name: &str, name_raw: &str) -> bool {
     !name_raw.is_empty() && name_raw != name
 }
-}
-}
-}
-}

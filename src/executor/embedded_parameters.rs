@@ -146,7 +146,6 @@ impl Executor {
         self.expand_embedded_parameters_compound_inner(word)
     }
 
-    }
     fn expand_embedded_parameters_compound_inner(&self, word: &str) -> String {
         let depth = EXPAND_DEPTH.with(|d| d.get());
         if depth >= MAX_EXPAND_DEPTH {
@@ -2163,13 +2162,6 @@ impl Executor {
     }
 }
 
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn decode_backtick_substitution_source(source: &str) -> String {
     source
         .replace(crate::executor::markers::DATA_BACKTICK, "`")
@@ -2240,5 +2232,4 @@ fn update_command_substitution_case_depth(
         _ => {}
     }
     word.clear();
-}
 }

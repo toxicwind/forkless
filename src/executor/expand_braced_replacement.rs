@@ -982,9 +982,6 @@ fn dollar_expression_end(chars: &[char], start: usize) -> usize {
 
 /// End index of a `${...}` body opened at `open` (the `{`), honoring
 /// quotes, backslash escapes, and nested `${` depth.
-            }
-        }
-    }
 fn braced_replacement_body_end(chars: &[char], open: usize) -> usize {
     let mut depth = 1usize;
     let mut index = open + 1;
@@ -1173,5 +1170,4 @@ fn strip_escape_pairs(text: &str) -> String {
         out.push(ch);
     }
     out
-}
 }

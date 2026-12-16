@@ -1931,7 +1931,6 @@ mod background_wrapper_handshake_tests {
 
     struct RoleGuard;
     impl RoleGuard {
-    }
         fn new() -> Self {
             Self
         }

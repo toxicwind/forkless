@@ -134,7 +134,6 @@ fn eval_reports_stray_brace_after_redirect() {
 }
 
 #[test]
-    }
 fn eval_reports_unclosed_dollar_brace_eof() {
     let (stdout, stderr, code) = run_rubash(&[
         "-c",

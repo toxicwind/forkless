@@ -4052,7 +4052,6 @@ impl Executor {
     ) -> (Vec<(String, String)>, Option<PathBuf>) {
         const RESPAWN_ENV_ENTRY_LIMIT: usize = 8192;
         const RESPAWN_ENV_TOTAL_LIMIT: usize = 1 << 20;
-    }
         fn entry_size(entry: &(String, String)) -> usize {
             // key + '=' + value + NUL, as execve accounts it.
             entry.0.len() + entry.1.len() + 2

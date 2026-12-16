@@ -1591,7 +1591,6 @@ enum VariableKind {
 /// (_rl_stricmp), so `set BELL-STYLE …` finds `bell-style`; the
 /// caller reports the name as typed but stores under the canonical
 /// table name returned here (rubash#2871).
-    }
 fn variable_kind(name: &str) -> Option<(&'static str, VariableKind)> {
     READLINE_VARIABLE_DEFAULTS
         .iter()
@@ -2547,5 +2546,4 @@ pub fn parse_old_style_binding(arg: &str) -> OldStyleSpec {
             name: funname.to_string(),
         },
     })
-}
 }

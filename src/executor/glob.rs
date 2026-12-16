@@ -342,8 +342,6 @@ pub(crate) fn compgen_globpat_expand_word<S: BuildHasher>(
     pathname_expand_word_gated(word, env_vars, cwd, true, open_fds)
 }
 
-        }
-    }
 fn pathname_expand_word_gated<S: BuildHasher>(
     word: &str,
     env_vars: &std::collections::HashMap<String, String, S>,
@@ -2715,7 +2713,6 @@ mod tests {
     /// empty when no fds are fed (the pre-fix behavior every
     /// fd-less caller keeps).
     #[test]
-    }
     fn issue1147_compgen_fd_dir_enumerates_fed_fds() {
         if cfg!(windows) {
             let env = std::collections::HashMap::new();

@@ -860,8 +860,6 @@ pub(in crate::executor) fn for_word_has_unquoted_expansion(word: &str, raw: Opti
     word_has_unquoted_parameter_expansion(source) || word_has_unquoted_command_substitution(source)
 }
 
-        }
-    }
 fn word_has_unquoted_parameter_expansion(word: &str) -> bool {
     let mut single = false;
     let mut double = false;
@@ -973,7 +971,6 @@ pub(in crate::executor) fn record_fastpath_command_resolution(
     }
 }
 
-    }
 fn windows_native_to_slash_drive_display(path: &str) -> String {
     if path.len() >= 3 && path.as_bytes()[1] == b':' && path.as_bytes()[2] == b'/' {
         let drive = (path.as_bytes()[0] as char).to_ascii_lowercase();
@@ -1646,7 +1643,6 @@ mod command_substitution_payload_tests {
     use crate::executor::markers::{COMSUB_PAYLOAD_SENTINEL, LITERAL_CHAR_ESCAPE};
 
     #[test]
-    }
     fn decodes_c0_payload_without_utf8_loss() {
         assert_eq!(
             decode_command_substitution_payload(&format!("a{}15;b", COMSUB_PAYLOAD_SENTINEL)),

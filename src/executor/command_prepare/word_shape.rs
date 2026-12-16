@@ -534,9 +534,6 @@ pub(in crate::executor) fn raw_word_suppresses_pathname_expansion(
 /// `command set --` result). Expansions inside `"..."` are quoted and do
 /// not count; `$'...'` is a literal span, not an expansion; `\$` is a
 /// literal dollar.
-            }
-        }
-    }
 fn raw_has_unquoted_expansion(raw: &str) -> bool {
     let chars: Vec<char> = raw.chars().collect();
     let mut index = 0usize;
@@ -630,7 +627,6 @@ fn raw_has_unquoted_expansion(raw: &str) -> bool {
 /// narrower than the mispredicted glob. Words whose quoted spans
 /// carry no metacharacters — the modernish shape, quoted directory
 /// plus expansion pattern — are unaffected.
-    }
 fn raw_has_quoted_glob_chars(raw: &str) -> bool {
     let chars: Vec<char> = raw.chars().collect();
     let mut index = 0usize;
@@ -731,9 +727,6 @@ fn raw_has_quoted_glob_chars(raw: &str) -> bool {
 /// Bytes that can follow an unquoted `$` to open an expansion: a name
 /// start, a digit or special parameter, or a `${`/`$(`/`$((` introducer.
 /// Anything else (notably end-of-word and whitespace) leaves `$` literal.
-            }
-        }
-    }
 fn is_unquoted_expansion_start(ch: char) -> bool {
     matches!(
         ch,
@@ -746,7 +739,6 @@ fn is_unquoted_expansion_start(ch: char) -> bool {
 /// (`@(`, `!(`, `+(`, `*(`, `?(`) outside any quoting span. Mirrors the
 /// lexer's PATTERN_CHAR check (parse.y:5466: the operator must be unquoted
 /// for read_token_word to consume `(` as pattern-group text).
-    }
 fn raw_has_unquoted_extglob_operator(raw: &str) -> bool {
     let chars: Vec<char> = raw.chars().collect();
     let mut index = 0usize;
@@ -1086,9 +1078,6 @@ pub(in crate::executor) fn raw_empty_word_keeps_field(raw: &str, executor: &Exec
 /// A `$@` nested inside a `${...}` operand (`"${foo=$@}"`) is NOT at word
 /// level — its list merges into the braced result, not the word's
 /// pieces — so it does not count.
-            }
-        }
-    }
 fn quoted_span_at_list(content: &str, executor: &Executor) -> Option<bool> {
     let chars: Vec<char> = content.chars().collect();
     let mut index = 0usize;
@@ -1171,7 +1160,6 @@ enum AtOperator {
     Scalar,
 }
 
-    }
 fn at_operator_kind(rest: &str) -> AtOperator {
     let first = rest.chars().next();
     if first == Some(':') {
@@ -1379,6 +1367,4 @@ pub(super) fn raw_word_is_partially_quoted(raw: Option<&str>) -> bool {
         index += 1;
     }
     false
-}
-}
 }

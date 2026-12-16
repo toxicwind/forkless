@@ -219,7 +219,6 @@ pub(crate) fn cook_double_quoted_segment(body: &str) -> String {
 /// parse_matched_pair runs; the executor's
 /// skip_braced_case_pattern_unit is its twin). Returns the index OF the
 /// closing character.
-    }
 fn skip_braced_unit_quotes(chars: &[char], open: usize, closer: char) -> Option<usize> {
     let mut depth = 0usize;
     let mut index = open;
@@ -1084,7 +1083,6 @@ fn dquote_segment_end_chars(chars: &[char], start: usize) -> usize {
 /// evaluator as the corrupted token `1\u{11}+1` (rubash#2375). An
 /// unterminated span copies to the end of input (the EOF verdict
 /// machinery owns that diagnostic).
-    }
 fn copy_dollar_bracket_verbatim_cursor<'a>(out: &mut String, rest: &'a str) -> &'a str {
     match dollar_bracket_body_end(rest.as_bytes(), 2) {
         Some(end) => {
@@ -1517,7 +1515,6 @@ fn copy_dollar_paren_body_raw_cursor<'a>(out: &mut String, rest: &'a str) -> &'a
 }
 
 /// Cursor form of `copy_single_quoted_raw`: copy through the closing `'`.
-    }
 fn copy_single_quoted_raw_cursor(out: &mut String, rest: &str) -> usize {
     let bytes = rest.as_bytes();
     match bytes.iter().position(|&b| b == b'\'') {
@@ -1881,7 +1878,6 @@ fn double_quote_span_end(chars: &[char], start: usize) -> Option<usize> {
 
 /// The index just past the `}` matching the `${` at `chars[start]`,
 /// skipping quoted spans and nested units as indivisible.
-    }
 fn braced_unit_end(chars: &[char], start: usize) -> Option<usize> {
     let mut i = start + 2;
     let mut depth = 1usize;
@@ -2198,7 +2194,6 @@ fn extquote_off_braced_rewrite(text: &str, outer_double_quote: bool) -> Option<(
 /// Cursor form of `copy_braced_parameter_inner` (rest at the `$`). The
 /// `${...}` unit is copied verbatim; only the consumption accounting changes
 /// (bytes consumed instead of chars counted).
-    }
 fn copy_braced_parameter_inner_cursor<'a>(
     out: &mut String,
     rest: &'a str,
@@ -2264,13 +2259,6 @@ fn copy_braced_parameter_inner_cursor<'a>(
 }
 
 /// Cursor form of `copy_braced_parameter_with_ansi_c` (rest at the `{`).
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn copy_braced_parameter_with_ansi_c_cursor<'a>(out: &mut String, rest: &'a str) -> &'a str {
     out.push('{');
     let bytes = rest.as_bytes();
@@ -2658,11 +2646,6 @@ pub(super) fn normalize_backtick_command_substitution(raw: &str) -> String {
     out
 }
 
-                    }
-                }
-            }
-        }
-    }
 fn remove_double_quoted_into(
     out: &mut String,
     chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
@@ -2794,7 +2777,6 @@ fn remove_double_quoted_into(
     segment_cut
 }
 
-    }
 fn copy_dollar_paren_substitution(
     out: &mut String,
     chars: &mut std::iter::Peekable<std::str::Chars<'_>>,
@@ -3296,8 +3278,6 @@ fn copy_dollar_paren_body_raw(
     }
 }
 
-        }
-    }
 fn copy_backtick_raw(out: &mut String, chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     copy_backtick_body_preserving_syntax(out, chars);
 }
@@ -3356,7 +3336,6 @@ mod tests {
     use super::*;
 
     #[test]
-    }
     fn preserves_single_quotes_inside_double_quoted_parameter_word() {
         assert_eq!(remove_shell_quotes("\"${IFS+'}'z}\""), "${IFS+'}'z}");
     }

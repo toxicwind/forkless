@@ -844,7 +844,6 @@ struct Fold {
 }
 
 impl Default for Fold {
-    }
     fn default() -> Self {
         Fold {
             expect_command: true,
@@ -853,6 +852,7 @@ impl Default for Fold {
             time_prefix: false,
             for_phase: ForPhase::None,
             case_stack: Vec::new(),
+        }
     }
 }
 
@@ -1084,6 +1084,7 @@ impl Fold {
             (true, role)
         } else {
             (false, TokenRole::Plain)
+        }
     }
 }
 
@@ -1094,6 +1095,7 @@ impl Fold {
 /// inside it.
 struct Walker<'a> {
     view: &'a mut SyntaxView,
+}
 
 impl Walker<'_> {
     fn record(&mut self, node: &CommandNode, stoppable: bool, detached: bool) {
@@ -1101,6 +1103,9 @@ impl Walker<'_> {
             self.view.command_lines.insert(line);
             if stoppable && !detached {
                 self.view.stoppable_lines.insert(line);
+            }
+        }
+    }
 
     fn walk_list(&mut self, nodes: &[CommandNode], detached: bool) {
         for node in nodes {
@@ -1281,7 +1286,6 @@ fn node_line(node: &CommandNode) -> Option<u32> {
 mod tests {
     use super::{LineClass, SyntaxView};
 
-    }
     fn view_of(source: &str) -> SyntaxView {
         let tokens = crate::lexer::tokenize(source);
         let ast = crate::parser::parse(&tokens);

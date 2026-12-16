@@ -2995,7 +2995,6 @@ mod tests {
     fn seedjob_spawn_tree_kill_reaches_grandchild() {
         use std::time::{Duration, Instant};
 
-    }
         fn pid_alive(pid: u32) -> bool {
             use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess};
             const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;

@@ -1157,7 +1157,6 @@ impl Executor {
     /// fires for a command killed by its redirection) and lets errexit act
     /// on the fresh status — the same contract the main dispatch's IoError
     /// arm applies to the loop/if wrappers. The command is NOT re-dispatched.
-    }
     fn finish_brace_redirect_failure(
         &mut self,
         command: &CommandNode,
@@ -11435,7 +11434,6 @@ mod inline_tr_tests {
     use super::*;
 
     #[test]
-    }
     fn builtin_decline_never_vetoes_pipeline_standins() {
         // O3 (rubash#2026-12-13 fork-bomb incident): standin faces
         // (head/wc/yes) route as builtins by design, yet must be

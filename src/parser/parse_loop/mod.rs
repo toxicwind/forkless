@@ -1787,11 +1787,6 @@ fn try_parse_compound_start(tokens: &[Token], i: usize, state: &mut ParseState) 
     None
 }
 
-                    }
-                }
-            }
-        }
-    }
 fn command_allows_compound_start(command: &CommandNode) -> bool {
     command_is_empty(command) || command_is_pending_inversion(command)
 }
@@ -1851,7 +1846,6 @@ pub(super) fn command_is_pending_inversion(command: &CommandNode) -> bool {
     command_is_empty(&without_inversion)
 }
 
-    }
 fn push_compound_command(state: &mut ParseState, mut command: CommandNode) {
     let prefix = std::mem::take(&mut state.current_cmd);
     if command_is_pending_inversion(&prefix) {
@@ -2018,5 +2012,4 @@ pub(super) fn parse_time_prefixed_compound_command(
 pub(super) fn source_line_by_number(text: &str, line: usize) -> Option<String> {
     let line = line.checked_sub(1)?;
     text.lines().nth(line).map(str::to_string)
-}
 }

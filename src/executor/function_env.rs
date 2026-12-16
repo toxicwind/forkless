@@ -182,11 +182,6 @@ pub(in crate::executor) fn classify_exported_function_value(
 /// Lines are converted to GNU's string-input numbering: the
 /// definition's first line is line 0 where the synthetic text counts
 /// it as line 1.
-                    }
-                }
-            }
-        }
-    }
 fn import_parse_diagnostics(cmd: &CommandNode, synthetic: &str) -> Vec<(usize, String)> {
     let gnu_line = |line: usize| line.saturating_sub(1);
     // The offending-line echo shares the diagnostic's GNU line number
@@ -355,5 +350,4 @@ pub(in crate::executor) fn export_args_request_functions(args: &[String]) -> boo
 
 pub(in crate::executor) fn readonly_args_request_functions(args: &[String]) -> bool {
     setattr_args_request_functions("readonly", args)
-}
 }

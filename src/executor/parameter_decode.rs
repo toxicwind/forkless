@@ -855,7 +855,6 @@ pub(in crate::executor) fn mask_quoted_pattern_spans(
     masked
 }
 
-    }
 fn push_quoted_pattern_char(output: &mut String, ch: char) {
     if ch == '\'' {
         // A decoded literal quote must survive the embedded-parameter
@@ -886,7 +885,6 @@ mod removal_boundary_tests {
     use super::*;
 
     #[test]
-    }
     fn single_star_removal_agrees_with_full_boundary_search() {
         // GNU subst.c:5124 remove_upattern. Check all four search orders
         // against the general matcher, including overlaps and a bare star.

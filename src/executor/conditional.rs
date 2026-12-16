@@ -577,7 +577,6 @@ impl Executor {
         spans > 0
     }
 
-    }
     fn expand_conditional_word_inner(&mut self, word: &str) -> String {
         // rubash#1422: an earlier operand already hit the DISCARD-class
         // error below; GNU abandons the conditional at the first bad
@@ -1259,7 +1258,6 @@ impl Executor {
         }
         let prefix = self.xtrace_prefix();
         let invert_mark = if invert { "! " } else { "" };
-    }
         fn quote(value: &str) -> &str {
             if value.is_empty() {
                 "''"
@@ -2158,7 +2156,6 @@ impl Executor {
     /// FORCE_EOF / interactive-DISCARD classes (rubash#1709).
     /// Returns None when the evaluator recorded no name, so the caller
     /// falls through to its arithmetic-error report.
-    }
     fn conditional_nounset_eval_trap(&mut self) -> Option<i32> {
         if !self.shell_state.env_vars.shell_option_enabled("nounset") {
             return None;

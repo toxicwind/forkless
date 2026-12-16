@@ -129,7 +129,6 @@ impl<'a> JsonParser<'a> {
         }
     }
 
-    }
     fn literal(&mut self, text: &str, value: Json) -> Result<Json, String> {
         if self.bytes[self.pos..].starts_with(text.as_bytes()) {
             self.pos += text.len();

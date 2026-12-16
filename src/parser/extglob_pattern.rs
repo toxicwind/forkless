@@ -173,7 +173,6 @@ fn extglob_patterns_in_raw_chars(chars: &[char]) -> Vec<ExtglobPattern> {
     patterns
 }
 
-    }
 fn extglob_pattern(chars: &[char], start: usize) -> Option<(ExtglobPattern, usize)> {
     let operator = chars[start];
     let open = start + 1;
@@ -438,7 +437,6 @@ mod tests {
     use super::extglob_patterns_in_word_with_raw;
 
     #[test]
-    }
     fn issue4346_double_quoted_comsub_with_single_quoted_quote_and_extglob_is_inert() {
         for raw in [
             r#""$(echo 'a"?(b')""#,

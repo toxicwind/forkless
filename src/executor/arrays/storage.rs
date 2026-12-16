@@ -1240,7 +1240,6 @@ mod tests {
     use std::collections::BTreeMap;
 
     #[test]
-    }
     fn quoted_member_inverse_agrees_with_storage_unquote() {
         for value in ["", "  ", "a b", "C:/x/y", "a+=b", "dir/file_1.rs", "-a,b:c"] {
             let quoted = quote_array_value(value);

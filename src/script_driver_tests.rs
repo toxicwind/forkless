@@ -62,8 +62,6 @@ mod group_text_scans_tests {
     }
 
     #[test]
-        }
-    }
     fn fnbody_incremental_matches_full_park_shapes() {
         // The paren scanner's undecided `(`-followed-by-whitespace tail:
         // prefix 1 accepts the `(` as the body delimiter (EOF decides),
@@ -84,11 +82,6 @@ mod group_text_scans_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
-                    }
-                }
-            }
-        }
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -164,7 +157,6 @@ mod group_text_scans_tests {
     /// appended-line prefix, for both POSIX modes — covering the quotes and
     /// comsub machines re-driven over the pending mirror as well as the
     /// perf9 machines and the fresh-tail probes.
-    }
     fn assert_battery_matches_fresh(lines: &[&str], posix: bool) {
         let mut scans = GroupTextScans::new(posix);
         let mut pending = String::new();
@@ -209,8 +201,6 @@ mod group_text_scans_tests {
     }
 
     #[test]
-        }
-    }
     fn battery_matches_fresh_park_shapes() {
         for posix in [false, true] {
             // Every tail-lookahead park, exercised by a second line that
@@ -301,9 +291,6 @@ mod group_text_scans_tests {
     /// The fresh signature probe the battery keeps (fast-reject) must agree
     /// with the oracle's own shapes at group prefixes.
     #[test]
-            }
-        }
-    }
     fn function_signature_probe_shapes() {
         assert!(stdin_source_is_function_signature("f()\n"));
         assert!(stdin_source_is_function_signature("function f\n"));
@@ -374,7 +361,6 @@ mod issue302_tests {
 mod perf10_token_reuse_tests {
     use super::super::*;
 
-    }
     fn assert_reuse_matches_fresh(text: &str) -> usize {
         crate::lexer::set_parse_extended_glob(false);
         let mut executor = Executor::new();

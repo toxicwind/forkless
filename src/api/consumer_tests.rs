@@ -4730,11 +4730,6 @@ fn issue863_gap9_needs_more_input_verdict_parity() {
 }
 
 #[test]
-                    }
-                }
-            }
-        }
-    }
 fn issue863_gap9_token_view_brace_group_descent() {
     use TokenKindView as K;
     use TokenRole as R;
@@ -4874,7 +4869,6 @@ fn issue863_gap9_token_view_brace_group_descent() {
 }
 
 #[test]
-    }
 fn issue863_gap9_token_view_posix_mode() {
     use TokenKindView as K;
     use TokenRole as R;
@@ -4920,7 +4914,6 @@ struct Gap10Provider {
 }
 
 impl crate::history::HistoryProvider for Gap10Provider {
-    }
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }

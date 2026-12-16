@@ -99,7 +99,6 @@ mod active {
     }
 
     impl Default for FaultPlan {
-    }
         fn default() -> Self {
             Self {
                 spawn_fail_on: None,

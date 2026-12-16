@@ -3370,7 +3370,6 @@ mod login_shell_tests {
     /// GNU shell.c set_shell_name (via get_name_for_error / login shell
     /// conventions): an argv[0] whose basename starts with '-' marks a
     /// login shell, independent of -l/--login (rubash#487).
-    }
     fn login_marker_set(argv0: &str) -> bool {
         // set_env mirrors __RUBASH_* markers into the process env and
         // new_process_exit re-imports the process env, so a previous

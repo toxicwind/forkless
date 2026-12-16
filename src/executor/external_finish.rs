@@ -714,7 +714,6 @@ impl Executor {
         Some((exe, spelling))
     }
 
-    }
     fn execute_direct_shell_script(
         &mut self,
         cmd: &CommandNode,

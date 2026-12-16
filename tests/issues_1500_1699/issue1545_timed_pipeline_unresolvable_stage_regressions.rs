@@ -236,13 +236,22 @@ fn issue1545_timed_single_cat_not_found() {
 
 #[test]
 fn issue1545_standalone_emulated_names_not_found() {
+    // Lane BH (exemptfox, Lane BA adjudication shape (a)): `uname` is
+    // carved out of this cell — the identity pair's unresolvable axis
+    // is Unchecked (persona #154), so `uname` answers the persona
+    // face rc0 on an absent PATH instead of 127. `cat`/`sleep` keep
+    // the #1545 FailClosed expectation below unchanged.
     let (stdout, stderr, code) = rubash_c(
         "PATH=/nonexistent; cat /etc/hostname; echo cat=$?; sleep 0; echo sleep=$?; uname; echo uname=$?",
     );
     assert_eq!(code, Some(0), "stderr: {stderr}");
-    assert_eq!(
-        stdout, "cat=127\nsleep=127\nuname=127\n",
-        "stderr: {stderr}"
+    assert!(
+        stdout.starts_with("cat=127\nsleep=127\n"),
+        "cat/sleep stay FailClosed 127, stdout: {stdout} stderr: {stderr}"
+    );
+    assert!(
+        stdout.ends_with("uname=0\n"),
+        "uname answers persona rc0 (Lane BH), stdout: {stdout} stderr: {stderr}"
     );
     assert!(
         stderr.contains("cat: command not found"),
@@ -253,7 +262,7 @@ fn issue1545_standalone_emulated_names_not_found() {
         "stderr: {stderr}"
     );
     assert!(
-        stderr.contains("uname: command not found"),
+        !stderr.contains("uname: command not found"),
         "stderr: {stderr}"
     );
 }

@@ -375,7 +375,6 @@ impl Executor {
     /// error at bind time — `{ cat; } < dir` exited 0 silently. The
     /// Windows open succeeds through the fd layer's directory retry
     /// (open_file_read's FILE_FLAG_BACKUP_SEMANTICS arm).
-    }
     fn compound_fd0_stream_source(meta: &std::fs::Metadata) -> bool {
         #[cfg(unix)]
         {
