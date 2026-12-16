@@ -439,14 +439,11 @@ impl Executor {
     /// come from `crate::executor::identity` — instead of spawning whatever
     /// `uname.exe` happens to sit on PATH (which also removes the spawn
     /// cost, #130). Full option parsing is handled in `builtins/uname.rs`.
-    /// Availability follows the registry stand-down policy (rubash#2104,
-    /// Lane BH amendment): the caller reaches this function when the
-    /// name does not resolve (Unchecked axis — a deliberate persona
-    /// #154 departure from GNU's EX_NOTFOUND 127, adjudicated in Lane
-    /// BA's unameba-20261213 verdict), or resolves to a native image;
-    /// a resolution landing on a script stands the face down so the
-    /// script runs, as in GNU, where no builtin outranks the PATH hit
-    /// (findcmd.c search_for_command).
+    /// Availability follows the registry stand-down policy (rubash#2104):
+    /// the caller reaches this function only when the name does not
+    /// resolve, or resolves to a native image; a resolution landing on a
+    /// script stands the face down so the script runs, as in GNU, where
+    /// no builtin outranks the PATH hit.
     pub(in crate::executor) fn execute_identity_tool(
         &mut self,
         cmd: &CommandNode,

@@ -7820,7 +7820,11 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn windows_find_user_command_prefers_native_wrapper_before_extensionless_script() {
+    fn windows_find_user_command_prefers_exact_name_before_pathext_sibling() {
+        // Exact-name-first (2026-12-16): a spelled extensionless file IS
+        // the program; PATHEXT siblings never shadow it (stale rsh.cmd
+        // hijack receipt). PATHEXT remains the fallback when the exact
+        // name is absent (second half below).
         let bin_dir = std::env::temp_dir().join(format!(
             "forkless-native-wrapper-before-script-{}-{}",
             std::process::id(),
@@ -7835,8 +7839,11 @@ mod tests {
 
         let mut env_vars = HashMap::new();
         env_vars.insert("PATH".to_string(), bin_dir.to_string_lossy().to_string());
-        env_vars.insert("PATHEXT".to_string(), ".EXE;.PS1".to_string());
+        env_vars.insert("PATHEXT".to_string(), ".EXE;.PS1;.CMD".to_string());
 
+        assert_eq!(find_user_command("code", &env_vars), Some(script.clone()));
+
+        fs::remove_file(&script).unwrap();
         assert_eq!(find_user_command("code", &env_vars), Some(wrapper));
 
         let _ = fs::remove_dir_all(bin_dir);
@@ -7844,7 +7851,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn windows_find_user_command_prefers_ps1_before_extensionless_script() {
+    fn windows_find_user_command_prefers_exact_name_before_ps1_sibling() {
         let bin_dir = std::env::temp_dir().join(format!(
             "forkless-ps1-before-script-{}-{}",
             std::process::id(),
@@ -7859,8 +7866,11 @@ mod tests {
 
         let mut env_vars = HashMap::new();
         env_vars.insert("PATH".to_string(), bin_dir.to_string_lossy().to_string());
-        env_vars.insert("PATHEXT".to_string(), ".EXE".to_string());
+        env_vars.insert("PATHEXT".to_string(), ".EXE;.PS1".to_string());
 
+        assert_eq!(find_user_command("tool", &env_vars), Some(script.clone()));
+
+        fs::remove_file(&script).unwrap();
         assert_eq!(find_user_command("tool", &env_vars), Some(wrapper));
 
         let _ = fs::remove_dir_all(bin_dir);
@@ -10350,8 +10360,9 @@ mod tests {
         // rubash#159 merged scan must match the per-candidate stat walk it
         // replaced (GNU findcmd.c:623 find_user_command_in_path: first
         // match wins in PATH order; executable_candidate order within a
-        // directory: PATHEXT extensions before the bare extensionless
-        // file). Case policy since rubash#799: the command stem matches
+        // directory: exact spelled name first, PATHEXT extensions are the
+        // fallback for an absent exact name — 2026-12-16 hijack fix).
+        // Case policy since rubash#799: the command stem matches
         // byte-for-byte (GNU's findcmd walk is a literal join+stat — WSL
         // 5.3 oracle), only the appended extension folds ASCII case.
         let dir_a = std::env::temp_dir().join(format!(
@@ -10374,7 +10385,7 @@ mod tests {
         let wrapper = dir_b.join("code.cmd");
         let script = dir_b.join("code");
         fs::write(&wrapper, b"").unwrap();
-        fs::write(&script, b"").unwrap(); // extension probe wins over bare file
+        fs::write(&script, b"").unwrap(); // exact name wins over PATHEXT sibling
 
         let mut env_vars = HashMap::new();
         env_vars.insert(

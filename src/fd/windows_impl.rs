@@ -2223,6 +2223,8 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             // nested-job host outcome and this branch runs on every
             // spawn — the fallback below is the handling, not a
             // per-spawn stderr diagnostic.
+            let e = std::io::Error::last_os_error();
+            eprintln!("[seedjob] PROC_THREAD_ATTRIBUTE_JOB_LIST update failed: {e} (raw={:?}); falling back to suspended AssignProcessToJobObject", e.raw_os_error());
         }
     }
 
@@ -2295,6 +2297,8 @@ pub fn spawn_whitelisted(spec: &WhitelistedSpawn) -> std::io::Result<SpawnedChil
             // Silent degrade (O8, same rationale as the JOB_LIST
             // branch above): drop the job and spawn jobless without
             // writing to the spawner's stderr.
+            let e = std::io::Error::last_os_error();
+            eprintln!("[seedjob] AssignProcessToJobObject failed: {e} (raw={:?}); degrading to jobless spawn", e.raw_os_error());
             job = None;
         }
         unsafe {
@@ -2928,6 +2932,7 @@ mod tests {
                     v.to_string_lossy().into_owned(),
                 )
             })
+            .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
             .filter(|(k, _)| k != "SEEDJOB_ROLE" && k != "SEEDJOB_PIDFILE")
             .collect();
         env.push(("SEEDJOB_ROLE".to_string(), "parent".to_string()));
@@ -2943,6 +2948,8 @@ mod tests {
             args: vec![
                 "--exact".to_string(),
                 "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild".to_string(),
+                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild"
+                    .to_string(),
                 "--nocapture".to_string(),
             ],
             env,
@@ -2982,6 +2989,7 @@ mod tests {
             let h = unsafe {
                 OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid)
             };
+            let h = unsafe { OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid) };
             assert!(!h.is_null(), "OpenProcess grandchild failed");
             let mut in_job: BOOL = 0;
             let ok = unsafe { IsProcessInJob(h, std::ptr::null_mut(), &mut in_job) };
@@ -3008,6 +3016,7 @@ mod tests {
                 jh != 0 && jh != usize::MAX,
                 "SEEDJOB: job handle invalid: {jh:x}"
             );
+            assert!(jh != 0 && jh != usize::MAX, "SEEDJOB: job handle invalid: {jh:x}");
             eprintln!("SEEDJOB-DIAG job handle valid: {jh:x}");
         } else {
             panic!("SEEDJOB: child is not Whitelisted inner");
