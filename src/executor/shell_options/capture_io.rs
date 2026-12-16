@@ -135,7 +135,7 @@ thread_local! {
 /// process-substitution body), parking any outer one. Returns the
 /// recorder the caller finishes into a `TimedInput` once production
 /// completes; pair with `end_capture_timing`.
-pub(in crate::executor) fn begin_capture_timing(
+pub(crate) fn begin_capture_timing(
 ) -> crate::executor::timed_input::SharedCaptureTiming {
     let recorder = std::rc::Rc::new(std::cell::RefCell::new(
         crate::executor::timed_input::CaptureTiming::new(),
@@ -149,7 +149,7 @@ pub(in crate::executor) fn begin_capture_timing(
 
 /// rubash#1141: disarm the current timing recorder, restoring the
 /// parked outer one (counterpart of `begin_capture_timing`).
-pub(in crate::executor) fn end_capture_timing() {
+pub(crate) fn end_capture_timing() {
     CAPTURE_TIMING.with(|slot| {
         let previous = CAPTURE_TIMING_PARKED.with(|parked| parked.borrow_mut().pop());
         *slot.borrow_mut() = previous.flatten();
@@ -167,25 +167,25 @@ fn capture_timing_with(f: impl FnOnce(&mut crate::executor::timed_input::Capture
 
 /// rubash#1141: note one append to the thread-local capture against the
 /// armed timing recorder (no-op when none is armed).
-pub(in crate::executor) fn capture_timing_note_thread(appended: &[u8], new_raw_len: usize) {
+pub(crate) fn capture_timing_note_thread(appended: &[u8], new_raw_len: usize) {
     capture_timing_with(|timing| timing.note_thread(appended, new_raw_len));
 }
 
 /// rubash#1141: note one append to an executor's field capture against
 /// the armed timing recorder (no-op when none is armed).
-pub(in crate::executor) fn capture_timing_note_field(appended: &[u8], new_raw_len: usize) {
+pub(crate) fn capture_timing_note_field(appended: &[u8], new_raw_len: usize) {
     capture_timing_with(|timing| timing.note_field(appended, new_raw_len));
 }
 
 /// rubash#1141: snapshot the field (prefix) sink's totals at a
 /// field++thread capture assembly merge point.
-pub(in crate::executor) fn capture_timing_set_prefix(field_bytes: &[u8]) {
+pub(crate) fn capture_timing_set_prefix(field_bytes: &[u8]) {
     capture_timing_with(|timing| timing.set_prefix(field_bytes));
 }
 
 /// niubash#345: the active capture frame's pipeline-pipe target, if this
 /// frame belongs to a shell-side pipeline producer.
-pub(in crate::executor) fn active_capture_stream() -> Option<crate::fd::HANDLE> {
+pub(crate) fn active_capture_stream() -> Option<crate::fd::HANDLE> {
     STDOUT_CAPTURE_STREAM.with(|stream| *stream.borrow())
 }
 
@@ -193,19 +193,19 @@ pub(in crate::executor) fn active_capture_stream() -> Option<crate::fd::HANDLE> 
 /// target. Called by the pipeline stage helpers right after they open their
 /// capture frame, so a producing element streams while every nested frame
 /// (inner pipeline stages, substitutions) keeps capturing.
-pub(in crate::executor) fn set_capture_stream(stream: Option<crate::fd::HANDLE>) {
+pub(crate) fn set_capture_stream(stream: Option<crate::fd::HANDLE>) {
     STDOUT_CAPTURE_STREAM.with(|slot| *slot.borrow_mut() = stream);
 }
 
 /// rubash#4445: byte capacity of the pipe a dead-pipe capture frame
 /// models — the Linux default pipe capacity (16 pages). The
 /// modernish BUG_PUTIOERR probe writes ~67,000 bytes, just past it.
-pub(in crate::executor) const DEAD_PIPE_CAPACITY: usize = 65536;
+pub(crate) const DEAD_PIPE_CAPACITY: usize = 65536;
 
 /// rubash#4445: arm (or clear) the active capture frame's dead-pipe
 /// byte budget. Called by the pipeline stage funnels when the
 /// driver marked the stage's downstream as never reading stdin.
-pub(in crate::executor) fn set_stdout_capture_budget(budget: Option<usize>) {
+pub(crate) fn set_stdout_capture_budget(budget: Option<usize>) {
     STDOUT_CAPTURE_BUDGET.with(|slot| *slot.borrow_mut() = budget);
 }
 
@@ -304,7 +304,7 @@ thread_local! {
 /// active capture. Creates the scope's pipe on first use; subsequent calls
 /// duplicate the same write end so every background child of the capture
 /// scope shares one pipe (kernel-order merge).
-pub(in crate::executor) fn background_capture_write_end() -> Option<std::fs::File> {
+pub(crate) fn background_capture_write_end() -> Option<std::fs::File> {
     if !stdout_capture_active() {
         return None;
     }
@@ -327,7 +327,7 @@ pub(in crate::executor) fn background_capture_write_end() -> Option<std::fs::Fil
 
 /// Record that the just-spawned background child `pid` holds a capture write
 /// end (called after a successful spawn).
-pub(in crate::executor) fn register_background_capture_writer(pid: u32) {
+pub(crate) fn register_background_capture_writer(pid: u32) {
     BG_CAPTURE.with(|capture| {
         if let Some(state) = capture.borrow_mut().as_mut() {
             state.writer_pids.insert(pid);
@@ -341,7 +341,7 @@ pub(in crate::executor) fn register_background_capture_writer(pid: u32) {
 /// shell observed the child's exit, preserving the `& ... wait; echo after`
 /// ordering GNU's single shared pipe produces. Returns the drained bytes (empty
 /// when writers remain or no capture pipe exists).
-pub(in crate::executor) fn retire_background_capture_writer(pid: u32) -> Vec<u8> {
+pub(crate) fn retire_background_capture_writer(pid: u32) -> Vec<u8> {
     BG_CAPTURE.with(|capture| {
         let mut capture = capture.borrow_mut();
         let Some(state) = capture.as_mut() else {
@@ -356,7 +356,7 @@ pub(in crate::executor) fn retire_background_capture_writer(pid: u32) -> Vec<u8>
     })
 }
 
-pub(in crate::executor) fn stdout_capture_active() -> bool {
+pub(crate) fn stdout_capture_active() -> bool {
     STDOUT_CAPTURE.with(|capture| capture.borrow().is_some())
 }
 
@@ -376,7 +376,7 @@ fn write_capture_stream(stream: crate::fd::HANDLE, output: &[u8]) -> io::Result<
     })
 }
 
-pub(in crate::executor) fn stdout_capture_write(output: &[u8]) -> io::Result<()> {
+pub(crate) fn stdout_capture_write(output: &[u8]) -> io::Result<()> {
     // rubash#1237 (item 4): a capture frame armed with a pipeline stream
     // (the niubash#345 shell-writer producer frame, or a streaming tail)
     // has the OS pipe as its fd-1 destination. GNU binds the element's
@@ -438,7 +438,7 @@ pub(in crate::executor) fn stdout_capture_write(output: &[u8]) -> io::Result<()>
 /// (`ExecuteError::BrokenPipe`, status 141), not a generic io failure —
 /// the buffered frame could never fail before its writes learned to
 /// stream (rubash#1237 item 4).
-pub(in crate::executor) fn stdout_capture_write_mapped(output: &[u8]) -> Result<(), ExecuteError> {
+pub(crate) fn stdout_capture_write_mapped(output: &[u8]) -> Result<(), ExecuteError> {
     stdout_capture_write(output).map_err(|error| {
         if error.kind() == io::ErrorKind::BrokenPipe && active_capture_stream().is_some() {
             ExecuteError::BrokenPipe
@@ -452,7 +452,7 @@ pub(in crate::executor) fn stdout_capture_write_mapped(output: &[u8]) -> Result<
 /// `FdTable::stdout_alias_generation` records this at dup time so a dup2'd
 /// `Stdout` marker can resolve back to the buffer that was active then
 /// (rubash#223).
-pub(in crate::executor) fn stdout_capture_generation() -> usize {
+pub(crate) fn stdout_capture_generation() -> usize {
     STDOUT_CAPTURE_PARKED.with(|parked| parked.borrow().len())
 }
 
@@ -462,7 +462,7 @@ pub(in crate::executor) fn stdout_capture_generation() -> usize {
 /// gone, or the fd crossed onto a worker thread with its own capture
 /// stack) falls back to the live resolution rather than dropping
 /// (rubash#223).
-pub(in crate::executor) fn write_stdout_capture_at_generation(
+pub(crate) fn write_stdout_capture_at_generation(
     output: &[u8],
     generation: usize,
 ) -> io::Result<()> {
@@ -500,7 +500,7 @@ pub(in crate::executor) fn write_stdout_capture_at_generation(
 /// its read end — GNU's SIGPIPE — so the producing stage terminates with the
 /// synthesized SIGPIPE status (141), matching `lingerer_sigpipe_status` and
 /// the external-member contract. Any other IO error propagates normally.
-pub(in crate::executor) fn write_pipeline_stream(
+pub(crate) fn write_pipeline_stream(
     handle: crate::fd::HANDLE,
     output: &[u8],
 ) -> Result<(), ExecuteError> {
@@ -520,7 +520,7 @@ pub(in crate::executor) fn write_pipeline_stream(
 /// (rubash#1903) carries the same rendezvous contract through its
 /// named-pipe bridge, so the marker answers true here and every
 /// carve-out keyed on this predicate covers it.
-pub(in crate::executor) fn redirect_path_is_fifo(path: &std::path::Path) -> bool {
+pub(crate) fn redirect_path_is_fifo(path: &std::path::Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::FileTypeExt;
@@ -544,7 +544,7 @@ pub(in crate::executor) fn redirect_path_is_fifo(path: &std::path::Path) -> bool
 /// throwaway O_RDONLY open consumes the rendezvous pairing (and blocks
 /// until a writer appears), so an existing FIFO validates through
 /// access(2) — the same existence/permission verdict, no fd taken.
-pub(in crate::executor) fn probe_input_redirect_gate(
+pub(crate) fn probe_input_redirect_gate(
     path: &std::path::Path,
 ) -> std::io::Result<()> {
     #[cfg(unix)]
@@ -568,7 +568,7 @@ pub(in crate::executor) fn probe_input_redirect_gate(
 /// consumed. Returns the io error the corresponding open would have
 /// surfaced, or None when access is granted.
 #[cfg(unix)]
-pub(in crate::executor) fn redirect_fifo_access_error(
+pub(crate) fn redirect_fifo_access_error(
     path: &std::path::Path,
     write: bool,
 ) -> Option<std::io::Error> {
@@ -586,7 +586,7 @@ pub(in crate::executor) fn redirect_fifo_access_error(
 /// file validates by plain file opens, which never touch the named
 /// pipe the rendezvous lives in.
 #[cfg(windows)]
-pub(in crate::executor) fn redirect_fifo_access_error(
+pub(crate) fn redirect_fifo_access_error(
     path: &std::path::Path,
     write: bool,
 ) -> Option<std::io::Error> {
@@ -605,7 +605,7 @@ pub(in crate::executor) fn redirect_fifo_access_error(
 /// caller falls through to its joined-path / plain-open path. The
 /// verdict already carries the `<target>: <strerror>` path_error
 /// shape. Available on all platforms; off Unix it is always None.
-pub(in crate::executor) fn output_fifo_validation_via_anchor(
+pub(crate) fn output_fifo_validation_via_anchor(
     executor: &Executor,
     redirect: Option<&crate::parser::Redirect>,
     target: &str,
@@ -635,7 +635,7 @@ pub(in crate::executor) fn output_fifo_validation_via_anchor(
 /// create is a no-op whose blocking open consumes the bind open's
 /// rendezvous pairing, so validate write access only — the bind phase
 /// performs the one real open GNU performs.
-pub(in crate::executor) fn probe_output_redirect(
+pub(crate) fn probe_output_redirect(
     executor: &Executor,
     redirect: Option<&crate::parser::Redirect>,
     target: &str,
@@ -662,7 +662,7 @@ pub(in crate::executor) fn probe_output_redirect(
 /// recorded transport spelling instead of the folded-string record
 /// (rubash#3372 — the same rule the append twin
 /// [`probe_output_redirect_append_file`] already follows).
-pub(in crate::executor) fn probe_output_redirect_file(
+pub(crate) fn probe_output_redirect_file(
     executor: &Executor,
     redirect: Option<&crate::parser::Redirect>,
     target: &str,
@@ -759,7 +759,7 @@ pub(in crate::executor) fn probe_output_redirect_file(
 /// `redirect` is the node being probed: with it, both opens (the FIFO
 /// stat and the append open) resolve the node's own recorded transport
 /// spelling instead of the plain string funnel (rubash#3372).
-pub(in crate::executor) fn probe_output_redirect_append_file(
+pub(crate) fn probe_output_redirect_append_file(
     executor: &Executor,
     redirect: Option<&crate::parser::Redirect>,
     target: &str,
@@ -839,7 +839,7 @@ pub(in crate::executor) fn probe_output_redirect_append_file(
 ///
 /// Any other io error is a genuine environment failure and propagates
 /// (rubash#1822).
-pub(in crate::executor) fn feed_child_stdin(
+pub(crate) fn feed_child_stdin(
     stdin: &mut impl std::io::Write,
     payload: &[u8],
 ) -> Result<(), ExecuteError> {
@@ -854,7 +854,7 @@ pub(in crate::executor) fn feed_child_stdin(
 
 /// True when a write failed because the read end of the pipe is gone —
 /// Windows ERROR_BROKEN_PIPE (109) or a POSIX EPIPE.
-pub(in crate::executor) fn is_broken_pipe_error(error: &std::io::Error) -> bool {
+pub(crate) fn is_broken_pipe_error(error: &std::io::Error) -> bool {
     if error.kind() == std::io::ErrorKind::BrokenPipe {
         return true;
     }
@@ -880,7 +880,7 @@ pub(in crate::executor) fn is_broken_pipe_error(error: &std::io::Error) -> bool 
 /// background-capture pipe state is saved alongside: a nested capture scope
 /// is a fresh substitution pipe in GNU terms, so background children spawned
 /// inside it bind to the inner scope's pipe, never the outer one's.
-pub(in crate::executor) fn begin_stdout_capture() -> Option<Vec<u8>> {
+pub(crate) fn begin_stdout_capture() -> Option<Vec<u8>> {
     let previous = STDOUT_CAPTURE.with(|capture| {
         let previous = capture.borrow_mut().take();
         *capture.borrow_mut() = Some(Vec::new());
@@ -914,7 +914,7 @@ pub(in crate::executor) fn begin_stdout_capture() -> Option<Vec<u8>> {
 /// read-to-EOF blocks until it exits, which is exactly what GNU's
 /// substitution-pipe reader does (the parent's read completes only after
 /// every async child that inherited fd 1 is gone).
-pub(in crate::executor) fn take_stdout_capture() -> Vec<u8> {
+pub(crate) fn take_stdout_capture() -> Vec<u8> {
     let mut buffer = STDOUT_CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default());
     let drained = BG_CAPTURE.with(|state| {
         let drained = state
@@ -931,7 +931,7 @@ pub(in crate::executor) fn take_stdout_capture() -> Vec<u8> {
 }
 
 /// Restores a previously saved capture buffer (used after nested captures).
-pub(in crate::executor) fn restore_stdout_capture(previous: Option<Vec<u8>>) {
+pub(crate) fn restore_stdout_capture(previous: Option<Vec<u8>>) {
     // Merge the parked outer-generation copy back (rubash#223): it began as
     // a clone of `previous` and only ever APPENDED (dup2'd fds writing
     // during the nested scope), so when it is a superset it carries the
@@ -977,7 +977,7 @@ pub(in crate::executor) fn restore_stdout_capture(previous: Option<Vec<u8>>) {
 /// captures the fd itself). Installing a fresh capture for the body keeps
 /// every write in the substitution's own output; the outer buffer is
 /// restored afterwards.
-pub(in crate::executor) fn capture_stdout<R>(body: impl FnOnce() -> R) -> (Vec<u8>, R) {
+pub(crate) fn capture_stdout<R>(body: impl FnOnce() -> R) -> (Vec<u8>, R) {
     let saved = begin_stdout_capture();
     let result = body();
     let captured = take_stdout_capture();
@@ -990,7 +990,7 @@ pub(in crate::executor) fn capture_stdout<R>(body: impl FnOnce() -> R) -> (Vec<u
 /// writes go to the next stage's OS pipe instead of the capture buffer; a
 /// nested frame the body opens (an inner pipeline stage, a substitution)
 /// still captures normally.
-pub(in crate::executor) fn capture_stdout_streamed<R>(
+pub(crate) fn capture_stdout_streamed<R>(
     stream: Option<crate::fd::HANDLE>,
     body: impl FnOnce() -> R,
 ) -> (Vec<u8>, R) {
@@ -1105,4 +1105,65 @@ mod windows_raw_stdio {
 
         Ok(())
     }
+}
+
+// UNION GRAFT from f84a inline shell_options (stderr/stdin capture, absent in 7bcb capture_io):
+pub(crate) fn write_global_stderr(output: &[u8]) -> io::Result<()> {
+    let captured = STDERR_CAPTURE.with(|capture| {
+        capture
+            .borrow_mut()
+            .as_mut()
+            .map(|buffer| buffer.extend_from_slice(output))
+            .is_some()
+    });
+    if captured {
+        return Ok(());
+    }
+    write_stderr_bytes(output)
+}
+
+thread_local! {
+    static STDIN_MIRROR: std::cell::RefCell<Option<Vec<u8>>> =
+const { std::cell::RefCell::new(None) };
+    static STDERR_CAPTURE: std::cell::RefCell<Option<Vec<u8>>> =
+const { std::cell::RefCell::new(None) };
+    static STDERR_CAPTURE_PARKED: std::cell::RefCell<Vec<Vec<u8>>> =
+const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn set_stdin_mirror(bytes: Option<Vec<u8>>) -> Option<Vec<u8>> {
+    STDIN_MIRROR.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), bytes))
+}
+
+pub(crate) fn take_stdin_mirror() -> Option<Vec<u8>> {
+    STDIN_MIRROR.with(|slot| slot.borrow_mut().take())
+}
+
+pub(crate) fn begin_stderr_capture() -> Option<Vec<u8>> {
+    let previous = STDERR_CAPTURE.with(|capture| {
+        let previous = capture.borrow_mut().take();
+        *capture.borrow_mut() = Some(Vec::new());
+        previous
+    });
+    STDERR_CAPTURE_PARKED.with(|parked| {
+        parked
+            .borrow_mut()
+            .push(previous.clone().unwrap_or_default());
+    });
+    previous
+}
+
+pub(crate) fn take_stderr_capture() -> Vec<u8> {
+    STDERR_CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default())
+}
+
+pub(crate) fn restore_stderr_capture(previous: Option<Vec<u8>>) {
+    let parked = STDERR_CAPTURE_PARKED.with(|parked| parked.borrow_mut().pop());
+    let merged = match (previous, parked) {
+        (Some(previous), Some(parked)) if parked.len() >= previous.len() => Some(parked),
+        (previous, _) => previous,
+    };
+    STDERR_CAPTURE.with(|capture| {
+        *capture.borrow_mut() = merged;
+    });
 }

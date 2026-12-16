@@ -1,9 +1,9 @@
 use crate::executor::markers::STORAGE_WORD_PREFIX;
 
-const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
-const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
-const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
-const UNSET_DYNAMIC_VARS: &str = "__RUBASH_UNSET_DYNAMIC_VARS";
+pub(crate) const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
+pub(crate) const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
+pub(crate) const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
+pub(crate) const UNSET_DYNAMIC_VARS: &str = "__RUBASH_UNSET_DYNAMIC_VARS";
 
 /// GNU test.c:650 (unary `-v`): the operand goes through find_variable,
 /// which follows nameref chains (variables.c:2011-2047

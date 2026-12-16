@@ -101,14 +101,14 @@ fn readonly_error_prefix(env_vars: &crate::shell::var_table::VarTable) -> String
     )
 }
 
-const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
-const READONLY_VARS: &str = "__RUBASH_READONLY_VARS";
-const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
-const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
-const INTEGER_VARS: &str = "__RUBASH_INTEGER_VARS";
-const UPPERCASE_VARS: &str = "__RUBASH_UPPERCASE_VARS";
-const LOWERCASE_VARS: &str = "__RUBASH_LOWERCASE_VARS";
-const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
+pub(crate) const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
+pub(crate) const READONLY_VARS: &str = "__RUBASH_READONLY_VARS";
+pub(crate) const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
+pub(crate) const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
+pub(crate) const INTEGER_VARS: &str = "__RUBASH_INTEGER_VARS";
+pub(crate) const UPPERCASE_VARS: &str = "__RUBASH_UPPERCASE_VARS";
+pub(crate) const LOWERCASE_VARS: &str = "__RUBASH_LOWERCASE_VARS";
+pub(crate) const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
 use crate::executor::types::COMPOUND_ASSIGNMENT_MARKER;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

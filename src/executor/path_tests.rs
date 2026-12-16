@@ -2489,7 +2489,13 @@ fn windows_mnt_drive_paths_do_not_false_positive() {
 /// (/usr -> <root>\usr etc.) is active, mirroring the niu host.
 #[cfg(windows)]
 fn i164_fixture_root() -> PathBuf {
-    let root = std::env::temp_dir().join("rubash-i164-root");
+    // Unique root per call: the fixed shared path raced under parallel
+    // test threads (one test's remove_dir_all landed between another's
+    // create_dir_all and hard_link -> AlreadyExists). Contents are
+    // seeded identically per call, so callers see the same fixture.
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let root = std::env::temp_dir().join(format!("rubash-i164-root-{}-{}", std::process::id(), n));
     let _ = fs::remove_dir_all(&root);
     let usr_bin = root.join("usr").join("bin");
     fs::create_dir_all(&usr_bin).unwrap();

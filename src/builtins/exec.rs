@@ -12,7 +12,7 @@ const EXECUTION_SUCCESS: i32 = 0;
 const EX_BADUSAGE: i32 = 2;
 const EX_NOTFOUND: i32 = 127;
 const EX_NOEXEC: i32 = 126;
-const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
+pub(crate) const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
 
 // GNU exec.def diagnostics go through builtin_error -> error_prolog:
 // the shared prolog builder lives in super::diagnostic and names the

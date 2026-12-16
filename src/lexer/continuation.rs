@@ -277,7 +277,6 @@ pub(crate) struct UnclosedDelim {
 /// not a quote opener, so `"${IFS+'bar}` is complete input. Outside POSIX
 /// mode (or outside double quotes) the `'` still opens a quote that can keep
 /// the input unclosed.
-    }
 fn squote_is_literal_in_posix_braced_dquote(stack: &[UnclosedDelim]) -> bool {
     let mut in_brace = false;
     for d in stack.iter().rev() {
@@ -1843,14 +1842,6 @@ pub(crate) struct QuotesResidualState {
 }
 
 impl Default for QuotesResidualState {
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn default() -> Self {
         // The original scan's initial locals: only comment_start starts set.
         Self {
@@ -2206,8 +2197,6 @@ pub(crate) fn quotes_residuals_advance(
 
 const DECLARATION_COMMAND_WORDS: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
 
-        }
-    }
 fn is_identifier_head(ch: char) -> bool {
     ch.is_ascii_alphabetic() || ch == '_'
 }
@@ -2348,8 +2337,6 @@ pub(crate) struct CompoundResidualState {
 }
 
 impl Default for CompoundResidualState {
-        }
-    }
     fn default() -> Self {
         // The original scan's initial locals: comment_start and word_pure
         // start set; everything else is empty/false.
@@ -2423,7 +2410,6 @@ pub(crate) struct CompoundResidualPark {
 ///   is empty, no bare keyword can be read out of the word, so quoted
 ///   `esac`/`case`/`in` text stays data, never a keyword. Returns the
 ///   tracker's esac verdict, always false for an unbuffered word.
-    }
 fn case_region_after_unbuffered_word(
     state: &mut CompoundResidualState,
     end_ch: char,
@@ -2999,14 +2985,6 @@ const COMMAND_LIST_OPENER_WORDS: [&str; 10] = [
 /// Mirrors the staged case machine's backward previous-token evidence
 /// (parse.y:3177-3186: in a pattern list, `esac` is word data only when
 /// the previous token is `|` or the pattern-list `(`).
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn case_prev_non_ws_char(chars: &[char], end_index: usize, word: &str) -> Option<char> {
     let start = end_index.saturating_sub(word.chars().count());
     let mut back = start;
@@ -3422,7 +3400,6 @@ pub(crate) struct ComsubResidualState {
 }
 
 impl Default for ComsubResidualState {
-    }
     fn default() -> Self {
         // The original scan's initial locals: only the three boundary
         // flags start set.
@@ -4624,8 +4601,6 @@ pub(crate) struct BalancedResidualState {
 }
 
 impl Default for BalancedResidualState {
-        }
-    }
     fn default() -> Self {
         // The oracle's initial locals: only comment_start starts set.
         Self {
@@ -4939,11 +4914,6 @@ pub(crate) struct SubscriptResidualState {
 }
 
 impl Default for SubscriptResidualState {
-                    }
-                }
-            }
-        }
-    }
     fn default() -> Self {
         // The oracle's initial locals (skip.rs unclosed_array_subscript_line).
         Self {
@@ -5557,15 +5527,6 @@ pub(crate) struct CloseCharResidualState {
 }
 
 impl Default for CloseCharResidualState {
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     fn default() -> Self {
         // The oracle's initial locals.
         Self {
@@ -6657,12 +6618,6 @@ pub(crate) fn close_char_residuals_advance(
 }
 
 /// Mirror of skip.rs `is_pure_identifier` (verbatim; private there).
-                        }
-                    }
-                }
-            }
-        }
-    }
 fn skip_word_is_pure_identifier(word: &str) -> bool {
     !word.is_empty()
         && word
@@ -6982,7 +6937,6 @@ mod balanced_residual_incremental_tests {
     /// prefix, and the end state equals the full scan of that prefix. The
     /// mirror grows one RAW line (text + '\n') per prefix, exactly like
     /// read_next_source_group accumulates `pending`.
-    }
     fn assert_incremental_matches_full(lines: &[&str]) {
         let mut chars: Vec<char> = Vec::new();
         let mut resume = 0usize;
@@ -7106,7 +7060,6 @@ mod balanced_residual_incremental_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -7322,7 +7275,6 @@ mod subscript_residual_incremental_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -7593,7 +7545,6 @@ mod close_char_residual_incremental_tests {
     /// Deterministic LCG so a failure reproduces bit for bit.
     struct Lcg(u64);
     impl Lcg {
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -7643,8 +7594,6 @@ mod tests {
     use super::has_unclosed_quotes;
 
     #[test]
-        }
-    }
     fn command_substitution_quotes_do_not_leak_from_outer_double_quote() {
         let input = r#"echo \"$(echo \"\${IFS+'}'z}\")\""#;
         assert!(!has_unclosed_quotes(input));
@@ -8143,8 +8092,6 @@ mod compound_residual_incremental_tests {
     /// Deterministic LCG (same generator as the comsub fuzz module).
     struct Lcg(u64);
     impl Lcg {
-        }
-    }
         fn next(&mut self) -> u64 {
             self.0 = self
                 .0
@@ -8223,3 +8170,4 @@ mod compound_residual_incremental_tests {
         }
     }
 }
+

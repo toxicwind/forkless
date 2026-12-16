@@ -66,18 +66,18 @@ pub(crate) fn format_array_for_output(value: &str) -> String {
     format_array_value(value)
 }
 
-const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
-const READONLY_VARS: &str = "__RUBASH_READONLY_VARS";
-const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
-const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
+pub(crate) const EXPORTED_VARS: &str = "__RUBASH_EXPORTED_VARS";
+pub(crate) const READONLY_VARS: &str = "__RUBASH_READONLY_VARS";
+pub(crate) const ARRAY_VARS: &str = "__RUBASH_ARRAY_VARS";
+pub(crate) const ASSOC_VARS: &str = "__RUBASH_ASSOC_VARS";
 const ASSOC_128_VARS: &str = "__RUBASH_ASSOC_128_VARS";
-const INTEGER_VARS: &str = "__RUBASH_INTEGER_VARS";
-const UPPERCASE_VARS: &str = "__RUBASH_UPPERCASE_VARS";
-const LOWERCASE_VARS: &str = "__RUBASH_LOWERCASE_VARS";
-const CAPCASE_VARS: &str = "__RUBASH_CAPCASE_VARS";
-const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
-const TRACE_VARS: &str = "__RUBASH_TRACE_VARS";
-const DECLARED_UNSET_VARS: &str = "__RUBASH_DECLARED_UNSET_VARS";
+pub(crate) const INTEGER_VARS: &str = "__RUBASH_INTEGER_VARS";
+pub(crate) const UPPERCASE_VARS: &str = "__RUBASH_UPPERCASE_VARS";
+pub(crate) const LOWERCASE_VARS: &str = "__RUBASH_LOWERCASE_VARS";
+pub(crate) const CAPCASE_VARS: &str = "__RUBASH_CAPCASE_VARS";
+pub(crate) const NAMEREF_VARS: &str = "__RUBASH_NAMEREF_VARS";
+pub(crate) const TRACE_VARS: &str = "__RUBASH_TRACE_VARS";
+pub(crate) const DECLARED_UNSET_VARS: &str = "__RUBASH_DECLARED_UNSET_VARS";
 use crate::executor::markers::STORAGE_WORD_PREFIX;
 use crate::executor::types::COMPOUND_ASSIGNMENT_MARKER;
 const EX_USAGE: i32 = 2;

@@ -348,6 +348,7 @@ pub(crate) fn windows_verbatim_path_if_trailing(
 /// [`crate::fd::controlling_terminal_missing`] gate on top.
 pub fn is_controlling_terminal_device(path: &str) -> bool {
     path.replace('\\', "/") == "/dev/tty"
+}
 /// GNU redir.c opens `/dev/stdin`/`/dev/stdout`/`/dev/stderr`,
 /// `/dev/fd/N`, and `/proc/self/fd/N` through the OS's fd-alias device
 /// files, which the kernel resolves to a dup of fd N — behaviorally

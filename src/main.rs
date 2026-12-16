@@ -156,10 +156,12 @@ fn mask_parked_initial_thread_signals() -> Option<libc::sigset_t> {
     // async signals on the parked thread and restoring the original mask on
     // `rubash-main` guarantees synchronous, single-threaded delivery semantics
     // matching GNU bash.
+    unsafe {
         let mut block: libc::sigset_t = std::mem::zeroed();
         let mut old: libc::sigset_t = std::mem::zeroed();
         if libc::sigfillset(&mut block) != 0 {
             return None;
+        }
         for sig in [
             libc::SIGSEGV,
             libc::SIGBUS,
@@ -170,21 +172,22 @@ fn mask_parked_initial_thread_signals() -> Option<libc::sigset_t> {
             libc::SIGSYS,
         ] {
             libc::sigdelset(&mut block, sig);
+        }
         if libc::pthread_sigmask(libc::SIG_SETMASK, &block, &mut old) != 0 {
             return None;
-        Some(old)
-            }
         }
+        Some(old)
     }
+}
+
 fn main() {
     release_orphan_console();
     drop_undecodable_environment_entries();
 
-    let handle = std::thread::Builder::new()
-        .name("forkless-main".to_string())
     #[cfg(unix)]
     let saved_sigmask = mask_parked_initial_thread_signals();
     let code = match std::thread::Builder::new()
+        .name("forkless-main".to_string())
         // GNU variables.c FUNCNEST: 0/unset means no limit, so recursion
         // depth is bounded only by the real stack. Debug frames in the
         // executor's call chain run ~150KB each; 512MiB (reserved, not
@@ -2891,7 +2894,6 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
             // shell invoked as `sh` or in posix mode sources $ENV
             // (the env-file step below) instead of any rc file.
             forkless::invocation::nonlogin_interactive_files(&home, rc_override, exists)
-            rubash::invocation::nonlogin_interactive_files(home, rc_override, exists)
         } else {
             Vec::new()
         }

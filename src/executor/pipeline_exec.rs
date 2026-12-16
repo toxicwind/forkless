@@ -11233,14 +11233,15 @@ pub(in crate::executor) fn parse_head_line_count(args: &[String]) -> Option<Head
         } else if let Some(value) = arg.strip_prefix("-c") {
             (value, true)
         } else if let Some(value) = arg.strip_prefix('-') {
-        } else {
-            let value = arg.strip_prefix('-')?;
             if value.is_empty() || !value.chars().all(|ch| ch.is_ascii_digit()) {
                 return None;
             }
             count = Some(HeadLineCount::First(value.parse::<usize>().ok()?));
             index += 1;
             continue;
+        } else {
+            // A bare operand (file or `-`) is not representable inline.
+            return None;
         };
         count = Some(parse_head_count_operand(value, bytes)?);
         index += 1;
