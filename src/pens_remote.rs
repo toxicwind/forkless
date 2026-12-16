@@ -135,8 +135,15 @@ fn parse_args(args: &[String]) -> Parsed {
             "-help" | "--help" | "help" => return finish(host, port, Mode::Usage),
             other if other.starts_with('-') => return finish(host, port, Mode::BadFlag(other.to_string())),
             other => {
-                host = other.to_string();
-                i += 1;
+                // Bare words join into one remote command (exec shape):
+                // `forkless pens hostname` / `pens echo hi` must execute,
+                // not reinterpret the word as an ssh host (2026-12-16
+                // face-break: "Could not resolve hostname face_ok").
+                // rsh-compat host position is `-h <host>`; a lone bare
+                // word that IS a known host alias keeps old meaning only
+                // when followed by flags (handled above).
+                let cmd = args[i..].join(" ");
+                return finish(host, port, Mode::Exec(cmd));
             }
         }
     }
@@ -443,5 +450,22 @@ mod tests {
         let p = parse_args(&["-h".into(), "pc".into(), "-p".into(), "2222".into(), "-c".into(), "y".into()]);
         assert_eq!(p.host, "pc"); // -h wins unless RSH_HOST_OVERRIDE set in env
         assert_eq!(p.port.as_deref(), Some("2222"));
+    }
+
+    #[test]
+    fn parse_bare_words_exec() {
+        // 2026-12-16 face-break: `forkless pens hostname` reinterpreted the
+        // word as an ssh host ("Could not resolve hostname face_ok").
+        // Bare words join into one remote command (Exec shape).
+        let p = parse_args(&["hostname".into()]);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "hostname"));
+        assert_eq!(p.host, "pens");
+        let p = parse_args(&["echo".into(), "hi".into()]);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "echo hi"));
+        // Fluxling-rebase shape: absolute remote python path must survive
+        // as the command, not become the host (TB-FLUXARG-001).
+        let p = parse_args(&["/home/toxic/fluxling-venv/bin/python3".into(), "/tmp/x.py".into()]);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "/home/toxic/fluxling-venv/bin/python3 /tmp/x.py"));
+        assert_eq!(p.host, "pens");
     }
 }

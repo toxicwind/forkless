@@ -75,6 +75,15 @@ pub const FACES: &[FaceSpec] = &[
         stands_down_forms: &["-f/-F follow", "-c byte forms", "multiple files"],
     },
     FaceSpec {
+        name: "orchid-mcp",
+        version: "forkless orchid-mcp (repeat-to-MCP promotion)",
+        purpose: "Ledger of repeated -c invocations; promote signatures done 3+ times to related MCP calls (orchid 3x rule).",
+        examples: &["orchid-mcp promote", "orchid-mcp scan --write", "orchid-mcp stats"],
+        marker: MarkerStream::None,
+        exit_codes: &[0, 1, 2],
+        stands_down_forms: &[],
+    },
+    FaceSpec {
         name: "lsblk",
         version: "forkless lsblk (native Windows enumeration)",
         purpose: "List block devices / drives with sizes, types, filesystems, labels, and mountpoints.",
@@ -219,6 +228,6 @@ mod tests {
         for f in FACES {
             assert!(seen.insert(f.name), "duplicate face {}", f.name);
         }
-        assert_eq!(FACES.len(), 15);
+        assert_eq!(FACES.len(), 16);
     }
 }

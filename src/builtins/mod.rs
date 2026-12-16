@@ -32,6 +32,7 @@ pub mod kill;
 pub mod killall;
 pub mod logout;
 pub mod lsblk;
+pub mod orchid_mcp;
 pub mod nohup;
 pub mod pgrep;
 pub mod pkill;

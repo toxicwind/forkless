@@ -958,7 +958,6 @@ struct ListedCandidate {
 #[cfg(not(unix))]
 fn listed_candidates(name: &str, extensions: &[String]) -> Vec<ListedCandidate> {
     let base = Path::new(name);
-    let dotted = base.extension().is_some();
     let mut probes = Vec::with_capacity(extensions.len() + 1);
     let mut push = |candidate: &Path| {
         // file_name() is None for `.`/`..`-shaped candidates; the stat walk
@@ -973,14 +972,12 @@ fn listed_candidates(name: &str, extensions: &[String]) -> Vec<ListedCandidate> 
             });
         }
     };
-    if dotted {
-        push(base);
-    }
+    // Exact name first in both shapes (see executable_candidate):
+    // PATHEXT siblings are the fallback for an absent exact name,
+    // never a shadow over the spelled file.
+    push(base);
     for ext in extensions {
         push(&base.with_extension(ext));
-    }
-    if !dotted {
-        push(base);
     }
     probes
 }
@@ -4957,21 +4954,22 @@ fn executable_candidate<S: BuildHasher>(
     path: &Path,
     env_vars: &HashMap<String, String, S>,
 ) -> Option<PathBuf> {
-    // Extensionless names probe every PATHEXT candidate before the bare file
-    // (native wrappers like `code.cmd` win over an extensionless `code`).
-    // The post-is_file pass below must not repeat that same scan on a miss.
-    let probed_extensions = cfg!(windows) && path.extension().is_none();
-    if probed_extensions {
-        if let Some(candidate) = executable_extension_candidate(path, env_vars) {
-            return Some(candidate);
-        }
-    }
-
+    // Exact name first (the niubash#177 semantics the data-operand
+    // form at the slash_name form already states): when the spelled
+    // file exists it IS the program. GNU findcmd.c:384-387 hands a
+    // slash-bearing name to execve verbatim, and the per-directory
+    // PATH walk stats the exact name the same way. PATHEXT probing is
+    // the fallback for an ABSENT exact name (MSYS resolves absent
+    // `seq` -> `seq.exe`), never a shadow over a real file: with
+    // extension-first probing, a stale `rsh.cmd` sibling hijacked the
+    // canonical extensionless `rsh` shim and cmd.exe mangled its
+    // POSIX payload (2026-12-15 omp-latest rc127 receipt, rename-test
+    // proven).
     if path.is_file() {
         return Some(path.to_path_buf());
     }
 
-    if cfg!(windows) && !probed_extensions {
+    if cfg!(windows) {
         return executable_extension_candidate(path, env_vars);
     }
 
