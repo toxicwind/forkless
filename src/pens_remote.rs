@@ -11,7 +11,7 @@
 //!
 //! Forms:
 //!   forkless pens run [-c cmd] [-o [out.log]] [-d] [-H hosts] [-h host] [-p port]
-//!   forkless pens exec '<cmd>'          (no temp file, no prologue — emergency)
+//!   forkless pens [-t|-tt] exec '<cmd>' (allocate a remote TTY for TUIs)
 //!   forkless pens put LOCAL REMOTE      (scp)
 //!   forkless pens log                   (tail -n 100 /tmp/rsh.out)
 //! Bare `forkless pens -c ...` (rsh-compatible flags, no subcommand) also
@@ -21,8 +21,7 @@ use std::io::{self, Read, Write};
 use std::process::{Command, Stdio};
 
 const PROLOGUE: &str = "export PATH=\"$HOME/.local/bin:$PATH\"; export KAIROS_DEBUG=\"${KAIROS_DEBUG:-0}\"; [ -f \"$HOME/.config/shell/env.sh\" ] && . \"$HOME/.config/shell/env.sh\" 2>/dev/null; shopt -s expand_aliases 2>/dev/null; export PATH=\"$HOME/.local/bin:$PATH\"";
-const SSH_OPTS: [&str; 11] = [
-    "-T",
+const SSH_OPTS: [&str; 10] = [
     "-o", "BatchMode=yes",
     "-o", "ConnectTimeout=5",
     "-o", "ConnectionAttempts=1",
@@ -31,8 +30,9 @@ const SSH_OPTS: [&str; 11] = [
 ];
 
 const USAGE: &str = "usage: forkless pens run [-c cmd] [-o [out.log]] [-d] [-H h1,h2] [-h host] [-p port]
-       forkless pens exec '<cmd>' | put LOCAL REMOTE | log
+       forkless pens [-t] exec '<cmd>' | put LOCAL REMOTE | log
   (no args)      run stdin script (or ~/.local/bin/rcmd) on pens
+  -t             allocate a TTY (interactive Exec/Inline/Run only; replaces -T with -tt)
   -c 'cmd'       inline command, quote-safe
   -o [file]      tee output to local log (default ./rsh.out.log)
   -d             detach on pens; output to /tmp/rsh.out there
@@ -60,6 +60,7 @@ pub struct Parsed {
     mode: Mode,
     host: String,
     port: Option<String>,
+    tty: bool,
 }
 
 fn parse_args(args: &[String]) -> Parsed {
@@ -70,26 +71,40 @@ fn parse_args(args: &[String]) -> Parsed {
     let mut tee_out: Option<String> = None;
     let mut inline: Option<String> = None;
     let mut detach = false;
+    let mut tty = false;
     let mut i = 0;
+    if matches!(args.first().map(|s| s.as_str()), Some("-t" | "-tt")) {
+        tty = true;
+        i = 1;
+    }
     // Optional leading subcommand word.
-    if let Some(first) = args.first() {
+    if let Some(first) = args.get(i) {
         match first.as_str() {
-            "run" => i = 1,
+            "run" => i += 1,
             "exec" => {
-                let cmd = args.get(1).cloned().unwrap_or_default();
-                return finish(host, port, Mode::Exec(cmd));
+                let mut j = i + 1;
+                if matches!(args.get(j).map(|s| s.as_str()), Some("-t" | "-tt")) {
+                    tty = true;
+                    j += 1;
+                }
+                let cmd = args[j..].join(" ");
+                return finish(host, port, Mode::Exec(cmd), tty);
             }
             "put" => {
-                let l = args.get(1).cloned().unwrap_or_default();
-                let r = args.get(2).cloned().unwrap_or_default();
-                return finish(host, port, Mode::Put(l, r));
+                let l = args.get(i + 1).cloned().unwrap_or_default();
+                let r = args.get(i + 2).cloned().unwrap_or_default();
+                return finish(host, port, Mode::Put(l, r), false);
             }
-            "log" => return finish(host, port, Mode::Log),
+            "log" => return finish(host, port, Mode::Log, false),
             _ => {}
         }
     }
     while i < args.len() {
         match args[i].as_str() {
+            "-t" | "-tt" => {
+                tty = true;
+                i += 1;
+            }
             "-c" => {
                 inline = Some(args.get(i + 1).cloned().unwrap_or_default());
                 i += 2;
@@ -127,13 +142,13 @@ fn parse_args(args: &[String]) -> Parsed {
             "--put" => {
                 let l = args.get(i + 1).cloned().unwrap_or_default();
                 let r = args.get(i + 2).cloned().unwrap_or_default();
-                return finish(host, port, Mode::Put(l, r));
+                return finish(host, port, Mode::Put(l, r), false);
             }
             "--exec" => {
-                return finish(host, port, Mode::Exec(args.get(i + 1).cloned().unwrap_or_default()));
+                return finish(host, port, Mode::Exec(args.get(i + 1).cloned().unwrap_or_default()), tty);
             }
-            "-help" | "--help" | "help" => return finish(host, port, Mode::Usage),
-            other if other.starts_with('-') => return finish(host, port, Mode::BadFlag(other.to_string())),
+            "-help" | "--help" | "help" => return finish(host, port, Mode::Usage, false),
+            other if other.starts_with('-') => return finish(host, port, Mode::BadFlag(other.to_string()), tty),
             other => {
                 // Bare words join into one remote command (exec shape):
                 // `forkless pens hostname` / `pens echo hi` must execute,
@@ -143,7 +158,7 @@ fn parse_args(args: &[String]) -> Parsed {
                 // word that IS a known host alias keeps old meaning only
                 // when followed by flags (handled above).
                 let cmd = args[i..].join(" ");
-                return finish(host, port, Mode::Exec(cmd));
+                return finish(host, port, Mode::Exec(cmd), tty);
             }
         }
     }
@@ -152,27 +167,30 @@ fn parse_args(args: &[String]) -> Parsed {
             host = ov;
         }
     }
+    if tty && (matches!(mode, Mode::Log | Mode::Fan(_)) || detach || tee) {
+        return finish(host, port, Mode::BadFlag("-t".to_string()), false);
+    }
     if matches!(mode, Mode::Fan(_)) {
-        return finish(host, port, mode);
+        return finish(host, port, mode, tty);
     }
     if mode == Mode::Log {
-        return finish(host, port, mode);
+        return finish(host, port, mode, tty);
     }
     if detach {
-        return finish(host, port, Mode::Detach(inline));
+        return finish(host, port, Mode::Detach(inline), tty);
     }
     if tee {
-        return finish(host, port, Mode::Tee(inline, tee_out));
+        return finish(host, port, Mode::Tee(inline, tee_out), tty);
     }
     if let Some(cmd) = inline {
-        return finish(host, port, Mode::Inline(cmd));
+        return finish(host, port, Mode::Inline(cmd), tty);
     }
-    finish(host, port, Mode::Run)
+    finish(host, port, Mode::Run, tty)
 }
 
-fn finish(host: String, port: Option<String>, mode: Mode) -> Parsed {
+fn finish(host: String, port: Option<String>, mode: Mode, tty: bool) -> Parsed {
     let host = std::env::var("RSH_HOST_OVERRIDE").ok().filter(|v| !v.is_empty()).unwrap_or(host);
-    Parsed { mode, host, port }
+    Parsed { mode, host, port, tty }
 }
 
 /// Standard-alphabet base64, single line (the blob travels in one ssh argv).
@@ -202,18 +220,27 @@ fn ship(script: &str) -> String {
 }
 
 fn ssh_base(port: &Option<String>) -> Vec<String> {
+    ssh_base_tty(port, false)
+}
+
+fn ssh_base_tty(port: &Option<String>, tty: bool) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();
     if let Some(p) = port {
         v.push("-p".into());
         v.push(p.clone());
     }
+    v.push(if tty { "-tt".into() } else { "-T".into() });
     v.extend(SSH_OPTS.iter().map(|s| s.to_string()));
     v
 }
 
 fn run_one(host: &str, port: &Option<String>, b64: &str) -> i32 {
+    run_one_tty(host, port, b64, false)
+}
+
+fn run_one_tty(host: &str, port: &Option<String>, b64: &str, tty: bool) -> i32 {
     let remote = format!("echo {b64} | base64 -d > /tmp/rsh.$$.sh; bash /tmp/rsh.$$.sh; rc=$?; rm -f /tmp/rsh.$$.sh; exit $rc");
-    spawn_status("ssh", ssh_base(port), host, &remote)
+    spawn_status("ssh", ssh_base_tty(port, tty), host, &remote)
 }
 
 /// Governor admission for pens-face spawns (funnel census): every
@@ -250,6 +277,7 @@ fn spawn_status(prog: &str, mut pre: Vec<String>, host: &str, remote: &str) -> i
     let Some(lease) = gov_admit(prog) else { return 70 };
     let mut cmd = Command::new(prog);
     windowless(&mut cmd);
+    cmd.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit());
     cmd.args(&pre).arg(host).arg(remote);
     pre.clear();
     match cmd.status() {
@@ -293,6 +321,7 @@ pub fn run(args: &[String]) -> i32 {
     let parsed = parse_args(args);
     let host = parsed.host;
     let port = parsed.port;
+    let tty = parsed.tty;
     match parsed.mode {
         Mode::Usage => {
             eprintln!("{USAGE}");
@@ -307,7 +336,7 @@ pub fn run(args: &[String]) -> i32 {
             let rc = spawn_status("ssh", ssh_base(&port), &host, "tail -n 100 /tmp/rsh.out");
             rc
         }
-        Mode::Exec(cmd) => spawn_status("ssh", ssh_base(&port), &host, &cmd),
+        Mode::Exec(cmd) => spawn_status("ssh", ssh_base_tty(&port, tty), &host, &cmd),
         Mode::Put(l, r) => {
             if !std::path::Path::new(&l).is_file() {
                 eprintln!("rsh: put source not found: {l}");
@@ -345,10 +374,10 @@ pub fn run(args: &[String]) -> i32 {
             let remote = detach_remote(&b64);
             spawn_status("ssh", ssh_base(&port), &host, &remote)
         }
-        Mode::Inline(cmd) => run_one(&host, &port, &ship(&cmd)),
+        Mode::Inline(cmd) => run_one_tty(&host, &port, &ship(&cmd), tty),
         Mode::Run => {
             let script = stdin_script();
-            run_one(&host, &port, &ship(&script))
+            run_one_tty(&host, &port, &ship(&script), tty)
         }
         Mode::Tee(inline, out) => {
             let script = inline.unwrap_or_else(|| stdin_script());
@@ -450,6 +479,36 @@ mod tests {
         let p = parse_args(&["-h".into(), "pc".into(), "-p".into(), "2222".into(), "-c".into(), "y".into()]);
         assert_eq!(p.host, "pc"); // -h wins unless RSH_HOST_OVERRIDE set in env
         assert_eq!(p.port.as_deref(), Some("2222"));
+    }
+
+    #[test]
+    fn parse_tty_flag_shapes() {
+        let p = parse_args(&["-t".into(), "exec".into(), "omp-latest".into()]);
+        assert!(p.tty);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "omp-latest"));
+
+        let p = parse_args(&["exec".into(), "-tt".into(), "omp-latest".into()]);
+        assert!(p.tty);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "omp-latest"));
+
+        let p = parse_args(&["-t".into(), "omp-latest".into()]);
+        assert!(p.tty);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "omp-latest"));
+
+        let p = parse_args(&["run".into(), "-t".into(), "-c".into(), "tty".into()]);
+        assert!(p.tty);
+        assert!(matches!(p.mode, Mode::Inline(ref c) if c == "tty"));
+
+        let p = parse_args(&["-t".into(), "-l".into()]);
+        assert!(!p.tty);
+        assert!(matches!(p.mode, Mode::BadFlag(ref f) if f == "-t"));
+
+        let plain = ssh_base_tty(&None, false);
+        assert!(plain.contains(&"-T".to_string()));
+        assert!(!plain.contains(&"-tt".to_string()));
+        let forced = ssh_base_tty(&None, true);
+        assert!(forced.contains(&"-tt".to_string()));
+        assert!(!forced.contains(&"-T".to_string()));
     }
 
     #[test]
