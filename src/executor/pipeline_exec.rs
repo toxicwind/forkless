@@ -9035,6 +9035,7 @@ impl Executor {
             // (spec.apply) above stay inline.
             Some(
                 PipelineSlot::Doctor
+                | PipelineSlot::OrchidMcp
                 | PipelineSlot::Git
                 | PipelineSlot::GitW
                 | PipelineSlot::Lsblk
