@@ -161,6 +161,14 @@ pub fn execute(args: &[String]) -> i32 {
         rc == 125,
         &format!("userland bare rc={rc}, want 125"),
     );
+    // orchid-mcp repeat-promotion cell (3x rule): the verb exists, answers
+    // promote in bounded time, and records into the ledger on -c use.
+    let (out, rc) = probe("orchid-mcp promote --json");
+    check(
+        "orchid-mcp.promote",
+        rc == 0 && out.contains("\"promotions\""),
+        &format!("orchid-mcp promote --json rc={rc}, stdout missing promotions"),
+    );
     // Fluxling noop cells (2026-12-15): the suggestion hook must answer
     // live over its pens transport, and the stupid-script watch must
     // fire loudly before dispatch (DENIED gate line in governed doctor
