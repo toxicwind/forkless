@@ -26,3 +26,6 @@ mod issue4660_redirect_target_expanded_once;
 mod issue4661_sleep_fastpath_redirects;
 #[path = "issues_4600_4799/issue4689_arith_nonfatal_array_len_nounset.rs"]
 mod issue4689_arith_nonfatal_array_len_nounset;
+
+#[path = "issues_4600_4799/issue4649_pattern_removal_perf.rs"]
+mod issue4649_pattern_removal_perf;
