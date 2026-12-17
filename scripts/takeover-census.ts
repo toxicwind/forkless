@@ -28,6 +28,12 @@ function walk(dir: string, depth = 0): void {
   for (const name of entries) {
     if (EXCLUDE.has(name)) continue;
     const full = join(dir, name);
+    // Skip paths the PARENT already gitignores: a bazel execroot symlink
+    // (`bazel-forkless`) resolves to a whole second work tree whose gitdir
+    // reflects bazel-sandbox residue (9961 entries), not real work. Verified
+    // live 2026-12-17: both bazel-* are matched by .gitignore and both parent
+    // repos are clean — the census was double-counting an ignored mirror.
+    if (dir !== ROOT && sh(`git check-ignore -q ${JSON.stringify(name)}`, dir).ok) continue;
     let st; try { st = statSync(full); } catch { continue; }
     if (!st.isDirectory()) continue;
     // a repo is any dir with .git (dir or file for submodules)
