@@ -103,3 +103,31 @@ target-*/
 .moon/
 # agent scratch that is not doctrine
 .tmpwork2/
+
+# >>> takeover-lfs-bait (auto, 2026-12-17) >>>
+
+# LFS is full. Auto-ignored by takeover-driver.ts; originals stay on disk.
+# staged total was 29.5MB
+/proof-v2-leg-nopure.txt
+/proof-v2-leg-pure.txt
+*.rlib
+*.rmeta
+*.pdb
+*.dll
+*.exe
+*.o
+*.a
+/target-fluxarg/
+/Temp/
+/.local/
+/proof-v2-*
+/.smithers/
+*.iso
+*.vhd
+*.vhdx
+*.img
+*.zip
+*.7z
+*.tar.gz
+# <<< takeover-lfs-bait (auto, 2026-12-17) <<<
+
