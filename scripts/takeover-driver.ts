@@ -16,7 +16,7 @@
 // Usage: bun scripts/takeover-driver.ts [--root C:/dev] [--dry-run] [--push]
 import { execSync } from "node:child_process";
 import { existsSync, writeFileSync, mkdirSync, readdirSync, statSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const argv = process.argv.slice(2);
 function argOf(f: string, d: string) { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; }
@@ -193,7 +193,11 @@ function validGitDir(dir: string): boolean {
     const txt = readFileSync(g, "utf8");
     const m = /gitdir:\s*(.+)/.exec(txt);
     if (!m) return false;
-    if (!existsSync(m[1].trim())) return false;
+    // submodule gitfiles frequently store a RELATIVE gitdir (".git/modules/x"
+    // style) — resolve it against the repo dir, never against process cwd.
+    const raw = m[1].trim();
+    const resolved = /^([a-zA-Z]:)?[\\/]/.test(raw) ? raw : resolve(dir, raw);
+    if (!existsSync(resolved)) return false;
   }
   const top = sh("git rev-parse --show-toplevel", dir);
   if (!top.ok) return false;
