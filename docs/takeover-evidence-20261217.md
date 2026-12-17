@@ -77,3 +77,34 @@ absent. Not work; recorded, not touched:
 2. "skip parent-ignored dirs" skipped REAL nested repos (kilo/, kairos/,
    ffs-diff/, rubash/ are ignored by C:/dev/.gitignore:21 but are repos with
    real work). Fixed: skip only SYMLINK views (the bazel-* execroot mirrors).
+
+## Research receipt (TB-S06) — cited, 2026-12-17
+
+Sources queried via searxng (pens :25263, format=json) and blackbird (`forage`):
+
+1. git-scm.com/docs/gitignore — canonical gitignore spec (bing)
+2. github.com/MOZGIII/ue5-gitignore — "A git setup example with git-lfs for
+   Unreal" (yandex) → pattern precedent for gitignoring build/generated payloads
+3. github.com/JDonaghy/quadraui/issues/1551 (brave/ego) — the same "keep both
+   sides" merge question, independently ranked first by two engines
+4. stackoverflow.com/questions/13263902 — "git merge, keep both"
+5. stackoverflow.com/questions/46182123 — "How to resolve a git conflict by
+   keeping all additions from both sides?"
+6. Git - merge-strategies Documentation (returned by DDG via ego/drover)
+
+Decision taken from these: keep BOTH sides' hunks (union semantics) rather than
+ours/theirs. Implemented as `* merge=union` in each repo's local
+`.git/info/attributes` during the takeover merge — the pattern source is #3–#5,
+which all three engines agreed on.
+
+## Tool-lane final verdicts
+
+| Card | Lane | Verdict | Evidence |
+|---|---|---|---|
+| TB-P01/P03/P08 | playwright | PASS 2960ms | artifacts/ax-tree.txt (8 nodes), smoke.png, role-driven submit |
+| TB-S01/S04 | searxng | PASS | :25263 health 200; bing/brave/yandex answered 3 queries |
+| TB-B01/B02/B03/B05 | blackbird | PASS | forage v0.6.2; 30 rows "forkless", 126 rows LFS query |
+| TB-E01/E02/E04 | ego + drover | PASS | ddg+bing race bing 1737ms < ddg 1831ms; drover-ego.png 95,312 B |
+| TB-D01/D04 | drover | PASS | same race receipt |
+| TB-D02 | drover/baidu | BLOCKED — captcha | FINAL_URL=bioc-static.cdn.bcebos.com/pages/ds_svcp.html, snapshot "安全验证码-独立验证" |
+| TB-E03 | ego browser post | OPEN | browser-UI post to squawk not attempted (would need the squawk-web session in the ego profile) |
