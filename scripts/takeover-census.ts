@@ -33,7 +33,15 @@ function walk(dir: string, depth = 0): void {
     // reflects bazel-sandbox residue (9961 entries), not real work. Verified
     // live 2026-12-17: both bazel-* are matched by .gitignore and both parent
     // repos are clean — the census was double-counting an ignored mirror.
-    if (dir !== ROOT && sh(`git check-ignore -q ${JSON.stringify(name)}`, dir).ok) continue;
+    // Skip only SYMLINK views that the parent ignores. Real nested repos that the
+    // parent happens to ignore (kilo/, kairos/, ffs-diff/, rubash/ — verified
+    // live 2026-12-17, ignored by C:/dev/.gitignore:21) are still repos with
+    // real work and MUST be censused. bazel-* execroot symlinks are the only
+    // mirror case: their inner gitdir is a different work tree entirely.
+    if (dir !== ROOT) {
+      let sym = false; try { sym = statSync(full).isSymbolicLink(); } catch { /* gone */ }
+      if (sym && sh(`git check-ignore -q ${JSON.stringify(name)}`, dir).ok) continue;
+    }
     let st; try { st = statSync(full); } catch { continue; }
     if (!st.isDirectory()) continue;
     // a repo is any dir with .git (dir or file for submodules)
