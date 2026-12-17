@@ -69,3 +69,37 @@ bazel-testlogs/
 /p757_d$x/
 /live/
 pens-build.txt
+
+# LFS-quota guard (2026-12-17: fleet LFS is FULL — nothing that would
+# need LFS storage may be committed). Build artifacts, databases, and
+# large binaries are reproducible or runtime state, not source.
+# Rust alt-target dirs (any name starting with `target`).
+target-fluxarg/
+target-*/
+# Linked-object + debug-symbol artifacts (the >10MB LFS bait found by
+# the find -size +10M census: .rlib/.rmeta/.pdb/.exe outputs, incremental
+# .o graphs, dep-graph/query-cache).
+*.rlib
+*.rmeta
+*.pdb
+*.d
+# Fleet/runtime state with sqlite + ledgers (workflow.db >10MB).
+.smithers/
+# forkless runtime state (repeat-ledger etc).
+.local/
+# Host scratch lanes (kilo/kweb browser probes).
+/Temp/
+# Windows reserved-name device files created by path-translation probes
+# (AUX, CON, PRN, NUL, COM1-9, LPT1-9 — 3-byte stubs, invalid on checkout).
+/AUX
+/CON
+/PRN
+/NUL
+/COM[1-9]
+/LPT[1-9]
+# Proof/sim artifact dumps (proof-v2-* >10MB sim legs).
+/proof-v2-*
+# Bazel convenience dirs already covered by /bazel-*/; moon cache too.
+.moon/
+# agent scratch that is not doctrine
+.tmpwork2/
