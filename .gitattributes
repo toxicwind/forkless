@@ -61,3 +61,11 @@ tests/fixtures/ecosuite/bash-completion/** -text
 # fixture README, verified by the upstream.sha256 manifest); the verdict
 # TSVs are recorded evidence rows. Never let autocrlf smudge either side.
 tests/fixtures/ecosuite/modernish/** -text
+
+# Union merge (2026-12-17 forkless sprint): append-only ledgers keep both
+# sides when lanes collide — the PR-accept semantics the operator ordered.
+# A union conflict is never a drop; dedupe passes are separate work.
+TODOBAN.md merge=union
+CHANGELOG.md merge=union
+docs/ban-receipts.md merge=union
+*.md merge=union
