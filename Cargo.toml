@@ -8,12 +8,12 @@
 # gate (`scripts/check-workspace-deps.py`) pins both the members and their
 # allowed edges, so a new member cannot appear without editing that table.
 [workspace]
-members = ["crates/build-info", "crates/forkless-host", "crates/forkless-surface"]
+members = ["crates/build-info", "crates/forkless-host"]
 resolver = "2"
 
 [package]
 name = "forkless"
-version = "1.5.7"
+version = "1.5.6-forkless.0"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
@@ -126,7 +126,7 @@ signal-hook = { version = "0.3", features = ["extended-siginfo"] }
 # hashes in-process (tests/issues_2800_2999/issue2900_*), so sha2 stays a
 # dev-dependency.
 [build-dependencies]
-forkless-build-info = { path = "crates/build-info", version = "1.5.7" }
+forkless-build-info = { path = "crates/build-info", version = "1.5.6-forkless.0" }
 
 [dev-dependencies]
 pretty_assertions = "1.4"
@@ -134,8 +134,8 @@ sha2 = "0.10"
 
 [profile.release]
 opt-level = 3
-lto = true
-codegen-units = 1
+lto = "thin"
+codegen-units = 16
 
 [profile.dev]
 opt-level = 0

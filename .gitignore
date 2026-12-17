@@ -70,44 +70,68 @@ bazel-testlogs/
 /live/
 pens-build.txt
 
-# LFS-quota guard (2026-12-17: fleet LFS is FULL — nothing that would
-# need LFS storage may be committed). Build artifacts, databases, and
-# large binaries are reproducible or runtime state, not source.
-# Rust alt-target dirs (any name starting with `target`).
-target-fluxarg/
-target-*/
-# Linked-object + debug-symbol artifacts (the >10MB LFS bait found by
-# the find -size +10M census: .rlib/.rmeta/.pdb/.exe outputs, incremental
-# .o graphs, dep-graph/query-cache).
-*.rlib
-*.rmeta
-*.pdb
-*.d
-# Fleet/runtime state with sqlite + ledgers (workflow.db >10MB).
-.smithers/
-# forkless runtime state (repeat-ledger etc).
-.local/
-# Host scratch lanes (kilo/kweb browser probes).
-/Temp/
-# Windows reserved-name device files created by path-translation probes
-# (AUX, CON, PRN, NUL, COM1-9, LPT1-9 — 3-byte stubs, invalid on checkout).
-/AUX
-/CON
-/PRN
-/NUL
-/COM[1-9]
-/LPT[1-9]
-# Proof/sim artifact dumps (proof-v2-* >10MB sim legs).
-/proof-v2-*
-# Bazel convenience dirs already covered by /bazel-*/; moon cache too.
-.moon/
-# agent scratch that is not doctrine
-.tmpwork2/
-
 # >>> takeover-lfs-bait (auto, 2026-12-17) >>>
 
 # LFS is full. Auto-ignored by takeover-driver.ts; originals stay on disk.
-# staged total was 29.5MB
+# staged total was 1082.7MB
+/external/bazel_tools/jdk/bin/server/jvm.dll
+/jvm.dll
+/external/bazel_tools/jdk/lib/modules
+/modules
+/external/rules_rust++rust+rw-1704990954_tools/bin/cargo.exe
+/cargo.exe
+/external/rules_rust++rust+rw-1704990954_tools/bin/cargo.pdb
+/cargo.pdb
+/external/rules_rust++rust+rw-1704990954_tools/bin/clippy-driver.exe
+/clippy-driver.exe
+/external/rules_rust++rust+rw-1704990954_tools/bin/clippy-driver.pdb
+/clippy-driver.pdb
+/external/rules_rust++rust+rw-1704990954_tools/bin/rustc_driver-85093511a8bf3dea.dll
+/rustc_driver-85093511a8bf3dea.dll
+/external/rules_rust++rust+rw-1704990954_tools/bin/rustc_driver-85093511a8bf3dea.pdb
+/rustc_driver-85093511a8bf3dea.pdb
+/external/rules_rust++rust+rw-1704990954_tools/bin/rustdoc.exe
+/rustdoc.exe
+/external/rules_rust++rust+rw-1704990954_tools/bin/rustdoc.pdb
+/rustdoc.pdb
+/external/rules_rust++rust+rw-1704990954_tools/bin/std-b06dc11784c50e73.dll
+/std-b06dc11784c50e73.dll
+/external/rules_rust++rust+rw-1704990954_tools/bin/std-b06dc11784c50e73.pdb
+/std-b06dc11784c50e73.pdb
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llc.exe
+/llc.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-ar.exe
+/llvm-ar.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-nm.exe
+/llvm-nm.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-objdump.exe
+/llvm-objdump.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-profdata.exe
+/llvm-profdata.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-readobj.exe
+/llvm-readobj.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/opt.exe
+/opt.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/rust-lld.exe
+/rust-lld.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/wasm-component-ld.exe
+/wasm-component-ld.exe
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/bin/wasm-component-ld.pdb
+/wasm-component-ld.pdb
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/liballoc-f76a3b67a4c83aed.rlib
+/liballoc-f76a3b67a4c83aed.rlib
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/libcompiler_builtins-c1eb1b1fafb0b4f8.rlib
+/libcompiler_builtins-c1eb1b1fafb0b4f8.rlib
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/libcore-998a40d0753fbf73.rlib
+/libcore-998a40d0753fbf73.rlib
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/libstd-b06dc11784c50e73.rlib
+/libstd-b06dc11784c50e73.rlib
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/libtest-73b1f067f7d4c5d8.rlib
+/libtest-73b1f067f7d4c5d8.rlib
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/std-b06dc11784c50e73.dll
+/std-b06dc11784c50e73.dll
+/external/rules_rust++rust+rw-1704990954_tools/lib/rustlib/x86_64-pc-windows-msvc/lib/std-b06dc11784c50e73.pdb
+/std-b06dc11784c50e73.pdb
 /proof-v2-leg-nopure.txt
 /proof-v2-leg-pure.txt
 *.rlib
@@ -131,3 +155,15 @@ target-*/
 *.tar.gz
 # <<< takeover-lfs-bait (auto, 2026-12-17) <<<
 
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
+/external/
