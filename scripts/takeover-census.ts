@@ -54,7 +54,12 @@ function walk(dir: string, depth = 0): void {
       rows.push({
         repo: full,
         branch: sh("git branch --show-current", full).trim() || "(detached)",
-        dirty: lines.filter((l) => /^.M| .M| .D/.test(l)).length,
+        // ALL porcelain entries count as work. The previous regex
+        // (/^.M| .M| .D/) matched only UNSTAGED edits, so a repo left holding
+        // staged-only entries ("A  x", "M  x") read as clean and was skipped.
+        // Verified live 2026-12-17: kilo(13), kairos(1), ffs-diff(4), rubash(4),
+        // blackbird(8), bench-muse/kilo(4) were all invisible to the census.
+        dirty: lines.length,
         untracked: lines.filter((l) => l.startsWith("??")).length,
         staged: lines.filter((l) => /^[MADRC]/.test(l)).length,
         commitsAhead: Number(sh("git rev-list --count @{u}..HEAD 2>/dev/null || echo 0", full).trim()) || 0,
