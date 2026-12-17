@@ -5138,6 +5138,7 @@ fn unix_bin_basename(name: &str) -> Option<&str> {
 pub(crate) enum ShellPathIntent {
     Read,
     Write,
+    Lookup,
 }
 
 pub(crate) fn shell_path_to_windows<S: BuildHasher>(

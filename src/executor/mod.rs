@@ -6,6 +6,7 @@ pub(crate) mod arithmetic;
 pub(crate) mod glob;
 pub(crate) mod line_ending;
 pub(crate) mod path;
+pub(crate) mod path_env;
 pub(crate) mod runtime_parse_cache;
 pub(crate) mod strmatch;
 pub(crate) mod types;

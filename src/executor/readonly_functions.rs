@@ -571,49 +571,55 @@ impl Executor {
                 crate::executor::substitution_metadata::env_value_to_os_string(&value),
             );
         }
+        // Emit VAR_WIN variants for translated path-like env vars
+        use crate::executor::path_env::take_win_variants;
+        for (win_name, win_value) in take_win_variants() {
+            process.env(
+                win_name,
+                crate::executor::substitution_metadata::env_value_to_os_string(&win_value),
+            );
+        }
     }
 
-    pub(in crate::executor) fn child_env_value(&self, name: &str, value: &str) -> String {
-        if cfg!(windows) && name.eq_ignore_ascii_case("PATH") {
-            return shell_path_to_process(value, &self.shell_state.env_vars);
+        pub(in crate::executor) fn child_env_value(&self, name: &str, value: &str) -> String {
+        // Try the new comprehensive path translation first (Windows only)
+        #[cfg(windows)]
+        {
+            use crate::executor::path_env::{translate_env_var, PathEnvRegistry};
+            static REGISTRY: std::sync::OnceLock<PathEnvRegistry> = std::sync::OnceLock::new();
+            let registry = REGISTRY.get_or_init(PathEnvRegistry::new);
+            if let Some(translated) = translate_env_var(name, value, &self.shell_state.env_vars, registry) {
+                if translated.translated {
+                    if registry.get(name).map(|c| c.emit_win_variant).unwrap_or(false) {
+                        let win_name = format!("{}_WIN", name);
+                        crate::executor::path_env::set_win_variant(&win_name, &translated.win_value);
+                    }
+                    return translated.win_value;
+                }
+            }
         }
-        if cfg!(windows) && name == "TMPDIR" {
-            // unixwin/niubash#162: an exported TMPDIR must cross the child
-            // boundary in Windows-native form (drive letter, forward slashes
-            // so script children can re-parse it without backslash escapes —
-            // docs/issue329-path-form-policy-analysis.md FFmpeg corollary).
-            // The previous slash-drive `/c/...` form is not a Windows path:
-            // foreign children that prefer TMPDIR over TEMP/TMP (Bun-compiled
-            // executables, e.g. the opencode TUI) resolve it drive-relative,
-            // the bunfs `B:` extraction then fails, and dlopen falls back to
-            // the virtual `B:/~BUN/root/...` path — ERROR_MOD_NOT_FOUND 126.
-            // Same boundary contract as the PATH branch above
-            // (shell_path_to_process): shell display form inside, process
-            // form outside. `/tmp` maps to the real temp backing dir via
-            // shell_path_to_windows, so an exported POSIX TMPDIR stays
-            // usable too.
-            return shell_path_to_windows(value, &self.shell_state.env_vars)
+        
+        // Fallback to existing special cases
+        #[cfg(windows)]
+        if name.eq_ignore_ascii_case("PATH") {
+            return crate::executor::path::shell_path_to_process(value, &self.shell_state.env_vars);
+        }
+        #[cfg(windows)]
+        if name == "TMPDIR" {
+            return crate::executor::path::shell_path_to_windows(value, &self.shell_state.env_vars)
                 .to_string_lossy()
                 .replace('\\', "/");
         }
-        if cfg!(windows) && name.eq_ignore_ascii_case("HOME") {
-            // An exported HOME must cross the child boundary in
-            // Windows-native form (drive letter, backslash separators). The
-            // shell stores HOME in POSIX form (`C:/Users/...` or
-            // `/cygdrive/c/Users/...` under the msys persona), which native
-            // Windows children such as PowerShell cannot resolve —
-            // `C:\cygdrive\c\Users\...` is not a real directory.
-            // `shell_path_to_windows` maps `/cygdrive/X/...` and `/X/...`
-            // to `X:\...`, and pass-through native spellings stay native.
-            return shell_path_to_windows(value, &self.shell_state.env_vars)
+        #[cfg(windows)]
+        if name.eq_ignore_ascii_case("HOME") {
+            return crate::executor::path::shell_path_to_windows(value, &self.shell_state.env_vars)
                 .to_string_lossy()
                 .to_string();
         }
-        // GNU variables.c:4850 make_env_array_from_var_list copies raw cell
-        // bytes verbatim. Keep raw-byte marker pairs intact here so the
-        // `OsString` / `CString` child boundary (`env_value_to_os_string` /
-        // `env_entry_c_bytes`) decodes them directly to raw bytes without
-        // widening `0xFF` to `U+00FF` (`0xC3 0xBF`, rubash#3965).
+        
+        // Default: pass through unchanged
         value.to_string()
     }
 }
+
+
