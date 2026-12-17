@@ -596,6 +596,19 @@ impl Executor {
                 .to_string_lossy()
                 .replace('\\', "/");
         }
+        if cfg!(windows) && name.eq_ignore_ascii_case("HOME") {
+            // An exported HOME must cross the child boundary in
+            // Windows-native form (drive letter, backslash separators). The
+            // shell stores HOME in POSIX form (`C:/Users/...` or
+            // `/cygdrive/c/Users/...` under the msys persona), which native
+            // Windows children such as PowerShell cannot resolve —
+            // `C:\cygdrive\c\Users\...` is not a real directory.
+            // `shell_path_to_windows` maps `/cygdrive/X/...` and `/X/...`
+            // to `X:\...`, and pass-through native spellings stay native.
+            return shell_path_to_windows(value, &self.shell_state.env_vars)
+                .to_string_lossy()
+                .to_string();
+        }
         // GNU variables.c:4850 make_env_array_from_var_list copies raw cell
         // bytes verbatim. Keep raw-byte marker pairs intact here so the
         // `OsString` / `CString` child boundary (`env_value_to_os_string` /
