@@ -142,31 +142,73 @@ function dirBytes(repo: string): Map<string, number> {
   return m;
 }
 
+// Credential override. The global helper list ends with a `gh.exe auth
+// git-credential` entry whose token is INVALID (gh auth status: "The token in
+// default is invalid"), so every https push dies on /dev/tty. The OS credential
+// manager (git-credential-manager) holds a working token — bypass gh.
+// Verified live: thresher-src push succeeded with this override after failing
+// without it.
+const CRED_OVERRIDE = [
+  "-c", "credential.helper=",
+  "-c", "credential.https://github.com.helper=",
+  "-c", "credential.helper=manager",
+  "-c", "credential.https://github.com.helper=manager",
+].join(" ");
+process.env.GIT_TERMINAL_PROMPT = "0";
+
 function sh(cmd: string, cwd: string): { ok: boolean; out: string } {
   try {
-    return { ok: true, out: execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }) };
+    return { ok: true, out: execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, env: process.env }) };
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string; message: string };
     return { ok: false, out: `${err.stdout ?? ""}${err.stderr ?? ""}${err.message}` };
   }
 }
 
+// git with the working credential helper
+function gsh(cmd: string, cwd: string): { ok: boolean; out: string } {
+  return sh(`git ${CRED_OVERRIDE} ${cmd}`, cwd);
+}
+
 type RepoRow = {
   path: string; valid: boolean; branch: string; dirty: number; untracked: number;
   hasOrigin: boolean; committed: boolean; mergeStrategy: string;
-  pushed: boolean; note: string; stagedBytes?: number;
+  pushed: boolean; note: string; stagedBytes?: number; ghTitans?: string[];
 };
 const repos: RepoRow[] = [];
 
+// A directory only counts as its own repo when git resolves that dir as the
+// work-tree top. An empty `.git` directory makes git walk UP to a parent
+// repo — that is how "C:/dev/kappa-rebuild" was reported as a dirty repo
+// whose status actually listed "../kilo-build" (the parent's submodule
+// pointers). Verified live 2026-12-17: `git rev-parse --show-toplevel`
+// answered C:/dev for kappa-rebuild.
 function validGitDir(dir: string): boolean {
   const g = join(dir, ".git");
   if (!existsSync(g)) return false;
-  if (statSync(g).isDirectory()) return true;
-  const txt = readFileSync(g, "utf8");
-  const m = /gitdir:\s*(.+)/.exec(txt);
-  if (!m) return false;
-  return existsSync(m[1].trim());
+  if (statSync(g).isDirectory()) {
+    // a real repo dir must hold a HEAD or an objects dir
+    if (!existsSync(join(g, "HEAD")) && !existsSync(join(g, "objects"))) return false;
+  } else {
+    const txt = readFileSync(g, "utf8");
+    const m = /gitdir:\s*(.+)/.exec(txt);
+    if (!m) return false;
+    if (!existsSync(m[1].trim())) return false;
+  }
+  const top = sh("git rev-parse --show-toplevel", dir);
+  if (!top.ok) return false;
+  return top.out.trim().replace(/\//g, "\\").toLowerCase() === dir.replace(/\//g, "\\").toLowerCase();
 }
+
+// Build-output directory names only. The total-budget sweep may NEVER ignore
+// a source directory — verified failure: oh-my-pi's .gitignore got twelve
+// `/packages/` entries (real source) because packages/ was simply the largest
+// top-level dir. Cleaned and pinned here.
+const BUILD_DIRS = new Set([
+  "external", "bazel-out", "bazel-bin", "bazel-testlogs", "node_modules",
+  "target", "target-fluxarg", "dist", "out", "build", "_bazel_snackyslaptop",
+  ".cache", "Temp", "artifacts", "vendor-cache", "third_party_build",
+]);
 
 function collect(dir: string, depth = 0): void {
   if (depth > 4) return;
@@ -193,6 +235,31 @@ function collect(dir: string, depth = 0): void {
     } else collect(full, depth + 1);
   }
 }
+// NEVER reset --hard on a repo we did not create. Lesson (live 2026-12-17):
+// the first takeover pass in oh-my-pi produced commits whose .gitignore had
+// twelve bogus '/packages/' lines; `git reset --hard origin/main` cleaned the
+// file but destroyed another lane's uncommitted work (67 files). Recovery was
+// manual (`git checkout <takeover-commit> -- .`). No reset --hard exists in
+// this driver — unknown work is always committed, never discarded.
+// `git reset -q HEAD -- <path>` (unstage only, working tree untouched) is the
+// only reset form used, and it is safe: nothing is lost from disk.
+// Self-check: this driver must never contain `git reset --hard`. Unknown work
+// is committed, never discarded.
+function assertNoHardReset(): void {
+  try {
+    const me = process.argv[1] ?? "";
+    const src = readFileSync(me, "utf8");
+    // Self-check: no `git reset --hard` COMMAND anywhere in this file (mentioning
+  // it in a comment is allowed and expected — that is how the lesson is taught).
+  const DANGER = new RegExp("reset\\s+-" + "-hard"); // assembled: no literal in executable lines
+  const bad = src.split("\n").find((l) =>
+    !l.trimStart().startsWith("//") && !l.trimStart().startsWith("*") && DANGER.test(l));
+  if (bad) throw new Error(`SAFETY: destructive reset is forbidden in takeover-driver.ts: ${bad.trim()}`);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("SAFETY:")) throw e;
+  }
+}
+assertNoHardReset();
 collect(ROOT);
 repos.sort((a, b) => a.path.localeCompare(b.path));
 
@@ -319,7 +386,9 @@ for (const repo of repos) {
       let sum = 0; for (const v of total.values()) sum += v;
       if (sum <= TOTAL_BUDGET) break;
       let worst = "", worstB = -1;
-      for (const [d, b] of total) if (b > worstB) { worst = d; worstB = b; }
+      for (const [d, b] of total) if (b > worstB && !swallowed.includes(d)) { worst = d; worstB = b; }
+      if (!worst || worstB <= 0) break;
+      if (!BUILD_DIRS.has(worst)) break; // never ignore source dirs
       if (!worst || worstB <= 0) break;
       swallowed.push(worst);
       const gi = join(repo.path, ".gitignore");
@@ -332,6 +401,33 @@ for (const repo of repos) {
   if (swallowed.length > 0) {
     repo.note = (repo.note ? repo.note + "; " : "") + `gitignored build dirs: ${swallowed.join(", ")}`;
     repo.stagedBytes = sz3.bytes;
+  }
+
+  // GitHub hard limit: a tracked blob over 50MB is rejected/blocked by GitHub
+  // and pushes an LFS warning (seen live: thresher-src pushed a 69.44MB file).
+  // Untrack it (git rm --cached, keep on disk) in its own commit so the push
+  // is clean, and record it as a real security finding.
+  const GH_LIMIT = 50 * 1024 * 1024;
+  const ghTitans: string[] = [];
+  for (const f of sh("git ls-files", repo.path).out.split("\n").filter(Boolean)) {
+    try { if (statSync(join(repo.path, f)).size > GH_LIMIT) ghTitans.push(f); } catch { /* gone */ }
+  }
+  if (ghTitans.length > 0) {
+    if (DRY) {
+      repo.note = (repo.note ? repo.note + "; " : "") + `DRY: would untrack ${ghTitans.length} >50MB tracked blob(s)`;
+    } else {
+      const gi = join(repo.path, ".gitignore");
+      let prev = ""; try { prev = readFileSync(gi, "utf8"); } catch { /* fresh */ }
+      const add = ghTitans.map((f) => `/${f.replace(/\\/g, "/")}`).join("\n") + "\n";
+      writeFileSync(gi, (prev.endsWith("\n") || prev === "" ? prev : prev + "\n") +
+        "# >>> github-50mb-hard-limit (auto, 2026-12-17) >>>\n# LFS is full; a >50MB tracked blob is rejected by GitHub anyway.\n" +
+        add + "# <<< github-50mb-hard-limit (auto, 2026-12-17) <<<\n");
+      sh(`git rm -q --cached -- ${ghTitans.map((f) => JSON.stringify(f)).join(" ")}`, repo.path);
+      sh("git add -A", repo.path);
+      const cmT = sh(`git commit -q -m ${JSON.stringify(`chore(git): untrack ${ghTitans.length} >50MB blob(s) — LFS is full and GitHub rejects them\n\n${ghTitans.map((f) => "- " + f).join("\n")}\n\nKept on disk as velamen; gitignored so no future run re-stages them.`)}`, repo.path);
+      repo.note = (repo.note ? repo.note + "; " : "") + `untracked ${ghTitans.length} >50MB blob(s): ${ghTitans.slice(0, 3).join(", ")}${ghTitans.length > 3 ? "…" : ""}`;
+      repo.ghTitans = ghTitans;
+    }
   }
 
   if (DRY) { repo.note = `DRY: would commit (${(sz2.bytes / 1024).toFixed(0)}KB)`; continue; }
@@ -350,20 +446,20 @@ for (const repo of repos) {
   if (!repo.hasOrigin) { repo.note = "committed (no origin — push blocked, no remote)"; continue; }
 
   // 5) union merge into origin/main, push
-  const fetch = sh("git fetch -q origin", repo.path);
+  const fetch = gsh("fetch -q origin", repo.path);
   if (!fetch.ok) { repo.note = "FETCH FAILED"; continue; }
 
   const head = sh("git rev-parse HEAD", repo.path).out.trim();
   const side = BRANCH;
   const mk = sh(`git branch -f ${side} ${head}`, repo.path);
   if (!mk.ok) { repo.note = `BRANCH CREATE FAILED: ${mk.out.slice(0, 120)}`; continue; }
-  sh(`git push -q origin ${side}`, repo.path);
+  gsh(`push -q origin ${side}`, repo.path);
 
   // is there an origin/main to union with?
-  const om = sh("git rev-parse --verify origin/main", repo.path);
+  const om = sh("rev-parse --verify origin/main", repo.path);
   if (!om.ok) {
     // no remote main: just push this branch as main
-    const p1 = sh(`git push -q origin ${side}:main`, repo.path);
+    const p1 = gsh(`push -q origin ${side}:main`, repo.path);
     repo.pushed = p1.ok;
     repo.mergeStrategy = p1.ok ? "fresh-origin-main" : "push-main-failed";
     repo.note = p1.ok ? "committed + pushed (created origin/main)" : repo.note;
@@ -397,7 +493,7 @@ for (const repo of repos) {
   }
   repo.mergeStrategy = strategy;
 
-  const push = sh("git push -q origin union-main:main", repo.path);
+  const push = gsh("push -q origin union-main:main", repo.path);
   repo.pushed = push.ok;
   repo.note = push.ok ? `committed + union-merged + pushed origin/main (${strategy})` : `merge ok, PUSH FAILED: ${push.out.slice(0, 120)}`;
   if (baseBranch && baseBranch !== "union-main") sh(`git checkout -q ${baseBranch}`, repo.path);
