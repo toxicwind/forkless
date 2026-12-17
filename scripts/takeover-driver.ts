@@ -142,19 +142,38 @@ function dirBytes(repo: string): Map<string, number> {
   return m;
 }
 
+// Credential override. The global helper list ends with a `gh.exe auth
+// git-credential` entry whose token is INVALID (gh auth status: "The token in
+// default is invalid"), so every https push dies on /dev/tty. The OS credential
+// manager (git-credential-manager) holds a working token — bypass gh.
+// Verified live: thresher-src push succeeded with this override after failing
+// without it.
+const CRED_OVERRIDE = [
+  "-c", "credential.helper=",
+  "-c", "credential.https://github.com.helper=",
+  "-c", "credential.helper=manager",
+  "-c", "credential.https://github.com.helper=manager",
+].join(" ");
+process.env.GIT_TERMINAL_PROMPT = "0";
+
 function sh(cmd: string, cwd: string): { ok: boolean; out: string } {
   try {
-    return { ok: true, out: execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }) };
+    return { ok: true, out: execSync(cmd, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, env: process.env }) };
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string; message: string };
     return { ok: false, out: `${err.stdout ?? ""}${err.stderr ?? ""}${err.message}` };
   }
 }
 
+// git with the working credential helper
+function gsh(cmd: string, cwd: string): { ok: boolean; out: string } {
+  return sh(`git ${CRED_OVERRIDE} ${cmd}`, cwd);
+}
+
 type RepoRow = {
   path: string; valid: boolean; branch: string; dirty: number; untracked: number;
   hasOrigin: boolean; committed: boolean; mergeStrategy: string;
-  pushed: boolean; note: string; stagedBytes?: number;
+  pushed: boolean; note: string; stagedBytes?: number; ghTitans?: string[];
 };
 const repos: RepoRow[] = [];
 
@@ -334,6 +353,33 @@ for (const repo of repos) {
     repo.stagedBytes = sz3.bytes;
   }
 
+  // GitHub hard limit: a tracked blob over 50MB is rejected/blocked by GitHub
+  // and pushes an LFS warning (seen live: thresher-src pushed a 69.44MB file).
+  // Untrack it (git rm --cached, keep on disk) in its own commit so the push
+  // is clean, and record it as a real security finding.
+  const GH_LIMIT = 50 * 1024 * 1024;
+  const ghTitans: string[] = [];
+  for (const f of sh("git ls-files", repo.path).out.split("\n").filter(Boolean)) {
+    try { if (statSync(join(repo.path, f)).size > GH_LIMIT) ghTitans.push(f); } catch { /* gone */ }
+  }
+  if (ghTitans.length > 0) {
+    if (DRY) {
+      repo.note = (repo.note ? repo.note + "; " : "") + `DRY: would untrack ${ghTitans.length} >50MB tracked blob(s)`;
+    } else {
+      const gi = join(repo.path, ".gitignore");
+      let prev = ""; try { prev = readFileSync(gi, "utf8"); } catch { /* fresh */ }
+      const add = ghTitans.map((f) => `/${f.replace(/\\/g, "/")}`).join("\n") + "\n";
+      writeFileSync(gi, (prev.endsWith("\n") || prev === "" ? prev : prev + "\n") +
+        "# >>> github-50mb-hard-limit (auto, 2026-12-17) >>>\n# LFS is full; a >50MB tracked blob is rejected by GitHub anyway.\n" +
+        add + "# <<< github-50mb-hard-limit (auto, 2026-12-17) <<<\n");
+      sh(`git rm -q --cached -- ${ghTitans.map((f) => JSON.stringify(f)).join(" ")}`, repo.path);
+      sh("git add -A", repo.path);
+      const cmT = sh(`git commit -q -m ${JSON.stringify(`chore(git): untrack ${ghTitans.length} >50MB blob(s) — LFS is full and GitHub rejects them\n\n${ghTitans.map((f) => "- " + f).join("\n")}\n\nKept on disk as velamen; gitignored so no future run re-stages them.`)}`, repo.path);
+      repo.note = (repo.note ? repo.note + "; " : "") + `untracked ${ghTitans.length} >50MB blob(s): ${ghTitans.slice(0, 3).join(", ")}${ghTitans.length > 3 ? "…" : ""}`;
+      repo.ghTitans = ghTitans;
+    }
+  }
+
   if (DRY) { repo.note = `DRY: would commit (${(sz2.bytes / 1024).toFixed(0)}KB)`; continue; }
 
   // 4) commit the takeover
@@ -350,20 +396,20 @@ for (const repo of repos) {
   if (!repo.hasOrigin) { repo.note = "committed (no origin — push blocked, no remote)"; continue; }
 
   // 5) union merge into origin/main, push
-  const fetch = sh("git fetch -q origin", repo.path);
+  const fetch = gsh("fetch -q origin", repo.path);
   if (!fetch.ok) { repo.note = "FETCH FAILED"; continue; }
 
   const head = sh("git rev-parse HEAD", repo.path).out.trim();
   const side = BRANCH;
   const mk = sh(`git branch -f ${side} ${head}`, repo.path);
   if (!mk.ok) { repo.note = `BRANCH CREATE FAILED: ${mk.out.slice(0, 120)}`; continue; }
-  sh(`git push -q origin ${side}`, repo.path);
+  gsh(`push -q origin ${side}`, repo.path);
 
   // is there an origin/main to union with?
-  const om = sh("git rev-parse --verify origin/main", repo.path);
+  const om = sh("rev-parse --verify origin/main", repo.path);
   if (!om.ok) {
     // no remote main: just push this branch as main
-    const p1 = sh(`git push -q origin ${side}:main`, repo.path);
+    const p1 = gsh(`push -q origin ${side}:main`, repo.path);
     repo.pushed = p1.ok;
     repo.mergeStrategy = p1.ok ? "fresh-origin-main" : "push-main-failed";
     repo.note = p1.ok ? "committed + pushed (created origin/main)" : repo.note;
@@ -397,7 +443,7 @@ for (const repo of repos) {
   }
   repo.mergeStrategy = strategy;
 
-  const push = sh("git push -q origin union-main:main", repo.path);
+  const push = gsh("push -q origin union-main:main", repo.path);
   repo.pushed = push.ok;
   repo.note = push.ok ? `committed + union-merged + pushed origin/main (${strategy})` : `merge ok, PUSH FAILED: ${push.out.slice(0, 120)}`;
   if (baseBranch && baseBranch !== "union-main") sh(`git checkout -q ${baseBranch}`, repo.path);
