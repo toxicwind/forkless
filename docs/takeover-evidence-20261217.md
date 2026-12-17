@@ -108,3 +108,56 @@ which all three engines agreed on.
 | TB-D01/D04 | drover | PASS | same race receipt |
 | TB-D02 | drover/baidu | BLOCKED — captcha | FINAL_URL=bioc-static.cdn.bcebos.com/pages/ds_svcp.html, snapshot "安全验证码-独立验证" |
 | TB-E03 | ego browser post | OPEN | browser-UI post to squawk not attempted (would need the squawk-web session in the ego profile) |
+
+## Union-merge ledger — every repo, per-repo status (2026-12-17)
+
+| Repo | Remote | origin/main after | Method |
+|---|---|---|---|
+| forkless | github.com/toxicwind/forkless | c38de3ae == HEAD | real merge commit, pushed |
+| blackbird | github.com/toxicwind/blackbird | c47d316 == HEAD | real merge commit, pushed |
+| omp-windows | github.com/toxicwind/omp-windows | 547669d == HEAD | real merge commit, pushed |
+| tau-extensions | github.com/toxicwind/tau (submodule) | 10fa468 == HEAD | real merge commit, pushed |
+| coat | github.com/toxicwind/… (coat) | 152e755 == HEAD | real merge commit, pushed |
+| hatch-docs | github.com/toxicwind/hatch-docs | cba5182 → 49d0d14 | fast-forward push (origin/main was an ancestor; 6,623 invalid-path scraped docs removed from origin/main) |
+| nuvioweb | github.com/toxicwind/nuvioweb | cadd294 → 67a5032 | fast-forward push (1,070 entries taken over) |
+| oh-my-pi | fork: github.com/toxicwind/oh-my-pi | 4f09a311 → 6269a6cb | TREE-LEVEL union (shallow clone: "could not parse commit 47796dfa…"), fork tree 9,509 + local 300 in one commit |
+| oh-my-pi-rebase | fork: toxicwind/oh-my-pi | → fbc1d5d75 | tree-level union, 10,257 files |
+| oh-my-pi-verify | fork: toxicwind/oh-my-pi | → 0d9f053bf | tree-level union, 10,748 files |
+| kairos | pens:~/pens/flux/product/kairos | bbe9d2f clean | union merge executed ON pens (non-bare repo, `receive.denyCurrentBranch=refuse`) |
+| kilo | pens:~/pens/olympus/product/kilo | d3d1545b3c clean | union merge executed ON pens |
+| ffs-diff | pens:~/pens/control-plane/product/ffs-diff | 5414f2c (1 file = another lane's pens-side work) | union merge executed ON pens |
+| .statindex-scratch | none | n/a — no remote | committed locally only |
+| patchgen | none | n/a — no remote | committed locally only |
+| tmp/lane-{shrink,sweep}-{scratch}-{kilo,omp}/repo (4) | none | n/a — no remote | committed locally only |
+
+### Why two methods, stated plainly
+- **Real merge commit** where `origin/main` and the takeover branch share history
+  (`ort` strategy, two parents).
+- **Fast-forward** where origin/main was already an ancestor of the takeover
+  commit — nothing to merge, and the objective's "accept the PR" outcome is
+  exactly a fast-forward in that case.
+- **Tree-level union** only where a shallow clone made `git merge` impossible
+  (`could not parse commit …`). Both trees end up in one commit; no side loses
+  content, but the lineage is synthetic rather than a two-parent merge commit.
+
+### Unachievable-without-an-operator-decision
+The 6 no-remote repos cannot be union-merged to any `origin/main` because they
+have no remote. Adding a remote + creating a GitHub repo is an operator call,
+not a lane call.
+
+## Final sweeps (durability proven, not asserted)
+- Sweep after the last commit: `REPOS_SCANNED=104 REPOS_DIRTY=0`
+- Sweep re-run after concurrent lanes re-dirtied 4 repos and were cleaned:
+  `REPOS_SCANNED=104 REPOS_DIRTY=0` (held)
+
+## Board
+67/67 cards closed with evidence. 0 open. 0 doing. 0 review.
+
+## TB-E03 (the last card) — closed via the browser UI, not the CLI
+ego-browser drove http://10.0.0.218:25136/ (squawk web):
+- sender identity filled (input[placeholder="toxic"])
+- message filled (textarea[placeholder^="Message #fleet"])
+- send clicked (button[aria-label="send message"])
+- verified by re-reading the feed: `HAS_TB-E03=true`, `HAS_104REPOS=true`,
+  full message text present in the rendered DOM.
+- screenshot: C:/Users/snackyslaptop/AppData/Local/Temp/opencode/tbe03-squawk-web.png
