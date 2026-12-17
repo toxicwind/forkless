@@ -2311,6 +2311,14 @@ impl Executor {
                 crate::executor::substitution_metadata::env_value_to_os_string(&value),
             );
         }
+        // Emit VAR_WIN variants for translated path-like env vars
+        use crate::executor::path_env::take_win_variants;
+        for (win_name, win_value) in take_win_variants() {
+            process.env(
+                win_name,
+                crate::executor::substitution_metadata::env_value_to_os_string(&win_value),
+            );
+        }
     }
 
     /// Compose the child environment for an external spawn as an owned
