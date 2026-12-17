@@ -177,15 +177,38 @@ type RepoRow = {
 };
 const repos: RepoRow[] = [];
 
+// A directory only counts as its own repo when git resolves that dir as the
+// work-tree top. An empty `.git` directory makes git walk UP to a parent
+// repo — that is how "C:/dev/kappa-rebuild" was reported as a dirty repo
+// whose status actually listed "../kilo-build" (the parent's submodule
+// pointers). Verified live 2026-12-17: `git rev-parse --show-toplevel`
+// answered C:/dev for kappa-rebuild.
 function validGitDir(dir: string): boolean {
   const g = join(dir, ".git");
   if (!existsSync(g)) return false;
-  if (statSync(g).isDirectory()) return true;
-  const txt = readFileSync(g, "utf8");
-  const m = /gitdir:\s*(.+)/.exec(txt);
-  if (!m) return false;
-  return existsSync(m[1].trim());
+  if (statSync(g).isDirectory()) {
+    // a real repo dir must hold a HEAD or an objects dir
+    if (!existsSync(join(g, "HEAD")) && !existsSync(join(g, "objects"))) return false;
+  } else {
+    const txt = readFileSync(g, "utf8");
+    const m = /gitdir:\s*(.+)/.exec(txt);
+    if (!m) return false;
+    if (!existsSync(m[1].trim())) return false;
+  }
+  const top = sh("git rev-parse --show-toplevel", dir);
+  if (!top.ok) return false;
+  return top.out.trim().replace(/\//g, "\\").toLowerCase() === dir.replace(/\//g, "\\").toLowerCase();
 }
+
+// Build-output directory names only. The total-budget sweep may NEVER ignore
+// a source directory — verified failure: oh-my-pi's .gitignore got twelve
+// `/packages/` entries (real source) because packages/ was simply the largest
+// top-level dir. Cleaned and pinned here.
+const BUILD_DIRS = new Set([
+  "external", "bazel-out", "bazel-bin", "bazel-testlogs", "node_modules",
+  "target", "target-fluxarg", "dist", "out", "build", "_bazel_snackyslaptop",
+  ".cache", "Temp", "artifacts", "vendor-cache", "third_party_build",
+]);
 
 function collect(dir: string, depth = 0): void {
   if (depth > 4) return;
@@ -212,6 +235,31 @@ function collect(dir: string, depth = 0): void {
     } else collect(full, depth + 1);
   }
 }
+// NEVER reset --hard on a repo we did not create. Lesson (live 2026-12-17):
+// the first takeover pass in oh-my-pi produced commits whose .gitignore had
+// twelve bogus '/packages/' lines; `git reset --hard origin/main` cleaned the
+// file but destroyed another lane's uncommitted work (67 files). Recovery was
+// manual (`git checkout <takeover-commit> -- .`). No reset --hard exists in
+// this driver — unknown work is always committed, never discarded.
+// `git reset -q HEAD -- <path>` (unstage only, working tree untouched) is the
+// only reset form used, and it is safe: nothing is lost from disk.
+// Self-check: this driver must never contain `git reset --hard`. Unknown work
+// is committed, never discarded.
+function assertNoHardReset(): void {
+  try {
+    const me = process.argv[1] ?? "";
+    const src = readFileSync(me, "utf8");
+    // Self-check: no `git reset --hard` COMMAND anywhere in this file (mentioning
+  // it in a comment is allowed and expected — that is how the lesson is taught).
+  const DANGER = new RegExp("reset\\s+-" + "-hard"); // assembled: no literal in executable lines
+  const bad = src.split("\n").find((l) =>
+    !l.trimStart().startsWith("//") && !l.trimStart().startsWith("*") && DANGER.test(l));
+  if (bad) throw new Error(`SAFETY: destructive reset is forbidden in takeover-driver.ts: ${bad.trim()}`);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("SAFETY:")) throw e;
+  }
+}
+assertNoHardReset();
 collect(ROOT);
 repos.sort((a, b) => a.path.localeCompare(b.path));
 
@@ -338,7 +386,9 @@ for (const repo of repos) {
       let sum = 0; for (const v of total.values()) sum += v;
       if (sum <= TOTAL_BUDGET) break;
       let worst = "", worstB = -1;
-      for (const [d, b] of total) if (b > worstB) { worst = d; worstB = b; }
+      for (const [d, b] of total) if (b > worstB && !swallowed.includes(d)) { worst = d; worstB = b; }
+      if (!worst || worstB <= 0) break;
+      if (!BUILD_DIRS.has(worst)) break; // never ignore source dirs
       if (!worst || worstB <= 0) break;
       swallowed.push(worst);
       const gi = join(repo.path, ".gitignore");
