@@ -50,7 +50,7 @@ pub(crate) fn process_exit_status(status: &std::process::ExitStatus) -> i32 {
         if let Some(signal) = status.signal() {
             return 128 + signal;
         }
-        status.code().unwrap_or(1)
+        return status.code().unwrap_or(1);
     }
     #[cfg(not(unix))]
     {
