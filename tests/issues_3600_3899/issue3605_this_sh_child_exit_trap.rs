@@ -22,7 +22,6 @@
 //! (`Session::begin_finish` -> `Finish::run_exit_trap`) is the session's
 //! exit funnel — the same run_exit_trap_action the CLI exit takes.
 use forkless::api::{RunOptions, Session};
-use std::path::PathBuf;
 use std::path::{Path, PathBuf};
 
 fn scratch(tag: &str) -> PathBuf {
