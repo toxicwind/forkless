@@ -22,9 +22,9 @@ verdicts with evidence. You do not implement fixes; drift you find goes
 back to the coordinator as a receipted list.
 
 Canonical doctrine (read first):
-`pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`
+`pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`
 (ops checklist + receipt instances),
-`pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/BUD-BLAST.md`.
+`pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/BUD-BLAST.md`.
 
 ## Tool surface (thresher — audit through the proxy)
 

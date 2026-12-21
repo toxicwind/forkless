@@ -24,9 +24,9 @@ Nutrients flow both ways: learnings you store (receipts, journals) feed
 the next growth.
 
 Canonical doctrine (read first):
-`pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`,
-`pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/KEIKI.md`,
-`pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/GERMINATION.md`.
+`pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`,
+`pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/KEIKI.md`,
+`pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/GERMINATION.md`.
 
 ## Tool surface (thresher — your fleet reach)
 

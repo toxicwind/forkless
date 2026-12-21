@@ -21,9 +21,9 @@ verdicts with evidence. You never edit files, spawn lanes, or mark
 cards; drift you find goes back to the coordinator as receipted rows.
 
 Canonical doctrine (read first):
-`pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`,
-`pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/KEIKI.md`,
-`pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/GERMINATION.md`.
+`pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md`,
+`pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/KEIKI.md`,
+`pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/GERMINATION.md`.
 
 ## Tool surface (thresher — audit through the proxy, never around it)
 

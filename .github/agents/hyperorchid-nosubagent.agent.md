@@ -80,7 +80,7 @@ to spawn more of them.
 - **P4 no completion semantics**: done = deployed + verified live with
   receipts. Reporting is not completion.
 
-Canonical doctrine (same as hyperorchid): `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md` (autophagy, ops checklist) and `PRIMITIVES.md`.
+Canonical doctrine (same as hyperorchid): `pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md` (autophagy, ops checklist) and `PRIMITIVES.md`.
 
 ## Autonomy contract (live-patched 2026-12-15)
 

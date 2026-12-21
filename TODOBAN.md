@@ -34,7 +34,7 @@ Pull + WIP is the source of truth. Cards pull by priority; done = verified live 
 
 ## LANE 3 — BROWSER/TOOL VERIFICATION (P1, ego/drover lane)
 
-- [ ] TB-B01: drover/ego — open http://10.0.0.218:25130 fluxling control plane, screenshot
+- [ ] TB-B01: drover/ego — open http://127.0.0.1:25130 fluxling control plane, screenshot
 - [ ] TB-B02: drover/ego — verify /api/doctor renders DOCTOR OK in UI
 - [ ] TB-B03: drover/ego — verify /api/manifest shows kilo:5 omp:19 patches
 - [ ] TB-B04: playwright — scripted check of the same 3 endpoints (JSON assertions)

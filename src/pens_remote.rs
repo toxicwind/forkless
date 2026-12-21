@@ -523,8 +523,8 @@ mod tests {
         assert!(matches!(p.mode, Mode::Exec(ref c) if c == "echo hi"));
         // Fluxling-rebase shape: absolute remote python path must survive
         // as the command, not become the host (TB-FLUXARG-001).
-        let p = parse_args(&["/home/toxic/fluxling-venv/bin/python3".into(), "/tmp/x.py".into()]);
-        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "/home/toxic/fluxling-venv/bin/python3 /tmp/x.py"));
+        let p = parse_args(&["/opt/fluxling-venv/bin/python3".into(), "/tmp/x.py".into()]);
+        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "/opt/fluxling-venv/bin/python3 /tmp/x.py"));
         assert_eq!(p.host, "pens");
     }
 }

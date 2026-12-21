@@ -75,11 +75,11 @@ pub fn suggest(failed: &str) -> Vec<Suggestion> {
     // (fluxling's strength is fuzzy matching, not a search_index API —
     // verified absent on pens 2026-12-13, core.py has no such function).
     let script = format!(
-        "#!/bin/bash\n/home/toxic/fluxling-venv/bin/python3 - <<'PY'\n\
+        "#!/bin/bash\n${{FLUXLING_PYTHON:-$HOME/fluxling-venv/bin/python3}} - <<'PY'\n\
 import difflib\nfailed={failed:?}\n\
 cands=set()\n\
 import os, glob\n\
-for d in [os.path.expanduser('~/.local/bin'), '/home/toxic/pens/flux/product/fluxling']:\n    for p in glob.glob(d+'/*'):\n        cands.add(os.path.basename(p))\n\
+for d in [os.path.expanduser('~/.local/bin'), os.environ.get('FLUXLING_DIR', os.path.expanduser('~/pens/flux/product/fluxling'))]:\n    for p in glob.glob(d+'/*'):\n        cands.add(os.path.basename(p))\n\
 for c in 'head tail timeout nohup setsid lsblk pgrep pkill killall ps pstree w userland doctor grep find cat ls echo cd pwd'.split():\n    cands.add(c)\n\
 scored=[]\n\
 for c in cands:\n    r=difflib.SequenceMatcher(None, failed, c).ratio()\n    if r>0.6: scored.append((r,c))\n\
@@ -448,7 +448,7 @@ pub fn rewrite_command(command: &str) -> Option<String> {
         "Rewrite this shell command into a single equivalent non-stupid command: {command}"
     );
     let script = format!(
-        "#!/bin/bash\nbun /home/toxic/pens/flux/product/fluxling/bin/fluxling.ts ask {} --system {} --timeout-ms 25000 --max-tokens 500\n",
+        "#!/bin/bash\nbun ${{FLUXLING_BIN:-$HOME/pens/flux/product/fluxling/bin/fluxling.ts}} ask {} --system {} --timeout-ms 25000 --max-tokens 500\n",
         shq(&goal),
         shq(doctrine)
     );

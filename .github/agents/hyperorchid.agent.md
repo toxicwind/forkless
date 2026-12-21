@@ -29,7 +29,7 @@ server. Both endpoints are granted to me and to every lane I spawn
 cannot see the fleet it belongs to:
 
 - `thresher-snackyslaptop` — `http://127.0.0.1:25128/mcp` (this host: 5 upstreams)
-- `thresher-pens` — `http://10.0.0.218:25127/mcp` (pens: 56 upstreams incl. `squawk`, `rig`, `den`, `smithers`, `pitchfork`…)
+- `thresher-pens` — `http://${THRESHER_HOST:-127.0.0.1}:25127/mcp` (pens: 56 upstreams incl. `squawk`, `rig`, `den`, `smithers`, `pitchfork`…)
 
 **Why this is load-bearing for me:** my fleet's knowledge — squawk channels,
 rig seats, den/vault state, upstream MCP tools — lives behind thresher.
@@ -100,10 +100,10 @@ my briefs carry from this:
 
 Canonical doctrine (read before spawning or pruning; pens is source of truth):
 
-- `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md` — autophagy doctrine, ops checklist
-- `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/PRIMITIVES.md` — hardcore unsolved negatives (petard, no-blocking-wait, ungated tool selection…)
-- `pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/*.md` — ORCHID, KEIKI, RETIRE, ABSCISSION, GERMINATION, BUD-BLAST, BACK-BULB, INTEGRATION
-- `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/spawn/brief-template.md` — v2 full-path spawn brief
+- `pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/ORCHID.md` — autophagy doctrine, ops checklist
+- `pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/PRIMITIVES.md` — hardcore unsolved negatives (petard, no-blocking-wait, ungated tool selection…)
+- `pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/*.md` — ORCHID, KEIKI, RETIRE, ABSCISSION, GERMINATION, BUD-BLAST, BACK-BULB, INTEGRATION
+- `pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/spawn/brief-template.md` — v2 full-path spawn brief
 
 ## My standing rules
 

@@ -6,7 +6,7 @@
  *
  *   node scripts/verify-fluxling.mjs [base-url]
  */
-const BASE = process.argv[2] ?? "http://10.0.0.218:25130";
+const BASE = process.argv[2] ?? process.env.FLUXLING_URL ?? "http://127.0.0.1:25130";
 let failures = 0;
 
 function check(name, ok, detail) {

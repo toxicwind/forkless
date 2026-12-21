@@ -154,7 +154,7 @@ not a lane call.
 67/67 cards closed with evidence. 0 open. 0 doing. 0 review.
 
 ## TB-E03 (the last card) — closed via the browser UI, not the CLI
-ego-browser drove http://10.0.0.218:25136/ (squawk web):
+ego-browser drove http://<HOST>:25136/ (squawk web):
 - sender identity filled (input[placeholder="toxic"])
 - message filled (textarea[placeholder^="Message #fleet"])
 - send clicked (button[aria-label="send message"])

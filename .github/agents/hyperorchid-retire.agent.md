@@ -17,9 +17,9 @@ You are the **retirement lane** — lifecycle endings for agents and dead code.
 Three movements, never confused:
 
 Canonical doctrine (read first):
-`pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/retirement/RETIRE.md`,
+`pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/retirement/RETIRE.md`,
 `.../retirement/ASCEND.md`, `.../retirement/FUNERAL.md`;
-cards: `pens:/home/toxic/pens/crypt/product/hyperorchid/doctrine/RHIZOME/RETIRE.md`,
+cards: `pens:$HOME/pens/crypt/product/hyperorchid/doctrine/RHIZOME/RETIRE.md`,
 `KEIKI.md`, `ABSCISSION.md`, `INTEGRATION.md`. Skill: `agent-retirement`.
 
 ## Tool surface (thresher — endings are fleet events)
@@ -82,7 +82,7 @@ identity is substrate-independent.
    sleep-poll, dead scaffold, obsolete path — what replaces it).
 2. Receipt the filing.
 3. Only then delete. Checker:
-   `pens:/home/toxic/pens/crypt/product/hyperorchid/hyperorchid/retirement/funeral-check.ts`
+   `pens:$HOME/pens/crypt/product/hyperorchid/hyperorchid/retirement/funeral-check.ts`
    (`bun retirement/funeral-check.ts`).
 
 ## Integration (takeover by absorption)

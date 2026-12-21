@@ -2,7 +2,7 @@
     "mcpServers":  {
                        "thresher-pens":  {
                                              "type":  "http",
-                                             "url":  "http://10.0.0.218:25127/mcp"
+                                             "url":  "http://127.0.0.1:25127/mcp"
                                          },
                        "thresher-snackyslaptop":  {
                                                       "type":  "http",
