@@ -163,6 +163,15 @@ src/executor/parameter_replace.rs::&value\[cursor
 src/script_driver/mod.rs::push_line\(&expanded_tail\[cursor\.\.nl\]
 src/script_driver/mod.rs::push_line\(&spec_text\[cursor\.\.nl\]
 src/script_driver/mod.rs::push_line\(&spec_text\[cursor\.\.\]
+# pens_remote.rs: b64_encode indexes static 64-byte ASCII base64 table `T`.
+src/pens_remote.rs::out\.push\(T\[.* as usize\] as char\);
+# lsblk.rs: `letter` is always a Windows drive letter in b'A'..=b'Z'.
+src/builtins/lsblk.rs::format!\(".*", letter as char\)
+# doctor.rs: explicitly guarded by `0x20..=0x7e` printable ASCII match arm.
+src/builtins/doctor.rs::0x20\.\.=0x7e => s\.push\(b as char\),
+# git.rs: `bytes[1]` is explicitly guarded by `bytes[1].is_ascii_alphabetic()`.
+src/builtins/git.rs::let drive = bytes\[1\] as char;
+
 EOF
 )
 
