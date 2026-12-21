@@ -11,7 +11,7 @@
 //!   `c=<id>` on every piece, `m=1` on all but the last.
 
 use forkless_surface::{
-    blob_id, chunks, encode, Blob, Encoder, Hello, Message, Query, Reply, APC_LIMIT, CREDITS,
+    blob_id, chunks, encode, Blob, Encoder, Message, Query, Reply, APC_LIMIT, CREDITS,
     MAX_BLOB, VERSION,
 };
 use serde_json::{json, Map, Value};

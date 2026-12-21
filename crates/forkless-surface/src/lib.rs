@@ -490,7 +490,7 @@ impl Reply {
         match self {
             Self::Hello(r) => &r.raw,
             Self::Blobs(r) => &r.raw,
-            Self::Unknown(r) => &r,
+            Self::Unknown(r) => r,
         }
     }
 }
