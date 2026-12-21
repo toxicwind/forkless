@@ -57,7 +57,6 @@ fn run_to_file(
 
 fn base_session(dir: &PathBuf) -> forkless::api::Session {
     forkless::api::Session::builder()
-fn base_session(dir: &Path) -> rubash::api::Session {
         .env("OUT", dir.to_string_lossy().into_owned())
         .working_directory(dir.to_path_buf())
         .build()
