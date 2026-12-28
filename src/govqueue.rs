@@ -746,7 +746,10 @@ impl HyperQueue {
             // Operator hotfix 2026-12-15: flat 500ms poll (env FORKLESS_GOV_POLL_MS
             // overrides; 0 = legacy exponential 1ms->25ms). Cheap file-backed
             // queue; 500ms bounds wake latency without busy-spin.
-            let poll_ms = std::env::var("FORKLESS_GOV_POLL_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(500);
+            let poll_ms = std::env::var("FORKLESS_GOV_POLL_MS")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(500);
             if poll_ms == 0 {
                 std::thread::sleep(Duration::from_millis(backoff_ms));
                 backoff_ms = (backoff_ms * 2).min(25);
