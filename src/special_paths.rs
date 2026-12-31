@@ -252,10 +252,7 @@ pub fn is_reserved_dos_device(path: &str) -> bool {
     if stem.is_empty() || stem == "." || stem == ".." {
         return false;
     }
-    if dos_stem_in(
-        &stem,
-        &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"],
-    ) {
+    if dos_stem_in(&stem, &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]) {
         return true;
     }
     let bytes = stem.as_bytes();
@@ -303,9 +300,7 @@ pub fn dos_device_canonical_name(path: &str) -> Option<String> {
 /// at the syscall boundary — stored/displayed paths never carry the
 /// prefix. Non-Windows, relative, already-verbatim/device, and
 /// dot-free paths pass through unchanged.
-pub(crate) fn windows_verbatim_path_if_trailing(
-    path: &std::path::Path,
-) -> std::path::PathBuf {
+pub(crate) fn windows_verbatim_path_if_trailing(path: &std::path::Path) -> std::path::PathBuf {
     #[cfg(not(windows))]
     {
         path.to_path_buf()
@@ -1117,7 +1112,12 @@ mod tests {
         assert_eq!(dot, std::path::PathBuf::from(r"\\?\C:\dir\rd."));
         let space = windows_verbatim_path_if_trailing(std::path::Path::new(r"C:\dir\rd "));
         assert_eq!(space, std::path::PathBuf::from(r"\\?\C:\dir\rd "));
-        for name in [r"C:\dir\CON.", r"C:\dir\NUL ", r"C:\dir\aux.", r"C:\dir\COM1."] {
+        for name in [
+            r"C:\dir\CON.",
+            r"C:\dir\NUL ",
+            r"C:\dir\aux.",
+            r"C:\dir\COM1.",
+        ] {
             assert_eq!(
                 windows_verbatim_path_if_trailing(std::path::Path::new(name)),
                 std::path::PathBuf::from(name),

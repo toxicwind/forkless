@@ -41,7 +41,7 @@ const LS_ERROR: &str = "cannot access '/bad'";
 const CD_ERROR: &str = "/bad";
 
 fn rubash_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_forkless")
+    env!("CARGO_BIN_EXE_ionone")
 }
 
 /// Single-quote a path for the shell under test. `sh_single_quote`

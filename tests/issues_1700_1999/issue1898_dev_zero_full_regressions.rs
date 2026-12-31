@@ -16,7 +16,7 @@
 use std::process::Command;
 
 fn rubash() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_forkless"))
+    Command::new(env!("CARGO_BIN_EXE_ionone"))
 }
 
 fn run(script: &str) -> (String, String, i32) {

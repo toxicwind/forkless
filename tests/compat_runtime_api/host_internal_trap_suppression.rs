@@ -5,9 +5,9 @@
 //! suite diff (engine sinking list S2, dbg-support/dbg-support2).
 #![allow(dead_code, unused)]
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn line_count(path: &std::path::Path) -> usize {
     std::fs::read_to_string(path)

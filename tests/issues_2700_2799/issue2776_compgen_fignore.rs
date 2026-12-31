@@ -14,9 +14,9 @@
 //! must remove the filter from compgen's enumeration without
 //! touching the readline-attempt filter.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 use std::process::Command;
 use std::sync::{Mutex, MutexGuard};
 
@@ -46,7 +46,7 @@ impl Fixture {
     }
 
     fn compgen(&self, script: &str) -> (Vec<String>, Option<i32>) {
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg("-c")
             .arg(script)
             .current_dir(&self.dir)

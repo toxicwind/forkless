@@ -47,7 +47,7 @@ impl Default for ListProvider {
     }
 }
 
-impl forkless::history::HistoryProvider for ListProvider {
+impl ionone::history::HistoryProvider for ListProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -87,8 +87,8 @@ fn tempdir(tag: &str) -> PathBuf {
     dir
 }
 
-fn executor_with(provider: Rc<RefCell<ListProvider>>) -> forkless::executor::Executor {
-    let mut executor = forkless::executor::Executor::new();
+fn executor_with(provider: Rc<RefCell<ListProvider>>) -> ionone::executor::Executor {
+    let mut executor = ionone::executor::Executor::new();
     executor.set_history_provider(provider);
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     executor
@@ -98,16 +98,16 @@ fn executor_with(provider: Rc<RefCell<ListProvider>>) -> forkless::executor::Exe
 /// the engine — the niubash REPL's per-line funnel, up to the dispatch
 /// observation the stamp ledger reconciles at.
 fn accept_line(
-    executor: &mut forkless::executor::Executor,
+    executor: &mut ionone::executor::Executor,
     provider: &Rc<RefCell<ListProvider>>,
     line: &str,
 ) {
     provider.borrow_mut().entries.push(line.to_string());
-    forkless::script_driver::pre_process_interactive_line(executor, line);
+    ionone::script_driver::pre_process_interactive_line(executor, line);
 }
 
-fn run_script(dir: &Path, executor: &mut forkless::executor::Executor, script: &str) -> String {
-    let code = forkless::script_driver::run_source(executor, script, true);
+fn run_script(dir: &Path, executor: &mut ionone::executor::Executor, script: &str) -> String {
+    let code = ionone::script_driver::run_source(executor, script, true);
     assert_eq!(code, 0, "script status");
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("history output");
     let _ = std::fs::remove_dir_all(dir);
@@ -151,7 +151,7 @@ fn accept_time_stamp_lands_in_the_dispatch_window() {
     let mut executor = executor_with(provider.clone());
     provider.borrow_mut().entries.push("echo first".to_string());
     let before = now_epoch();
-    forkless::script_driver::pre_process_interactive_line(&mut executor, "echo first");
+    ionone::script_driver::pre_process_interactive_line(&mut executor, "echo first");
     let after = now_epoch();
     let d = dir.to_string_lossy().replace('\\', "/");
     let script = format!("cd {d}\nHISTTIMEFORMAT='%s '\nhistory > out.txt 2> err.txt\n");
@@ -182,7 +182,7 @@ fn delete_keeps_survivor_stamps_attached() {
     for line in ["echo one", "echo two", "echo three"] {
         provider.borrow_mut().entries.push(line.to_string());
         let before = now_epoch();
-        forkless::script_driver::pre_process_interactive_line(&mut executor, line);
+        ionone::script_driver::pre_process_interactive_line(&mut executor, line);
         windows.push((before, now_epoch()));
     }
     let d = dir.to_string_lossy().replace('\\', "/");
@@ -224,8 +224,8 @@ fn recording_veto_drops_the_stamp_with_the_entry() {
         .borrow_mut()
         .entries
         .push("echo vetoed".to_string());
-    forkless::script_driver::pre_process_interactive_line(&mut executor, "echo vetoed");
-    forkless::script_driver::interactive_history_veto_recording(&mut executor);
+    ionone::script_driver::pre_process_interactive_line(&mut executor, "echo vetoed");
+    ionone::script_driver::interactive_history_veto_recording(&mut executor);
     assert_eq!(provider.borrow_mut().entries.len(), 1);
     let d = dir.to_string_lossy().replace('\\', "/");
     let script = format!("cd {d}\nHISTTIMEFORMAT='T '\nhistory > out.txt 2> err.txt\n");

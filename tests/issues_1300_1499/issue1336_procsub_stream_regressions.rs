@@ -46,7 +46,7 @@ fn rubash_deadline(
     script: &str,
     deadline: Duration,
 ) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .current_dir(dir)

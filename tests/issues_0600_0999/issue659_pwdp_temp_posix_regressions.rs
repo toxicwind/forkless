@@ -61,7 +61,7 @@ fn posix_display_form(path: &std::path::Path) -> String {
 
 /// Spawn rubash non-interactively and require a zero exit.
 fn run_rubash(script: &str) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .arg("--norc")
         .arg("-c")

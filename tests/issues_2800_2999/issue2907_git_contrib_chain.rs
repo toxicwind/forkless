@@ -52,7 +52,7 @@ use std::time::Duration;
 const CHAIN_TIMEOUT: Duration = Duration::from_secs(300);
 
 fn rubash_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 /// GNU bash oracle discovery, same shape as tests/regression.rs:

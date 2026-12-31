@@ -5,7 +5,6 @@
 //! dynprobe.c) is a genuine bash-ABI shared object exporting a
 //! `struct builtin` plus the optional load/unload hooks.
 #![allow(dead_code, unused)]
-
 #![cfg(unix)]
 
 use std::fs;
@@ -39,7 +38,7 @@ fn fixture() -> &'static Path {
 
 fn run(script: &str, extra_env: &[(&str, &str)]) -> (String, String, Option<i32>) {
     let dir = fixture().parent().expect("fixture dir");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command.args(["-c", script]).current_dir(dir).env(
         "PATH",
         std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_string()),

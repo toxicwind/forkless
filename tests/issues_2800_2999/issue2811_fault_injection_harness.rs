@@ -18,8 +18,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use forkless::api::{Flow, RunOptions, Session};
-use forkless::fault_injection::{FaultArm, FaultPlan, FaultScope, FaultTrace, WriteFaultKind};
+use ionone::api::{Flow, RunOptions, Session};
+use ionone::fault_injection::{FaultArm, FaultPlan, FaultScope, FaultTrace, WriteFaultKind};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RunSnapshot {

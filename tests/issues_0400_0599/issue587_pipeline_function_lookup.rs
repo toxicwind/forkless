@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 const DEADLINE: Duration = Duration::from_secs(20);
 
 fn run_rubash_script(script: &str) -> (Vec<u8>, Vec<u8>, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

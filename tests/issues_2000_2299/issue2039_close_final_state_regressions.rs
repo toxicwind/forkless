@@ -9,15 +9,15 @@
 //!
 //! The fix: `Session::close_with_report` runs the identical
 //! exit path and conveys the close boundary as a
-//! [`forkless::api::CloseReport`] value (`status` + `cwd`, read
+//! [`ionone::api::CloseReport`] value (`status` + `cwd`, read
 //! after the exit path ran); `Session::close` keeps its exact
 //! signature and delegates to it. These pins are written
-//! against the public `forkless::api` surface only, the way an
+//! against the public `ionone::api` surface only, the way an
 //! embedding host consumes it.
 
 use std::path::PathBuf;
 
-use forkless::api::{CloseReport, RunOptions, Session};
+use ionone::api::{CloseReport, RunOptions, Session};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rubash-issue2039-{name}-{}", std::process::id()));

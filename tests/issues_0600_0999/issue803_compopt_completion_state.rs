@@ -24,9 +24,9 @@
 
 use std::process::Command;
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);
@@ -68,7 +68,7 @@ fn compopt_accepted_inside_completion_function() {
 /// leak outside the completion window.
 #[test]
 fn compopt_still_fails_outside_completion() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("compopt")
         .output()
@@ -87,7 +87,7 @@ fn compopt_still_fails_outside_completion() {
 #[cfg(windows)]
 #[test]
 fn compgen_command_candidates_exclude_windows_data_files() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("compgen -c")
         .output()

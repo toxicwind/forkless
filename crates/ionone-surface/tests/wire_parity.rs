@@ -10,9 +10,9 @@
 //!   where the next piece leads with a `key=value;` parameter shape;
 //!   `c=<id>` on every piece, `m=1` on all but the last.
 
-use forkless_surface::{
-    blob_id, chunks, encode, Blob, Encoder, Message, Query, Reply, APC_LIMIT, CREDITS,
-    MAX_BLOB, VERSION,
+use ionone_surface::{
+    blob_id, chunks, encode, Blob, Encoder, Message, Query, Reply, APC_LIMIT, CREDITS, MAX_BLOB,
+    VERSION,
 };
 use serde_json::{json, Map, Value};
 
@@ -28,11 +28,24 @@ fn hello_query_body_matches_tern_sdk() {
         ver: None,
         features: Vec::new(),
     };
-    assert_eq!(serde_json::to_string(&q).unwrap(), r#"{"q":"hello","v":[1],"app":"demo"}"#);
-    assert_eq!(Message::Query(q).body().unwrap(), r#"{"q":"hello","v":[1],"app":"demo"}"#);
+    assert_eq!(
+        serde_json::to_string(&q).unwrap(),
+        r#"{"q":"hello","v":[1],"app":"demo"}"#
+    );
+    assert_eq!(
+        Message::Query(q).body().unwrap(),
+        r#"{"q":"hello","v":[1],"app":"demo"}"#
+    );
 
-    let bare = Query::Hello { app: None, ver: None, features: Vec::new() };
-    assert_eq!(serde_json::to_string(&bare).unwrap(), r#"{"q":"hello","v":[1]}"#);
+    let bare = Query::Hello {
+        app: None,
+        ver: None,
+        features: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_string(&bare).unwrap(),
+        r#"{"q":"hello","v":[1]}"#
+    );
 
     let full = Query::Hello {
         app: Some("forkless".to_string()),
@@ -60,7 +73,13 @@ fn hello_query_apc_matches_tern_sdk() {
     );
     // The low-level encode() path, same bytes.
     assert_eq!(
-        encode("q", &[], br#"{"q":"hello","v":[1],"app":"demo"}"#, 65536, "1"),
+        encode(
+            "q",
+            &[],
+            br#"{"q":"hello","v":[1],"app":"demo"}"#,
+            65536,
+            "1"
+        ),
         b"\x1b_tsp;q;{\"q\":\"hello\",\"v\":[1],\"app\":\"demo\"}\x1b\\".to_vec()
     );
 }
@@ -68,8 +87,13 @@ fn hello_query_apc_matches_tern_sdk() {
 /// The `blobs` query body.
 #[test]
 fn blobs_query_body_matches_tern_sdk() {
-    let q = Query::Blobs { ids: vec!["abc".to_string(), "def".to_string()] };
-    assert_eq!(serde_json::to_string(&q).unwrap(), r#"{"q":"blobs","ids":["abc","def"]}"#);
+    let q = Query::Blobs {
+        ids: vec!["abc".to_string(), "def".to_string()],
+    };
+    assert_eq!(
+        serde_json::to_string(&q).unwrap(),
+        r#"{"q":"blobs","ids":["abc","def"]}"#
+    );
 }
 
 /// Hello reply decode: granted credits/apc, plus tern-sdk defaults when the
@@ -126,10 +150,16 @@ fn chunks_respect_limit_and_utf8() {
     let body: Vec<u8> = "aé€b".repeat(40).into_bytes();
     let limit = 7;
     let pieces: Vec<&[u8]> = chunks(&body, limit).collect();
-    assert!(pieces.len() > 1, "body must actually split at limit {limit}");
+    assert!(
+        pieces.len() > 1,
+        "body must actually split at limit {limit}"
+    );
     assert!(pieces.iter().all(|p| p.len() <= limit));
     assert_eq!(pieces.concat(), body);
-    assert!(pieces.iter().all(|p| std::str::from_utf8(p).is_ok()), "no split mid-char");
+    assert!(
+        pieces.iter().all(|p| std::str::from_utf8(p).is_ok()),
+        "no split mid-char"
+    );
 }
 
 /// Chunking: a cut never lands where the next piece leads with a
@@ -147,16 +177,25 @@ fn chunks_avoid_parameter_shaped_continuation() {
     // piece after that (rest…) is fine too. tsp_chunks accepts cut 5 here
     // because the continuation `=v;rest…` does not lead with a parameter;
     // that is the exact-port behavior this test pins.
-    assert_eq!(pieces[0], b"xxxxk".as_slice(), "tern-sdk cut at the limit: {pieces:?}");
+    assert_eq!(
+        pieces[0],
+        b"xxxxk".as_slice(),
+        "tern-sdk cut at the limit: {pieces:?}"
+    );
     for piece in &pieces[1..] {
         let s = std::str::from_utf8(piece).unwrap();
         let leads_with_param = {
             let (head, rest) = s.split_once('=').unwrap_or((s, ""));
             !head.is_empty()
-                && head.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && head
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
                 && rest.contains(';')
         };
-        assert!(!leads_with_param, "continuation piece {s:?} must not lead with key=value;");
+        assert!(
+            !leads_with_param,
+            "continuation piece {s:?} must not lead with key=value;"
+        );
     }
 }
 
@@ -186,11 +225,27 @@ fn encode_chunks_with_c_and_m_params() {
 
     // Three APC strings for 300 bytes at limit 100.
     let frames: Vec<&str> = text.split("\x1b_tsp;").filter(|s| !s.is_empty()).collect();
-    assert_eq!(frames.len(), 3, "300 bytes at limit 100 → 3 pieces: {text:?}");
+    assert_eq!(
+        frames.len(),
+        3,
+        "300 bytes at limit 100 → 3 pieces: {text:?}"
+    );
 
-    assert!(frames[0].starts_with("b;mime=text/plain;c=7;m=1;"), "first carries params+c+m: {:?}", frames[0]);
-    assert!(frames[1].starts_with("b;c=7;m=1;"), "middle carries c+m only: {:?}", frames[1]);
-    assert!(frames[2].starts_with("b;c=7;"), "last carries c only: {:?}", frames[2]);
+    assert!(
+        frames[0].starts_with("b;mime=text/plain;c=7;m=1;"),
+        "first carries params+c+m: {:?}",
+        frames[0]
+    );
+    assert!(
+        frames[1].starts_with("b;c=7;m=1;"),
+        "middle carries c+m only: {:?}",
+        frames[1]
+    );
+    assert!(
+        frames[2].starts_with("b;c=7;"),
+        "last carries c only: {:?}",
+        frames[2]
+    );
     assert!(!frames[2].contains("m=1"), "last piece has no m=1");
 
     // Bodies reassemble to the original: strip the leading `verb[;k=v]*;`
@@ -212,20 +267,31 @@ fn encoder_chunk_ids_are_base36_from_one() {
     let mut enc = Encoder::new(10);
     let big = Blob::new(vec![b'x'; 25], None).unwrap();
     let first = String::from_utf8(enc.encode(&Message::Blob(big)).unwrap()).unwrap();
-    assert!(first.contains("c=1;"), "first chunked body gets id 1: {first:?}");
+    assert!(
+        first.contains("c=1;"),
+        "first chunked body gets id 1: {first:?}"
+    );
     assert!(first.contains("m=1;"), "non-final piece marked: {first:?}");
 
     // A within-limit body spends no id and carries no c= param. (The
     // encoder above has limit 10, so use a fresh default-limit encoder for
     // the within-limit case, then confirm the first encoder's next id.)
     let mut wide = Encoder::default();
-    let small = Message::Query(Query::Blobs { ids: vec!["a".into()] });
+    let small = Message::Query(Query::Blobs {
+        ids: vec!["a".into()],
+    });
     let small_out = String::from_utf8(wide.encode(&small).unwrap()).unwrap();
-    assert!(!small_out.contains("c="), "no chunk params within limit: {small_out:?}");
+    assert!(
+        !small_out.contains("c="),
+        "no chunk params within limit: {small_out:?}"
+    );
 
     let big2 = Blob::new(vec![b'y'; 25], None).unwrap();
     let second = String::from_utf8(enc.encode(&Message::Blob(big2)).unwrap()).unwrap();
-    assert!(second.contains("c=2;"), "next chunked body gets id 2: {second:?}");
+    assert!(
+        second.contains("c=2;"),
+        "next chunked body gets id 2: {second:?}"
+    );
 }
 
 /// `set_limit` (the hello reply's `apc`) takes effect for later encodes.
@@ -237,7 +303,10 @@ fn encoder_set_limit_from_hello() {
     assert_eq!(enc.limit(), 10);
     let big = Blob::new(vec![b'z'; 25], None).unwrap();
     let out = String::from_utf8(enc.encode(&Message::Blob(big)).unwrap()).unwrap();
-    assert!(out.contains("c=1;"), "25 bytes over the new limit 10 chunks: {out:?}");
+    assert!(
+        out.contains("c=1;"),
+        "25 bytes over the new limit 10 chunks: {out:?}"
+    );
 }
 
 /// Blob ids are lowercase SHA-256 hex; bodies are standard base64; the mime

@@ -1,11 +1,11 @@
 [package]
-name = "forkless-build-info"
+name = "ionone-build-info"
 version = "1.5.7"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "Git-derived build provenance stamp for the forkless shell (fork of unixwin/rubash)"
-repository = "https://github.com/toxicwind/forkless"
+description = "Git-derived build provenance stamp for the Ionone shell (formerly forkless, fork of unixwin/rubash)"
+repository = "https://github.com/toxicwind/ionone"
 license = "MIT"
 
 # rubash#4207: the git-derived stamp lives in its own crate so the build

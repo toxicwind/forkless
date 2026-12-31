@@ -16,7 +16,7 @@
 use std::process::{Command, Output};
 
 fn run_with_env(source: &str, arrays: Option<&str>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command.args(["-c", source]).env_remove("BASH_ENV");
     match arrays {
         Some(value) => {

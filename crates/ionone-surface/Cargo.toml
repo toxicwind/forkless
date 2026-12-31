@@ -1,11 +1,11 @@
 [package]
-name = "forkless-surface"
+name = "ionone-surface"
 version = "1.5.6-forkless.0"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "Tern Surface Protocol (TSP) wire codec for forkless: APC framing, chunked bodies, hello/credit negotiation (control-plane seed slice 1)"
-repository = "https://github.com/toxicwind/forkless"
+description = "Surface Protocol wire codec for Ionone (formerly forkless): APC framing, chunked bodies, hello/credit negotiation"
+repository = "https://github.com/toxicwind/ionone"
 license = "MIT"
 
 # Slice 1 (control-plane seed): wire-layer clone of the vendored tern-sdk

@@ -35,7 +35,7 @@ fn run(script: &str) -> (i32, String, String) {
             .unwrap_or(0)
     ));
     std::fs::write(&script_path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script_path)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")

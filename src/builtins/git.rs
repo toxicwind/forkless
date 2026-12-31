@@ -28,12 +28,29 @@ use std::process::{Command, Stdio};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Shell-form path (`/c/...`, `/cygdrive/c/...`) to process form.
+/// Shell-form path (`/c/...`, `/cygdrive/c/...`, `C:\cygdrive\c\...`) to process form.
 /// The drive letter is the second char (`/c/...`): `/` then an
 /// ASCII-alphabetic drive then `/`. `/cygdrive/c/...` carries the
 /// explicit `:` (`c:\...`), unlike the MSYS `/c/...` spelling whose
-/// colon is implicit.
+/// colon is implicit. Double-prefixed `X:\cygdrive\Y\...` is collapsed to `Y:\...`.
 fn process_form(value: &str) -> PathBuf {
+    let slash_norm = value.replace('\\', "/");
+    let b = slash_norm.as_bytes();
+    if b.len() >= 13
+        && b[0].is_ascii_alphabetic()
+        && b[1] == b':'
+        && slash_norm[2..].starts_with("/cygdrive/")
+        && b[12].is_ascii_alphabetic()
+        && (b.len() == 13 || b[13] == b'/')
+    {
+        let drive = char::from(b[12].to_ascii_uppercase());
+        let after = slash_norm[13..].trim_start_matches('/');
+        return if after.is_empty() {
+            PathBuf::from(format!("{drive}:\\"))
+        } else {
+            PathBuf::from(format!("{drive}:\\{after}").replace('/', "\\"))
+        };
+    }
     if let Some(rest) = value.strip_prefix("/cygdrive/") {
         let mut chars = rest.chars();
         if let (Some(drive), Some('/')) = (chars.next(), chars.next()) {
@@ -45,11 +62,7 @@ fn process_form(value: &str) -> PathBuf {
         return PathBuf::from(value);
     }
     let bytes = value.as_bytes();
-    if bytes.len() >= 3
-        && bytes[0] == b'/'
-        && bytes[1].is_ascii_alphabetic()
-        && bytes[2] == b'/'
-    {
+    if bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b'/' {
         let drive = bytes[1] as char;
         let rest: String = value.chars().skip(2).collect();
         return PathBuf::from(format!("{drive}:{rest}").replace('/', "\\"));
@@ -322,6 +335,14 @@ mod tests {
             assert_eq!(
                 process_form(r"C:\Program Files\Git\bin\git.exe"),
                 PathBuf::from(r"C:\Program Files\Git\bin\git.exe")
+            );
+            assert_eq!(
+                process_form(r"C:\cygdrive\c\Users\snackyslaptop\.ssh\config"),
+                PathBuf::from(r"C:\Users\snackyslaptop\.ssh\config")
+            );
+            assert_eq!(
+                process_form("C:/cygdrive/d/repo/file.rs"),
+                PathBuf::from(r"D:\repo\file.rs")
             );
         }
     }

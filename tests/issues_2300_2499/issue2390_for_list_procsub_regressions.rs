@@ -33,7 +33,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 #[cfg(unix)]
-const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
+const RUBASH: &str = env!("CARGO_BIN_EXE_ionone");
 
 #[cfg(unix)]
 struct Outcome {

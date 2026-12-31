@@ -26,7 +26,7 @@
 //! read), not `y` — `y` is reported only once the index resolves
 //! (`i=1`, the A1 residual-2 form). Both shapes are pinned here.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8`,
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_ionone`, `LC_ALL=C.UTF-8`,
 //! following the adjacent #3132 pin (issue2654).
 
 use std::process::{Command, Stdio};
@@ -38,7 +38,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

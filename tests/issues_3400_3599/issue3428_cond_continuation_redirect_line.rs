@@ -8,7 +8,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     #[cfg(unix)]
     std::os::unix::process::CommandExt::arg0(&mut command, "bash");
     let output = command

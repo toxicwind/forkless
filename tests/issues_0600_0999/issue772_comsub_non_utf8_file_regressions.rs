@@ -47,7 +47,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn run_in(dir: &Path, script: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .current_dir(dir)
         .stdin(Stdio::null())

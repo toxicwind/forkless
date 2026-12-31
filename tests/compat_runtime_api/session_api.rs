@@ -1,12 +1,12 @@
 //! The 1.5.0 Session API's external consumer test: this file
 //! is an integration test, so it sees only the crate's public
-//! surface — and it deliberately uses **only** `forkless::api`
+//! surface — and it deliberately uses **only** `ionone::api`
 //! (plus std), the way an embedding host would. It drives a
 //! session end-to-end on the published contract alone:
 //! build → run → state views → completion → parse → startup
 //! sourcing → close.
 //!
-//! If a face a host needs is missing from `forkless::api`, this
+//! If a face a host needs is missing from `ionone::api`, this
 //! file stops compiling — that is the point of putting it
 //! outside the crate.
 #![allow(dead_code, unused)]
@@ -17,7 +17,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use forkless::api::{
+use ionone::api::{
     Candidate, CompletionProvider, Diagnostic, DiagnosticKind, DiagnosticSink,
     ExternalCommandHandler, Flow, HistoryProvider, HostExternalCommandOutput, PreparedLine,
     RcPolicy, RunOptions, Session, SessionEvents, SharedHistoryProvider, StartupClass,
@@ -177,12 +177,12 @@ struct Observer {
 }
 
 impl SessionEvents for Observer {
-    fn before_command(&mut self, _event: &forkless::api::CommandEvent) {
+    fn before_command(&mut self, _event: &ionone::api::CommandEvent) {
         self.log.borrow_mut().before += 1;
     }
     fn after_command(
         &mut self,
-        _event: &forkless::api::CommandEvent,
+        _event: &ionone::api::CommandEvent,
         status: i32,
         _elapsed: std::time::Duration,
     ) {
@@ -358,8 +358,8 @@ fn parse_returns_owned_syntax_views_and_value_diagnostics() {
     let unit = session
         .parse("f() {\n  echo hi\n}\n", Some("probe.sh"))
         .expect("a clean unit parses");
-    assert_eq!(unit.classify_line(1), forkless::api::LineClass::Stoppable);
-    assert_eq!(unit.classify_line(2), forkless::api::LineClass::Stoppable);
+    assert_eq!(unit.classify_line(1), ionone::api::LineClass::Stoppable);
+    assert_eq!(unit.classify_line(2), ionone::api::LineClass::Stoppable);
     let site = unit
         .function_site("f")
         .expect("the definition is in the view");

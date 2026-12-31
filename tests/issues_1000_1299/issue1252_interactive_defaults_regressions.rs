@@ -32,7 +32,7 @@
 use std::process::Command;
 
 fn rubash(args: &[&str], script: &str) -> (String, String, Option<i32>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let out = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .arg(script)
         .output()
@@ -74,7 +74,7 @@ fn rubash_pty_interactive(probe_body: &str) -> Option<String> {
     std::fs::write(&probe, probe_body).expect("write probe");
     let cmdline = format!(
         "{} --norc -i {}",
-        env!("CARGO_BIN_EXE_forkless"),
+        env!("CARGO_BIN_EXE_ionone"),
         probe.to_string_lossy()
     );
     let out = Command::new("script")

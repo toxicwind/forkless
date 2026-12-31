@@ -20,7 +20,7 @@
 use std::fmt;
 
 use base64::Engine as _;
-use serde::{Deserialize, Serialize, Serializer, de::DeserializeOwned, ser::SerializeMap};
+use serde::{de::DeserializeOwned, ser::SerializeMap, Deserialize, Serialize, Serializer};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
@@ -307,7 +307,10 @@ impl Default for Encoder {
 impl Encoder {
     /// An encoder chunking bodies over `limit` bytes.
     pub const fn new(limit: usize) -> Self {
-        Self { limit, next_chunk: 1 }
+        Self {
+            limit,
+            next_chunk: 1,
+        }
     }
 
     /// The limit in use.
@@ -333,7 +336,13 @@ impl Encoder {
         } else {
             String::new()
         };
-        Ok(encode(message.verb(), &message.params(), body.as_bytes(), self.limit, &chunk))
+        Ok(encode(
+            message.verb(),
+            &message.params(),
+            body.as_bytes(),
+            self.limit,
+            &chunk,
+        ))
     }
 }
 

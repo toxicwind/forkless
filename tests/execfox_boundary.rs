@@ -37,7 +37,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const BIN: &str = env!("CARGO_BIN_EXE_forkless");
+const BIN: &str = env!("CARGO_BIN_EXE_ionone");
 
 const ARGS: [&str; 6] = ["a\\", "a\"b", "%PATH%", "a&b", "a^b", "trailing\\space "];
 

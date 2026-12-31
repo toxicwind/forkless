@@ -36,7 +36,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -4,7 +4,7 @@
 //!   https://github.com/oils-for-unix/oils/blob/master/spec/arith.test.sh
 //!
 //! Transcription rules (see task): the `#### case` / `## STDOUT` / `## OK`
-//! blocks were rewritten as `Command::new(env!("CARGO_BIN_EXE_forkless"))`
+//! blocks were rewritten as `Command::new(env!("CARGO_BIN_EXE_ionone"))`
 //! assertions in this file's style. `argv.py` prints became
 //! `printf '<%s>\n'` lines and `$TMP` fixtures became sandbox-local files.
 //! Expected values were measured with the local GNU bash 5.3.20
@@ -33,7 +33,7 @@ fn sandbox(tag: &str) -> std::path::PathBuf {
 
 fn run(script: &str) -> (i32, String, String) {
     let dir = sandbox("case");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .current_dir(&dir)

@@ -69,7 +69,7 @@ fn run_hangup_legs(legs: &[&str]) {
     };
     let mut cmd = Command::new(&python);
     cmd.arg(env!("CARGO_MANIFEST_DIR").to_string() + "/" + DRIVER)
-        .arg(env!("CARGO_BIN_EXE_forkless"))
+        .arg(env!("CARGO_BIN_EXE_ionone"))
         .args(legs)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

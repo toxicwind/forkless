@@ -12,7 +12,6 @@
 //! produce a byte before the producer's last ping. Windows-only (`ping`,
 //! `cmd`), same gate as issue144/issue158.
 #![allow(dead_code, unused)]
-
 #![cfg(windows)]
 
 use std::io::Read;
@@ -32,7 +31,7 @@ struct RunOutcome {
 }
 
 fn rubash_c(script: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())
@@ -48,7 +47,7 @@ fn rubash_c(script: &str) -> RunOutcome {
 /// Runs a script with piped stdout, recording when the first byte arrived
 /// and when EOF hit (the child's exit), plus the exit code.
 fn streamed(script: &str) -> (Vec<u8>, Duration, Duration, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

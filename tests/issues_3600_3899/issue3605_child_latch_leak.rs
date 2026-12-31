@@ -33,9 +33,9 @@
 //! output is asserted through an events file because `execute_ast`
 //! writes to the real process stdout, which a test cannot capture.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 use std::fs;
 use std::path::{Path, PathBuf};
 

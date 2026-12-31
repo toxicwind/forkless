@@ -23,9 +23,9 @@
 //!   cur `x` (the token whose span holds the sentinel claims it)
 //! - `X=1 mycmd sp` -> [mycmd sp] (assignments are not in the list)
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

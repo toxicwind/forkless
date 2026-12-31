@@ -24,7 +24,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 fn rubash_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT");

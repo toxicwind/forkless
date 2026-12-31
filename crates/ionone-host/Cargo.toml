@@ -1,11 +1,11 @@
 [package]
-name = "forkless-host"
+name = "ionone-host"
 version = "1.5.6-forkless.0"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "Headless host layer for forkless: line input, prompt, completions, SHELL inheritance (niubash-modeled)"
-repository = "https://github.com/toxicwind/forkless"
+description = "Headless host layer for Ionone (formerly forkless): line input, prompt, completions, SHELL inheritance (niubash-modeled)"
+repository = "https://github.com/toxicwind/ionone"
 license = "MIT"
 
 # Slice 3 (niubash model): semantics live in the engine crate
@@ -14,4 +14,4 @@ license = "MIT"
 # SHELL inheritance for agent embeddings. The dependency direction is
 # one-way (host -> engine) and pinned by scripts/check-workspace-deps.py.
 [dependencies]
-forkless = { path = "../..", version = "1.5.6-forkless.0" }
+ionone = { path = "../..", version = "1.5.6-forkless.0" }

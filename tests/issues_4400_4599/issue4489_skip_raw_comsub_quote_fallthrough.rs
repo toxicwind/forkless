@@ -5,7 +5,7 @@
 
 use std::process::{Command, Stdio};
 
-const BIN: &str = env!("CARGO_BIN_EXE_forkless");
+const BIN: &str = env!("CARGO_BIN_EXE_ionone");
 
 fn run_rubash(script: &str) -> (Option<i32>, String, String) {
     let out = Command::new(BIN)

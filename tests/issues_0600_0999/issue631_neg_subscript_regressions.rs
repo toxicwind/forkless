@@ -26,7 +26,7 @@ struct Run {
 }
 
 fn run(script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()

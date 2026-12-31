@@ -157,7 +157,9 @@ impl Executor {
     /// read.def: an interrupted read returns 128+SIGINT and the
     /// variables keep their previous values).
     fn take_read_sigint_abort(&mut self) -> bool {
-        if !self.read_runtime.read_sigint_guard_armed || self.read_runtime.read_interrupted_signal.is_some() {
+        if !self.read_runtime.read_sigint_guard_armed
+            || self.read_runtime.read_interrupted_signal.is_some()
+        {
             return self.read_runtime.read_interrupted_signal.is_some();
         }
         #[cfg(unix)]
@@ -411,7 +413,11 @@ impl Executor {
             .get_session_history()
             .map(|history| history.borrow().entries.clone())
             .unwrap_or_default();
-        let initial = self.read_runtime.read_edit_initial_text.as_deref().unwrap_or("");
+        let initial = self
+            .read_runtime
+            .read_edit_initial_text
+            .as_deref()
+            .unwrap_or("");
         let mut editor = crate::readline_editor::LineEditor::new(
             initial,
             history,
@@ -2379,8 +2385,11 @@ impl Executor {
             .get(FUNCTION_STDIN)
             .map(|input| input[offset..].to_string())
         {
-            if joined_delimiter_scan_applies(&slice, delimiter, self.read_runtime.read_delim_word_byte)
-                || byte_unit_scan_applies(&slice, char_limit)
+            if joined_delimiter_scan_applies(
+                &slice,
+                delimiter,
+                self.read_runtime.read_delim_word_byte,
+            ) || byte_unit_scan_applies(&slice, char_limit)
             {
                 let input = self
                     .shell_state
@@ -2505,7 +2514,8 @@ impl Executor {
             // of the raw byte itself (rubash#2662) — match every form
             // and advance by the form that matched.
             let delimiter_needle = read_delimiter_needle(delimiter);
-            let delimiter_single = read_delimiter_single_form(delimiter, self.read_runtime.read_delim_word_byte);
+            let delimiter_single =
+                read_delimiter_single_form(delimiter, self.read_runtime.read_delim_word_byte);
             // Count *decoded* units, not transport chars: a raw-byte marker
             // pair (E000 + E001..=E100) is ONE input byte and consumes ONE
             // unit of the -n/-N budget, and the pair is emitted whole so a
@@ -2692,7 +2702,8 @@ impl Executor {
         // next reader).
         let onechar = if char_limit.is_some()
             || delimiter != '\n'
-            || (self.read_runtime.read_deadline.is_some() && crate::fd::is_console_handle(stdin_handle))
+            || (self.read_runtime.read_deadline.is_some()
+                && crate::fd::is_console_handle(stdin_handle))
         {
             crate::fd::enter_console_onechar_mode(stdin_handle)
         } else if silent {

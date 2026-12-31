@@ -50,7 +50,7 @@ fn run_interactive(input: &str, tag: &str) -> String {
     let dir = tempdir(tag);
     let home = dir.join("home");
     std::fs::create_dir_all(&home).expect("create home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()
@@ -109,7 +109,7 @@ struct ListProvider {
     last_added: bool,
 }
 
-impl forkless::history::HistoryProvider for ListProvider {
+impl ionone::history::HistoryProvider for ListProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -149,7 +149,7 @@ fn executor_with(
     entries: Vec<String>,
     base: usize,
     last_added: bool,
-) -> forkless::executor::Executor {
+) -> ionone::executor::Executor {
     use std::cell::RefCell;
     use std::rc::Rc;
     let provider = Rc::new(RefCell::new(ListProvider {
@@ -157,7 +157,7 @@ fn executor_with(
         base,
         last_added,
     }));
-    let mut executor = forkless::executor::Executor::new();
+    let mut executor = ionone::executor::Executor::new();
     executor.set_history_provider(provider);
     executor.set_env("__RUBASH_INTERACTIVE", "1");
     executor
@@ -188,7 +188,7 @@ fn provider_path_fc_list_excludes_itself() {
         true,
     );
     let script = format!("cd {d}\nfc -l > out.txt 2> err.txt\n");
-    let code = forkless::script_driver::run_source(&mut executor, &script, true);
+    let code = ionone::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("fc output");
     assert_eq!(out, "1\t echo alpha\n2\t echo beta\n");
@@ -214,7 +214,7 @@ fn provider_path_fc_list_range_numbers_from_base() {
         true,
     );
     let script = format!("cd {d}\nfc -l > out.txt 2> err.txt\nfc -l 6 8 > range.txt\n");
-    let code = forkless::script_driver::run_source(&mut executor, &script, true);
+    let code = ionone::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("fc output");
     assert_eq!(out, "5\t echo a\n6\t echo b\n7\t echo c\n");
@@ -265,7 +265,7 @@ fn provider_path_history_numbering_survives_stifle() {
         false,
     );
     let script = format!("cd {d}\nhistory > out.txt 2> err.txt\n");
-    let code = forkless::script_driver::run_source(&mut executor, &script, true);
+    let code = ionone::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("history output");
     assert_eq!(out, "    4  echo h3\n    5  echo h4\n    6  history\n");
@@ -292,7 +292,7 @@ fn provider_path_history_delete_offset_uses_base() {
         false,
     );
     let script = format!("cd {d}\nhistory -d 5\nhistory > out.txt 2> err.txt\n");
-    let code = forkless::script_driver::run_source(&mut executor, &script, true);
+    let code = ionone::script_driver::run_source(&mut executor, &script, true);
     assert_eq!(code, 0);
     let out = std::fs::read_to_string(dir.join("out.txt")).expect("history output");
     assert_eq!(out, "    4  echo a\n    5  echo c\n");

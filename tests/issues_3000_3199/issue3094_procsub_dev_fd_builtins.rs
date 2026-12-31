@@ -36,7 +36,7 @@ fn run_rubash_script(case: &str, script: &str) -> RunOutcome {
         .expect("write probe script");
     drop(file);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())

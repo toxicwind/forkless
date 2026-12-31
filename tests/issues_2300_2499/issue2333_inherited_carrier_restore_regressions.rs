@@ -26,7 +26,7 @@
 
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
+const RUBASH: &str = env!("CARGO_BIN_EXE_ionone");
 
 fn run(test: &str, outer_script: &str) -> (String, String, i32) {
     let scratch =

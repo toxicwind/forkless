@@ -13,7 +13,7 @@
 use std::process::Command;
 
 fn rubash_raw(script: &str) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()
@@ -52,7 +52,7 @@ fn mixed_word_quoted_span_before_comsub_still_suppresses_glob() {
     let dir = std::env::temp_dir().join(format!("rubash-o1-187-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     std::fs::write(dir.join("preXhi"), b"").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("echo pre\"a*\"hi")
         .current_dir(&dir)
@@ -170,7 +170,7 @@ fn cross_line_arithmetic_command_updates_variable() {
 
 #[test]
 fn literal_semicolon_in_arithmetic_command_still_errors() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("(( 1;2 ))\necho after=$?")
         .output()

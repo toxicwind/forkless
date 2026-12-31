@@ -24,7 +24,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
+const RUBASH: &str = env!("CARGO_BIN_EXE_ionone");
 
 /// Run `script` as `case.sh` from a fresh empty scratch dir; return
 /// (stdout, stderr).

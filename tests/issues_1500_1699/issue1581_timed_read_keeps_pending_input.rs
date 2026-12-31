@@ -43,7 +43,7 @@ fn scratch_tempdir() -> ScratchDir {
 }
 
 fn rubash_bin() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 /// Run a script file with a hard wall-clock deadline (the cases use

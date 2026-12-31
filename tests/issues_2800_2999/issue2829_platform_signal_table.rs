@@ -4,12 +4,12 @@
 //! share one unified signal table and can be instantiated and tested on ANY
 //! host without `#[cfg]` gates on the semantic assertions.
 
-use forkless::builtins::{kill, trap};
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
-use forkless::platform::{signal_name_for_number, signal_number_for_name, Platform};
-use forkless::shell::var_table::VarTable;
-use forkless::Executor;
+use ionone::builtins::{kill, trap};
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
+use ionone::platform::{signal_name_for_number, signal_number_for_name, Platform};
+use ionone::shell::var_table::VarTable;
+use ionone::Executor;
 
 const ALL_PLATFORMS: [Platform; 5] = [
     Platform::Linux,

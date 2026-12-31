@@ -16,7 +16,7 @@ use std::process::Command;
 #[cfg(not(feature = "alloc-counter"))]
 #[test]
 fn readonly_mark_pin_present_in_default_build() {
-    let bin = env!("CARGO_BIN_EXE_forkless");
+    let bin = env!("CARGO_BIN_EXE_ionone");
     let output = Command::new(bin)
         .args(["-c", "readonly z=1; readonly z; echo $z"])
         .output()
@@ -30,7 +30,7 @@ mod alloc_counter_enabled {
     use super::*;
 
     fn alloc_count_for(script: &str) -> u64 {
-        let bin = env!("CARGO_BIN_EXE_forkless");
+        let bin = env!("CARGO_BIN_EXE_ionone");
         let output = Command::new(bin)
             .env("RUBASH_ALLOC_STATS", "1")
             .args(["-c", script])

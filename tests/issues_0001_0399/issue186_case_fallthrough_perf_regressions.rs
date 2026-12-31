@@ -22,7 +22,7 @@ fn run_chain(clauses: usize) -> Duration {
     }
     script.push_str("*) echo fell-through;;\nesac\n");
     let start = Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(&script)
         .output()

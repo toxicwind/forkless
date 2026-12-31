@@ -63,7 +63,7 @@ struct Run {
 /// top-level invocation per check.
 #[cfg(unix)]
 fn rubash_c(dir: &Path, script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .current_dir(dir)
         .env_clear()
@@ -96,7 +96,7 @@ fn stdout_trimmed(run: &Run) -> &str {
 fn rubash_c_with_fds(dir: &Path, script: &str, fds: &[(u32, i32)]) -> Run {
     use std::os::unix::process::CommandExt;
     let raw: Vec<(i32, i32)> = fds.iter().map(|(t, s)| (*t as i32, *s)).collect();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ionone"));
     cmd.args(["-c", script])
         .current_dir(dir)
         .env_clear()

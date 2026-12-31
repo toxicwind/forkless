@@ -43,7 +43,7 @@ fn rubash_file(script: &str) -> (String, Option<i32>) {
         script.len()
     ));
     std::fs::write(&path, script).expect("write probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&path)
         .output()
         .expect("run rubash");
@@ -55,7 +55,7 @@ fn rubash_file(script: &str) -> (String, Option<i32>) {
 
 /// Feed a script through `rubash -s` stdin (the journey's stdin shape).
 fn rubash_stdin(script: &str) -> (String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -124,25 +124,28 @@ fn composite_sources_clean_like_gnu() {
 #[test]
 fn dollar_bracket_route_stays_silent_on_pattern_brace_data() {
     let composite = minimal_composite();
-    assert_eq!(forkless::lexer::unclosed_dollar_bracket_eof(&composite), None);
+    assert_eq!(
+        ionone::lexer::unclosed_dollar_bracket_eof(&composite),
+        None
+    );
 
     // The 1755 line alone, with a downstream quote after the (closed) span:
     // the route must not report — the real `}` closes the `${`.
     let bare = "f()\n{\n    option2=${option2%%[<{().[]*}\n}\necho 'tail'\n";
-    assert_eq!(forkless::lexer::unclosed_dollar_bracket_eof(bare), None);
+    assert_eq!(ionone::lexer::unclosed_dollar_bracket_eof(bare), None);
 
     // GNU first-`}` anchor shapes from the doc header: not unclosed either.
     assert_eq!(
-        forkless::lexer::unclosed_dollar_bracket_eof("z='a{}c'\necho ${z%{}}\n"),
+        ionone::lexer::unclosed_dollar_bracket_eof("z='a{}c'\necho ${z%{}}\n"),
         None
     );
     assert_eq!(
-        forkless::lexer::unclosed_dollar_bracket_eof("z='x{a{bQ'\necho ${z%{a{b}}\n"),
+        ionone::lexer::unclosed_dollar_bracket_eof("z='x{a{bQ'\necho ${z%{a{b}}\n"),
         None
     );
 
     // True positive pinned: an actual unterminated `$[` still reports `]`.
-    match forkless::lexer::unclosed_dollar_bracket_eof("echo $[1+2\n") {
+    match ionone::lexer::unclosed_dollar_bracket_eof("echo $[1+2\n") {
         Some(report) => assert_eq!(report.closer, ']'),
         None => panic!("unterminated $[ must still report"),
     }

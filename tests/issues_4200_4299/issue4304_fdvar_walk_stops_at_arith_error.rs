@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn rubash_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 fn scratch(tag: &str) -> PathBuf {

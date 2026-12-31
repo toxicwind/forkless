@@ -29,7 +29,7 @@ struct HelpOut {
 }
 
 fn help(script: &str) -> HelpOut {
-    let p = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let p = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()

@@ -19,9 +19,9 @@
 //!                                           reads no substitution status)
 //!   q2=$(true)                           -> rc 0 (rule itself intact)
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));

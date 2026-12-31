@@ -10,13 +10,13 @@ workspace edges against the explicit table below.
 The table is the contract, not a snapshot of whatever cargo happens to
 report: an edge that is not listed fails, and a listed edge that
 disappears also fails (a silently dropped build-dependency would leave
-`forkless-build-info` unbuilt and the stamp stale). Member packages are
+`ionone-build-info` unbuilt and the stamp stale). Member packages are
 pinned too, so a new crate cannot join the workspace without a matching
 entry here and therefore without a reviewable diff to this file.
 
 Today's graph (Slice 1, issue #4207; forkless rename + Slice 3 host):
-    forkless       -> forkless-build-info   (build-dependency only)
-    forkless-host  -> forkless              (normal)
+    ionone         -> ionone-build-info   (build-dependency only)
+    ionone-host  -> forkless              (normal)
 
 The build script needs the stamp crate at build time; the library and
 the binary must not depend on it yet, because `src/build_info.rs` still
@@ -48,20 +48,20 @@ from pathlib import Path
 # (from package, to package, dependency kind). `kind` is cargo's spelling:
 # "normal" (the JSON `null` kind), "build", or "dev".
 WHITELIST = {
-    ("forkless", "forkless-build-info", "build"),
-    ("forkless-host", "forkless", "normal"),
+    ("ionone", "ionone-build-info", "build"),
+    ("ionone-host", "ionone", "normal"),
 }
 
 # Every package that may live in the workspace. Adding a member is a
 # deliberate act: add it here (and its edges above) in the same change.
 KNOWN_MEMBERS = {
-    "forkless",
-    "forkless-build-info",
-    "forkless-host",
+    "ionone",
+    "ionone-build-info",
+    "ionone-host",
     # Slice 1 of the control-plane seed (TSP wire codec): a leaf crate with
     # no intra-workspace edges yet; it joins the graph when the session
     # slice wires it into the engine/host.
-    "forkless-surface",
+    "ionone-surface",
 }
 
 EXIT_OK = 0
@@ -206,12 +206,12 @@ SELF_TEST_CASES = [
         "today's graph (build-dep + host edge + leaf surface codec) passes",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build"), dep("regex", path=False)]),
-                ("forkless-build-info", [dep("sha2", path=False)]),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", [dep("serde", path=False)]),
+                ("ionone", [dep("ionone-build-info", "build"), dep("regex", path=False)]),
+                ("ionone-build-info", [dep("sha2", path=False)]),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", [dep("serde", path=False)]),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface"},
         ),
         EXIT_OK,
     ),
@@ -219,11 +219,11 @@ SELF_TEST_CASES = [
         "forbidden normal dependency on the stamp crate fails",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-build-info")]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
+                ("ionone", [dep("ionone-build-info", "build"), dep("ionone-build-info")]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
             ],
-            {"forkless", "forkless-build-info", "forkless-host"},
+            {"ionone", "ionone-build-info", "ionone-host"},
         ),
         EXIT_VIOLATION,
     ),
@@ -231,12 +231,12 @@ SELF_TEST_CASES = [
         "missing expected build-dependency fails",
         fixture(
             [
-                ("forkless", [dep("regex", path=False)]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", []),
+                ("ionone", [dep("regex", path=False)]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface"},
         ),
         EXIT_VIOLATION,
     ),
@@ -244,12 +244,12 @@ SELF_TEST_CASES = [
         "surface codec depending on the engine (unlisted edge) fails",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build")]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", [dep("forkless")]),
+                ("ionone", [dep("ionone-build-info", "build")]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", [dep("ionone")]),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface"},
         ),
         EXIT_VIOLATION,
     ),
@@ -257,13 +257,13 @@ SELF_TEST_CASES = [
         "unknown edge between members fails",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-core")]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", []),
-                ("forkless-core", []),
+                ("ionone", [dep("ionone-build-info", "build"), dep("ionone-core")]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", []),
+                ("ionone-core", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface", "forkless-core"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface", "ionone-core"},
         ),
         EXIT_VIOLATION,
     ),
@@ -271,13 +271,13 @@ SELF_TEST_CASES = [
         "unknown member without edges fails",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build")]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", []),
-                ("forkless-driver", []),
+                ("ionone", [dep("ionone-build-info", "build")]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", []),
+                ("ionone-driver", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface", "forkless-driver"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface", "ionone-driver"},
         ),
         EXIT_VIOLATION,
     ),
@@ -285,12 +285,12 @@ SELF_TEST_CASES = [
         "engine depending on the host (reverse edge) fails",
         fixture(
             [
-                ("forkless", [dep("forkless-build-info", "build"), dep("forkless-host")]),
-                ("forkless-build-info", []),
-                ("forkless-host", [dep("forkless")]),
-                ("forkless-surface", []),
+                ("ionone", [dep("ionone-build-info", "build"), dep("ionone-host")]),
+                ("ionone-build-info", []),
+                ("ionone-host", [dep("ionone")]),
+                ("ionone-surface", []),
             ],
-            {"forkless", "forkless-build-info", "forkless-host", "forkless-surface"},
+            {"ionone", "ionone-build-info", "ionone-host", "ionone-surface"},
         ),
         EXIT_VIOLATION,
     ),

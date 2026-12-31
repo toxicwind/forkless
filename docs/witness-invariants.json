@@ -1,0 +1,89 @@
+{
+  "schema": "anchored-reconstruction/invariants-witness-v1",
+  "generatedAt": "2026-12-28T21:57:53.402Z",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "records": [
+    {
+      "law": "no-self-blocking-hard-reset-guard",
+      "target": "null violation on takeover-driver.ts",
+      "declared": "comments and regex literals stripped; executable reset --hard caught",
+      "live": "violation=null; catchesReal=true",
+      "witness": true,
+      "file": "$PENS/flux/product/forkless/checkout/scripts/takeover-driver.ts"
+    },
+    {
+      "law": "cross-platform-path-normalization",
+      "target": "C:/dev/forkless | C:/dev/oh-my-pi | equal=true",
+      "declared": "MSYS, Cygwin, and Windows backslashes normalize to canonical paths",
+      "live": "C:/dev/forkless | C:/dev/oh-my-pi | equal=true",
+      "witness": true,
+      "file": "$PENS/flux/product/forkless/checkout/scripts/lib/path-utils.ts"
+    },
+    {
+      "law": "census-symlink-skip-not-dead-code",
+      "target": "lstatSync + boolean shOk",
+      "declared": "symlink guard uses lstatSync and checks boolean exit code",
+      "live": "hasLstat=true; hasShOk=true; hasOldStatSyncBug=false",
+      "witness": true,
+      "file": "$PENS/flux/product/forkless/checkout/scripts/takeover-census.ts"
+    },
+    {
+      "law": "anomalous-bm25-promotes-oddity",
+      "target": "anomaly ranks #1 with path-collision + tool-error + reasoning-exhaust",
+      "declared": "BM25-A elevates structural failures over repetitive benign tokens",
+      "live": "top=anomaly; delta=1; flags=compaction-adjacent,tool-error,cache-miss,path-collision,reasoning-exhaust; collision=true",
+      "witness": true,
+      "file": "$PENS/flux/product/forkless/checkout/scripts/lib/anomalous-bm25.ts"
+    },
+    {
+      "law": "todoban-cli-esm-path-imports",
+      "target": "top-level node:fs / node:os / node:path imports",
+      "declared": "no inline CommonJS require() inside ESM Bun CLI",
+      "live": "hasEsmImport=true; hasInlineRequire=false",
+      "witness": true,
+      "file": "$PENS/control-plane/product/squawk/todoban.cli.ts"
+    },
+    {
+      "law": "kilo-bun-1.5.1-alignment",
+      "target": "packageManager=bun@1.5.1 and @types/bun=1.5.0 (1.5.1 E404 on npm)",
+      "declared": "aligned to latest published 1.5.x types matching Bun 1.5.1",
+      "live": "packageManager=bun@1.5.1; @types/bun=1.5.0",
+      "witness": true,
+      "file": "$PENS/olympus/product/kilo/package.json"
+    },
+    {
+      "law": "tuliprox-plugin-ui-types-1.5.1-abi-1",
+      "target": "version=1.5.1, tuliproxAbi=1, usage fixture=1.5.1",
+      "declared": "version bumped to 1.5.1 without breaking host sandbox ABI 1 or WIT 1.0.0",
+      "live": "version=1.5.1; tuliproxAbi=1; usageFixture151=true",
+      "witness": true,
+      "file": "$PENS/strawberrychips/product/tuliprox/packages/plugin-ui-types/package.json"
+    },
+    {
+      "law": "openclaw-ui-1.5.1-capabilities-intact",
+      "target": "remend=1.5.1 and plugin-ui-capabilities.ts present",
+      "declared": "no unsupported keys invented; existing 1.5.1 pin preserved",
+      "live": "remend=1.5.1; capabilitiesFile=true",
+      "witness": true,
+      "file": "$PENS/openclaw/ui/package.json"
+    },
+    {
+      "law": "openclaw-bun-contract-test-passes",
+      "target": "bun test plugin-ui-capabilities.bun.test.ts exits 0",
+      "declared": "zero-dep Bun contract test verifies all 9 capabilities without vitest",
+      "live": "exitCode=0; testFile=true",
+      "witness": true,
+      "file": "$PENS/openclaw/packages/gateway-protocol/src/plugin-ui-capabilities.bun.test.ts"
+    },
+    {
+      "law": "gwanghwang-readonly-health",
+      "target": "GET 127.0.0.1:25292/api/health returns 200 ok=true",
+      "declared": "non-disruptive read-only health verification",
+      "live": "http=200; ok=true; liveTotal=128551",
+      "witness": true,
+      "file": "http://127.0.0.1:25292/api/health"
+    }
+  ]
+}

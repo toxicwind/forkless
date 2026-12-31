@@ -24,7 +24,7 @@ fn invalid_regex_diagnostic_names_the_pattern() {
         "[[ x =~ [ ]]; echo \"rc=$?\"\nre='('\n[[ x =~ $re ]]; echo \"rc2=$?\"\n[[ abc =~ b ]]; echo \"rc3=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

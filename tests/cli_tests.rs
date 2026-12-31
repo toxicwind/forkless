@@ -38,7 +38,7 @@ fn shell_test_path(path: &Path) -> String {
 /// checkout. Each spawn must strip them (repo convention: per-Command
 /// `env_remove`), so route every spawn through this helper.
 fn rubash_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .env_remove("WINUXSH_ROOT")
         .env_remove("__RUBASH_SHELL_ROOT");
@@ -59,7 +59,7 @@ fn rubash_command() -> Command {
 /// pass through here.
 fn cli_normalized_text(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let exe = env!("CARGO_BIN_EXE_forkless");
+    let exe = env!("CARGO_BIN_EXE_ionone");
     let slashed = exe.replace('\\', "/");
     let mut normalized = text.replace(exe, "bash").replace(&slashed, "bash");
     if let Some(drive) = slashed.chars().next().filter(|c| c.is_ascii_alphabetic()) {
@@ -837,6 +837,7 @@ fn c_command_coproc_child_inherits_persistent_stderr_to_stdout() {
 #[test]
 fn c_command_echo_reports_persistent_closed_stdout() {
     let output = rubash_command()
+        .env("FORKLESS_NO_FLUXLING", "1")
         .arg("-c")
         .arg(
             "coproc C { :; }; sleep 1; exec 2>&1; exec >&${C[1]}-; \
@@ -2848,7 +2849,7 @@ fn c_command_exec_numeric_fd_copies_default_stdin_for_read_u() {
 fn c_command_exec_streams_child_stdout_before_child_exit() {
     use std::io::BufRead;
 
-    let rubash = shell_test_path(Path::new(env!("CARGO_BIN_EXE_forkless")));
+    let rubash = shell_test_path(Path::new(env!("CARGO_BIN_EXE_ionone")));
     let mut child = rubash_command()
         .arg("-c")
         .arg(format!(
@@ -3262,7 +3263,7 @@ fn while_read_redirect_wins_over_inherited_process_stdin() {
 
 #[test]
 fn c_command_external_uses_persistent_fd_copied_from_stdin() {
-    let rubash = shell_test_path(Path::new(env!("CARGO_BIN_EXE_forkless")));
+    let rubash = shell_test_path(Path::new(env!("CARGO_BIN_EXE_ionone")));
     let mut child = rubash_command()
         .arg("-c")
         .arg(format!("exec 3<&0; {rubash} -c 'cat' <&3"))
@@ -4266,7 +4267,7 @@ fn uname_native_image_resolution_keeps_persona() {
     let dir = std::env::temp_dir().join(format!("rubash-bh-uname-native-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("fakebin dir");
-    fs::copy(env!("CARGO_BIN_EXE_forkless"), dir.join("uname.exe")).expect("copy native as uname");
+    fs::copy(env!("CARGO_BIN_EXE_ionone"), dir.join("uname.exe")).expect("copy native as uname");
     let fakebin = shell_test_path(&dir);
     let script = format!(
         "PATH=\"{fakebin}:/nonexistent-bh-empty\"; uname -s; echo rc_s=$?; uname -o; echo rc_o=$?"

@@ -14,7 +14,7 @@
 //! (2026-10-23) — `x=${a[0]}; y[z` reports `]'` rc=2; `echo ${a[0]}` runs
 //! clean.
 
-use forkless::lexer::unclosed_array_subscript_line;
+use ionone::lexer::unclosed_array_subscript_line;
 
 /// A closed `${...}` is consumed atomically; a later command-position `[`
 /// still opens a subscript and must be reported — the arm previously bailed

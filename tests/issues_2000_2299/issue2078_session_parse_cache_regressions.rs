@@ -36,7 +36,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use forkless::api::{RunOptions, Session};
+use ionone::api::{RunOptions, Session};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

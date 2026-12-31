@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_ionone") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {
@@ -121,13 +121,26 @@ fn o11_touch_reserved_never_creates_file() {
 fn o11_mkdir_and_cp_reserved_never_create() {
     let dir = fresh_dir("mkdir-con");
     let out = run_in(&dir, "mkdir CON; echo rc=$?");
-    assert!(out.stdout.contains("rc=1"), "mkdir CON stdout={:?}", out.stdout);
-    assert!(listing(&dir).is_empty(), "mkdir CON created: {:?}", listing(&dir));
+    assert!(
+        out.stdout.contains("rc=1"),
+        "mkdir CON stdout={:?}",
+        out.stdout
+    );
+    assert!(
+        listing(&dir).is_empty(),
+        "mkdir CON created: {:?}",
+        listing(&dir)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 
     let dir = fresh_dir("cp-to-con");
     let out = run_in(&dir, "printf DATA > src1; cp src1 CON; echo rc=$?");
-    assert!(out.stdout.contains("rc=1"), "cp to CON stdout={:?} err={:?}", out.stdout, out.stderr);
+    assert!(
+        out.stdout.contains("rc=1"),
+        "cp to CON stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
     assert!(
         !listing(&dir).iter().any(|n| n.eq_ignore_ascii_case("CON")),
         "cp created CON file: {:?}",
@@ -137,8 +150,17 @@ fn o11_mkdir_and_cp_reserved_never_create() {
 
     let dir = fresh_dir("cp-from-con");
     let out = run_in(&dir, "cp CON dst1; echo rc=$?");
-    assert!(out.stdout.contains("rc=1"), "cp from CON stdout={:?} err={:?}", out.stdout, out.stderr);
-    assert!(!listing(&dir).contains(&"dst1".to_string()), "cp from CON created dst: {:?}", listing(&dir));
+    assert!(
+        out.stdout.contains("rc=1"),
+        "cp from CON stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
+    assert!(
+        !listing(&dir).contains(&"dst1".to_string()),
+        "cp from CON created dst: {:?}",
+        listing(&dir)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -148,11 +170,25 @@ fn o11_device_passthrough_and_test_locks() {
     let dir = fresh_dir("passthrough");
     // echo > NUL: device passthrough, rc 0, no file (locked pre-fix shape).
     let out = run_in(&dir, "echo hi > NUL; echo rc=$?");
-    assert!(out.stdout.contains("rc=0"), "echo>NUL stdout={:?} err={:?}", out.stdout, out.stderr);
-    assert!(listing(&dir).is_empty(), "echo>NUL created: {:?}", listing(&dir));
+    assert!(
+        out.stdout.contains("rc=0"),
+        "echo>NUL stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
+    assert!(
+        listing(&dir).is_empty(),
+        "echo>NUL created: {:?}",
+        listing(&dir)
+    );
     // cp to /dev/null-from-NUL direction: cp NUL dst is an empty file, rc 0.
     let out = run_in(&dir, "cp NUL dst1; echo rc=$?");
-    assert!(out.stdout.contains("rc=0"), "cp-from-NUL stdout={:?} err={:?}", out.stdout, out.stderr);
+    assert!(
+        out.stdout.contains("rc=0"),
+        "cp-from-NUL stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
     assert_eq!(std::fs::read(dir.join("dst1")).unwrap_or_default(), b"");
     // test: device exists (-e) but is not a regular file/dir (-f/-d);
     // ./NUL must agree with NUL (dot-slash divergence was the red).
@@ -187,22 +223,66 @@ fn o12_trailing_dot_space_literal_at_boundary() {
     let out = run_in(&dir, "touch 'td.'; touch 'ts '; mkdir 'md.'; printf X > plainX; cp plainX 'rd.'; printf Y > plainY; cp plainY 'rs '");
     assert_eq!(out.status, 0, "setup err={:?}", out.stderr);
     let names = listing(&dir);
-    assert!(names.contains(&"td.".to_string()), "touch dot listing={names:?}");
-    assert!(names.contains(&"ts ".to_string()), "touch space listing={names:?}");
-    assert!(names.contains(&"md.".to_string()), "mkdir dot listing={names:?}");
-    assert!(names.contains(&"rd.".to_string()), "cp dot listing={names:?}");
-    assert!(names.contains(&"rs ".to_string()), "cp space listing={names:?}");
+    assert!(
+        names.contains(&"td.".to_string()),
+        "touch dot listing={names:?}"
+    );
+    assert!(
+        names.contains(&"ts ".to_string()),
+        "touch space listing={names:?}"
+    );
+    assert!(
+        names.contains(&"md.".to_string()),
+        "mkdir dot listing={names:?}"
+    );
+    assert!(
+        names.contains(&"rd.".to_string()),
+        "cp dot listing={names:?}"
+    );
+    assert!(
+        names.contains(&"rs ".to_string()),
+        "cp space listing={names:?}"
+    );
     // Byte-exact identity: the stripped twin is a different (missing) name.
     let out = run_in(&dir, "test -f 'rd.'; echo dotrc=$?; test -f rd; echo plainrc=$?; test -f 'rs '; echo sprc=$?; test -d 'md.'; echo drc=$?; test -d md; echo dplain=$?");
-    assert!(out.stdout.contains("dotrc=0"), "test dot stdout={:?}", out.stdout);
-    assert!(out.stdout.contains("plainrc=1"), "test plain-twin stdout={:?}", out.stdout);
-    assert!(out.stdout.contains("sprc=0"), "test space stdout={:?}", out.stdout);
-    assert!(out.stdout.contains("drc=0"), "test dir dot stdout={:?}", out.stdout);
-    assert!(out.stdout.contains("dplain=1"), "test dir plain stdout={:?}", out.stdout);
+    assert!(
+        out.stdout.contains("dotrc=0"),
+        "test dot stdout={:?}",
+        out.stdout
+    );
+    assert!(
+        out.stdout.contains("plainrc=1"),
+        "test plain-twin stdout={:?}",
+        out.stdout
+    );
+    assert!(
+        out.stdout.contains("sprc=0"),
+        "test space stdout={:?}",
+        out.stdout
+    );
+    assert!(
+        out.stdout.contains("drc=0"),
+        "test dir dot stdout={:?}",
+        out.stdout
+    );
+    assert!(
+        out.stdout.contains("dplain=1"),
+        "test dir plain stdout={:?}",
+        out.stdout
+    );
     // cp destination keeps the literal trailing dot.
     let out = run_in(&dir, "printf CP > plain1; cp plain1 'cdest.'; echo rc=$?");
-    assert!(out.stdout.contains("rc=0"), "cp dot stdout={:?} err={:?}", out.stdout, out.stderr);
-    assert!(listing(&dir).contains(&"cdest.".to_string()), "cp listing={:?}", listing(&dir));
+    assert!(
+        out.stdout.contains("rc=0"),
+        "cp dot stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
+    assert!(
+        listing(&dir).contains(&"cdest.".to_string()),
+        "cp listing={:?}",
+        listing(&dir)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -211,11 +291,25 @@ fn o12_trailing_dot_space_literal_at_boundary() {
 fn o13_case_rename_locks_and_cp_same_file() {
     let dir = fresh_dir("case-rename");
     let out = run_in(&dir, "touch FooCase; mv FooCase foocase; echo rc=$?");
-    assert!(out.stdout.contains("rc=0"), "mv file case stdout={:?} err={:?}", out.stdout, out.stderr);
+    assert!(
+        out.stdout.contains("rc=0"),
+        "mv file case stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
     assert_eq!(listing(&dir), vec!["foocase".to_string()]);
     let out = run_in(&dir, "mkdir DirCase; mv DirCase dircase; echo rc=$?");
-    assert!(out.stdout.contains("rc=0"), "mv dir case stdout={:?} err={:?}", out.stdout, out.stderr);
-    assert!(listing(&dir).contains(&"dircase".to_string()), "dir listing={:?}", listing(&dir));
+    assert!(
+        out.stdout.contains("rc=0"),
+        "mv dir case stdout={:?} err={:?}",
+        out.stdout,
+        out.stderr
+    );
+    assert!(
+        listing(&dir).contains(&"dircase".to_string()),
+        "dir listing={:?}",
+        listing(&dir)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 
     for (tag, setup) in [
@@ -224,7 +318,12 @@ fn o13_case_rename_locks_and_cp_same_file() {
     ] {
         let dir = fresh_dir(tag);
         let out = run_in(&dir, setup);
-        assert!(out.stdout.contains("rc=1"), "{tag} stdout={:?} err={:?}", out.stdout, out.stderr);
+        assert!(
+            out.stdout.contains("rc=1"),
+            "{tag} stdout={:?} err={:?}",
+            out.stdout,
+            out.stderr
+        );
         assert!(
             out.stderr.contains("are the same file"),
             "{tag}: expected GNU same-file diag, err={:?}",
@@ -250,7 +349,11 @@ fn o15_timestamp_comparison_locks() {
          touch -d @1700000002 tE; test tE -nt tC; echo entc=$?; test tC -nt tE; echo cntE=$?",
     );
     for expect in ["cntd=1", "cotd=1", "entc=0", "cntE=1"] {
-        assert!(out.stdout.contains(expect), "same-stamp: expected {expect} in {:?}", out.stdout);
+        assert!(
+            out.stdout.contains(expect),
+            "same-stamp: expected {expect} in {:?}",
+            out.stdout
+        );
     }
     // Missing-file cells (test.c:349-350 filecomp): match the GNU oracle.
     let out = run_in(
@@ -260,7 +363,11 @@ fn o15_timestamp_comparison_locks() {
          test missingA -nt missingB; echo e=$?; test missingA -ot missingB; echo f=$?",
     );
     for expect in ["a=1", "b=0", "c=0", "d=1", "e=1", "f=1"] {
-        assert!(out.stdout.contains(expect), "missing cells: expected {expect} in {:?}", out.stdout);
+        assert!(
+            out.stdout.contains(expect),
+            "missing cells: expected {expect} in {:?}",
+            out.stdout
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -298,13 +405,19 @@ fn o14_cp_onto_running_image_busy_then_force_replaces() {
         plain.stdout,
         plain.stderr
     );
-    assert_eq!(size_mid, size_before, "plain cp onto running image mutated it");
+    assert_eq!(
+        size_mid, size_before,
+        "plain cp onto running image mutated it"
+    );
     assert!(
         forced.stdout.contains("rc=0"),
         "cp -f onto running: stdout={:?} err={:?}",
         forced.stdout,
         forced.stderr
     );
-    assert_eq!(size_after, 8, "cp -f must replace-by-unlink leaving the new bytes");
+    assert_eq!(
+        size_after, 8,
+        "cp -f must replace-by-unlink leaving the new bytes"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

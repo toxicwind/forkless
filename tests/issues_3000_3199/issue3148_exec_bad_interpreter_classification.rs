@@ -93,7 +93,7 @@ impl Fixture {
 
     fn run(&self, script: &str) -> Outcome {
         std::fs::write(self.dir.join("case.sh"), script).expect("write case.sh");
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg("case.sh")
             .current_dir(&self.dir)
             .env("LC_ALL", "C.UTF-8")
@@ -321,7 +321,7 @@ fn good_script_control() {
 #[test]
 fn dash_c_form_prolog_is_zero() {
     let fix = Fixture::new("dash-c");
-    let bin = env!("CARGO_BIN_EXE_forkless");
+    let bin = env!("CARGO_BIN_EXE_ionone");
     let output = Command::new(bin)
         .args(["-c", "exec ./badinterp"])
         .current_dir(&fix.dir)

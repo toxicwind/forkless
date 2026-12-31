@@ -35,7 +35,7 @@ fn fixture_root(tag: &str) -> PathBuf {
 }
 
 fn run_rubash(root: &PathBuf, script: &str) -> (String, String, bool) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .env("__RUBASH_SHELL_ROOT", root.to_string_lossy().into_owned())

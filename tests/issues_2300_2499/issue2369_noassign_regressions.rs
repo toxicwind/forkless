@@ -60,10 +60,10 @@ fn run_script(script: &str, stdin: &[u8]) -> Run {
     std::fs::create_dir_all(&sandbox).expect("create sandbox");
     let path = sandbox.join("script.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ionone"));
     cmd.current_dir(&sandbox)
         .arg(&path)
-        .env("RUBASH_BIN", env!("CARGO_BIN_EXE_forkless"))
+        .env("RUBASH_BIN", env!("CARGO_BIN_EXE_ionone"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -89,7 +89,7 @@ fn run_script(script: &str, stdin: &[u8]) -> Run {
 fn run_dash_c(text: &str) -> Run {
     let sandbox = std::env::temp_dir().join(format!("rubash-2369-c-{}", stamp()));
     std::fs::create_dir_all(&sandbox).expect("create sandbox");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .current_dir(&sandbox)
         .arg("-c")
         .arg(text)

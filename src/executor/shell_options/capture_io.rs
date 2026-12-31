@@ -135,8 +135,7 @@ thread_local! {
 /// process-substitution body), parking any outer one. Returns the
 /// recorder the caller finishes into a `TimedInput` once production
 /// completes; pair with `end_capture_timing`.
-pub(crate) fn begin_capture_timing(
-) -> crate::executor::timed_input::SharedCaptureTiming {
+pub(crate) fn begin_capture_timing() -> crate::executor::timed_input::SharedCaptureTiming {
     let recorder = std::rc::Rc::new(std::cell::RefCell::new(
         crate::executor::timed_input::CaptureTiming::new(),
     ));
@@ -544,9 +543,7 @@ pub(crate) fn redirect_path_is_fifo(path: &std::path::Path) -> bool {
 /// throwaway O_RDONLY open consumes the rendezvous pairing (and blocks
 /// until a writer appears), so an existing FIFO validates through
 /// access(2) — the same existence/permission verdict, no fd taken.
-pub(crate) fn probe_input_redirect_gate(
-    path: &std::path::Path,
-) -> std::io::Result<()> {
+pub(crate) fn probe_input_redirect_gate(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     if redirect_path_is_fifo(path) {
         if let Some(error) = redirect_fifo_access_error(path, false) {

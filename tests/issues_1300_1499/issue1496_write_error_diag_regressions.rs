@@ -31,7 +31,7 @@ fn write_errors_name_the_command() {
          printf 'hi\\n' > /dev/full; echo \"rc3=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

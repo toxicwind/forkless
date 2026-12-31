@@ -16,8 +16,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use forkless::executor::Executor;
-use forkless::invocation::ShellInvocation;
+use ionone::executor::Executor;
+use ionone::invocation::ShellInvocation;
 
 fn invocation(args: &[&str]) -> ShellInvocation {
     ShellInvocation::parse(
@@ -137,7 +137,7 @@ fn sandbox() -> PathBuf {
 }
 
 fn run(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .current_dir(dir)
         .env_remove("BASH_ENV")

@@ -581,24 +581,33 @@ impl Executor {
         }
     }
 
-        pub(in crate::executor) fn child_env_value(&self, name: &str, value: &str) -> String {
+    pub(in crate::executor) fn child_env_value(&self, name: &str, value: &str) -> String {
         // Try the new comprehensive path translation first (Windows only)
         #[cfg(windows)]
         {
             use crate::executor::path_env::{translate_env_var, PathEnvRegistry};
             static REGISTRY: std::sync::OnceLock<PathEnvRegistry> = std::sync::OnceLock::new();
             let registry = REGISTRY.get_or_init(PathEnvRegistry::new);
-            if let Some(translated) = translate_env_var(name, value, &self.shell_state.env_vars, registry) {
+            if let Some(translated) =
+                translate_env_var(name, value, &self.shell_state.env_vars, registry)
+            {
                 if translated.translated {
-                    if registry.get(name).map(|c| c.emit_win_variant).unwrap_or(false) {
+                    if registry
+                        .get(name)
+                        .map(|c| c.emit_win_variant)
+                        .unwrap_or(false)
+                    {
                         let win_name = format!("{}_WIN", name);
-                        crate::executor::path_env::set_win_variant(&win_name, &translated.win_value);
+                        crate::executor::path_env::set_win_variant(
+                            &win_name,
+                            &translated.win_value,
+                        );
                     }
                     return translated.win_value;
                 }
             }
         }
-        
+
         // Fallback to existing special cases
         #[cfg(windows)]
         if name.eq_ignore_ascii_case("PATH") {
@@ -616,10 +625,8 @@ impl Executor {
                 .to_string_lossy()
                 .to_string();
         }
-        
+
         // Default: pass through unchanged
         value.to_string()
     }
 }
-
-

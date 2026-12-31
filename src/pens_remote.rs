@@ -22,14 +22,20 @@ use std::process::{Command, Stdio};
 
 const PROLOGUE: &str = "export PATH=\"$HOME/.local/bin:$PATH\"; export KAIROS_DEBUG=\"${KAIROS_DEBUG:-0}\"; [ -f \"$HOME/.config/shell/env.sh\" ] && . \"$HOME/.config/shell/env.sh\" 2>/dev/null; shopt -s expand_aliases 2>/dev/null; export PATH=\"$HOME/.local/bin:$PATH\"";
 const SSH_OPTS: [&str; 10] = [
-    "-o", "BatchMode=yes",
-    "-o", "ConnectTimeout=5",
-    "-o", "ConnectionAttempts=1",
-    "-o", "ServerAliveInterval=5",
-    "-o", "ServerAliveCountMax=12",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=5",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ServerAliveInterval=5",
+    "-o",
+    "ServerAliveCountMax=12",
 ];
 
-const USAGE: &str = "usage: forkless pens run [-c cmd] [-o [out.log]] [-d] [-H h1,h2] [-h host] [-p port]
+const USAGE: &str =
+    "usage: forkless pens run [-c cmd] [-o [out.log]] [-d] [-H h1,h2] [-h host] [-p port]
        forkless pens [-t] exec '<cmd>' | put LOCAL REMOTE | log
   (no args)      run stdin script (or ~/.local/bin/rcmd) on pens
   -t             allocate a TTY (interactive Exec/Inline/Run only; replaces -T with -tt)
@@ -145,10 +151,17 @@ fn parse_args(args: &[String]) -> Parsed {
                 return finish(host, port, Mode::Put(l, r), false);
             }
             "--exec" => {
-                return finish(host, port, Mode::Exec(args.get(i + 1).cloned().unwrap_or_default()), tty);
+                return finish(
+                    host,
+                    port,
+                    Mode::Exec(args.get(i + 1).cloned().unwrap_or_default()),
+                    tty,
+                );
             }
             "-help" | "--help" | "help" => return finish(host, port, Mode::Usage, false),
-            other if other.starts_with('-') => return finish(host, port, Mode::BadFlag(other.to_string()), tty),
+            other if other.starts_with('-') => {
+                return finish(host, port, Mode::BadFlag(other.to_string()), tty)
+            }
             other => {
                 // Bare words join into one remote command (exec shape):
                 // `forkless pens hostname` / `pens echo hi` must execute,
@@ -189,8 +202,16 @@ fn parse_args(args: &[String]) -> Parsed {
 }
 
 fn finish(host: String, port: Option<String>, mode: Mode, tty: bool) -> Parsed {
-    let host = std::env::var("RSH_HOST_OVERRIDE").ok().filter(|v| !v.is_empty()).unwrap_or(host);
-    Parsed { mode, host, port, tty }
+    let host = std::env::var("RSH_HOST_OVERRIDE")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or(host);
+    Parsed {
+        mode,
+        host,
+        port,
+        tty,
+    }
 }
 
 /// Standard-alphabet base64, single line (the blob travels in one ssh argv).
@@ -198,7 +219,11 @@ fn b64_encode(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         out.push(T[(b[0] >> 2) as usize] as char);
         out.push(T[(((b[0] & 3) << 4) | (b[1] >> 4)) as usize] as char);
         if chunk.len() > 1 {
@@ -258,7 +283,10 @@ fn gov_admit(image: &str) -> Option<crate::governor::Lease> {
             None
         }
         crate::governor::AdmitVerdict::Forbidden(reason) => {
-            eprintln!("[forkless pens: governor denied spawn ({})]", reason.as_str());
+            eprintln!(
+                "[forkless pens: governor denied spawn ({})]",
+                reason.as_str()
+            );
             None
         }
     }
@@ -274,10 +302,14 @@ fn windowless(cmd: &mut Command) {
 }
 
 fn spawn_status(prog: &str, mut pre: Vec<String>, host: &str, remote: &str) -> i32 {
-    let Some(lease) = gov_admit(prog) else { return 70 };
+    let Some(lease) = gov_admit(prog) else {
+        return 70;
+    };
     let mut cmd = Command::new(prog);
     windowless(&mut cmd);
-    cmd.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit());
+    cmd.stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit());
     cmd.args(&pre).arg(host).arg(remote);
     pre.clear();
     match cmd.status() {
@@ -347,9 +379,19 @@ pub fn run(args: &[String]) -> i32 {
                 pre.push("-P".into());
                 pre.push(p.clone());
             }
-            pre.extend(["-q".into(), "-o".into(), "BatchMode=yes".into(), "-o".into(), "ConnectTimeout=5".into(), "-o".into(), "ConnectionAttempts=1".into()]);
+            pre.extend([
+                "-q".into(),
+                "-o".into(),
+                "BatchMode=yes".into(),
+                "-o".into(),
+                "ConnectTimeout=5".into(),
+                "-o".into(),
+                "ConnectionAttempts=1".into(),
+            ]);
             let target = format!("{host}:{r}");
-            let Some(lease) = gov_admit("scp") else { return 70 };
+            let Some(lease) = gov_admit("scp") else {
+                return 70;
+            };
             let mut cmd = Command::new("scp");
             windowless(&mut cmd);
             cmd.args(&pre).arg(&l).arg(&target);
@@ -383,7 +425,9 @@ pub fn run(args: &[String]) -> i32 {
             let script = inline.unwrap_or_else(|| stdin_script());
             let b64 = ship(&script);
             let remote = format!("echo {b64} | base64 -d > /tmp/rsh.$$.sh; bash /tmp/rsh.$$.sh; rc=$?; rm -f /tmp/rsh.$$.sh; exit $rc");
-            let Some(lease) = gov_admit("ssh") else { return 70 };
+            let Some(lease) = gov_admit("ssh") else {
+                return 70;
+            };
             let mut cmd = Command::new("ssh");
             windowless(&mut cmd);
             cmd.args(ssh_base(&port)).arg(&host).arg(&remote);
@@ -408,7 +452,11 @@ pub fn run(args: &[String]) -> i32 {
         Mode::Fan(hosts) => {
             let script = stdin_script();
             let b64 = ship(&script);
-            let list: Vec<String> = hosts.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            let list: Vec<String> = hosts
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
             if list.is_empty() {
                 return run_one(&host, &port, &b64);
             }
@@ -424,9 +472,16 @@ pub fn run(args: &[String]) -> i32 {
                         })
                     })
                     .collect();
-                handles.into_iter().map(|h| h.join().unwrap_or(70)).collect()
+                handles
+                    .into_iter()
+                    .map(|h| h.join().unwrap_or(70))
+                    .collect()
             });
-            if results.iter().any(|&rc| rc != 0) { 1 } else { 0 }
+            if results.iter().any(|&rc| rc != 0) {
+                1
+            } else {
+                0
+            }
         }
     }
 }
@@ -460,7 +515,10 @@ mod tests {
             r.contains("(nohup bash /tmp/rsh.detached.$$.sh >/tmp/rsh.out 2>&1; rm -f /tmp/rsh.detached.$$.sh) &"),
             "rm must run inside the background subshell after bash: {r}"
         );
-        assert!(!r.contains("& echo pid=$!; rm -f"), "immediate rm races bash open: {r}");
+        assert!(
+            !r.contains("& echo pid=$!; rm -f"),
+            "immediate rm races bash open: {r}"
+        );
     }
 
     #[test]
@@ -476,7 +534,14 @@ mod tests {
         assert!(matches!(p.mode, Mode::Put(ref l, ref r) if l == "a" && r == "b"));
         let p = parse_args(&["--bogus".into()]);
         assert!(matches!(p.mode, Mode::BadFlag(ref f) if f == "--bogus"));
-        let p = parse_args(&["-h".into(), "pc".into(), "-p".into(), "2222".into(), "-c".into(), "y".into()]);
+        let p = parse_args(&[
+            "-h".into(),
+            "pc".into(),
+            "-p".into(),
+            "2222".into(),
+            "-c".into(),
+            "y".into(),
+        ]);
         assert_eq!(p.host, "pc"); // -h wins unless RSH_HOST_OVERRIDE set in env
         assert_eq!(p.port.as_deref(), Some("2222"));
     }
@@ -524,7 +589,9 @@ mod tests {
         // Fluxling-rebase shape: absolute remote python path must survive
         // as the command, not become the host (TB-FLUXARG-001).
         let p = parse_args(&["/opt/fluxling-venv/bin/python3".into(), "/tmp/x.py".into()]);
-        assert!(matches!(p.mode, Mode::Exec(ref c) if c == "/opt/fluxling-venv/bin/python3 /tmp/x.py"));
+        assert!(
+            matches!(p.mode, Mode::Exec(ref c) if c == "/opt/fluxling-venv/bin/python3 /tmp/x.py")
+        );
         assert_eq!(p.host, "pens");
     }
 }

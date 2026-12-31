@@ -43,7 +43,7 @@ fn tempdir(tag: &str) -> PathBuf {
 }
 
 fn rubash_c_env(script: &str, dir: &Path, env_extra: &[(String, String)]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .args(["-c", script])
         .current_dir(dir)
@@ -73,7 +73,7 @@ impl StandinTree {
     fn build(tag: &str) -> Option<StandinTree> {
         // Same volume as the rubash binary: a hard link cannot cross
         // volumes, and the binary lives in the build target dir.
-        let exe = PathBuf::from(env!("CARGO_BIN_EXE_forkless"));
+        let exe = PathBuf::from(env!("CARGO_BIN_EXE_ionone"));
         let root = exe
             .parent()?
             .join(format!("rubash2473-standin-{tag}-{}", std::process::id()));

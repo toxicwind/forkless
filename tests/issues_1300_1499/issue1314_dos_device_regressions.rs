@@ -27,7 +27,7 @@
 use std::process::Command;
 
 fn rubash(script: &str) -> (String, String, Option<i32>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let out = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()

@@ -307,11 +307,7 @@ pub(crate) fn deliver_rubash_signal(pid: u32, signal: i32) -> io::Result<bool> {
     // (mailbox::parse_signal_entry) instead of adjudicating.
     std::fs::write(
         &part,
-        format_signal_entry(
-            signal,
-            std::process::id(),
-            process_creation_token(pid),
-        ),
+        format_signal_entry(signal, std::process::id(), process_creation_token(pid)),
     )?;
     std::fs::rename(&part, &full)?;
     signal_hint::signal_target(pid);
@@ -460,9 +456,7 @@ pub(crate) fn signal_process(pid: u32, signal: i32) -> Result<(), &'static str> 
 /// image is read from the pinned process object, never by
 /// re-resolving the pid. Retries on ERROR_INSUFFICIENT_BUFFER.
 #[cfg(windows)]
-fn query_handle_image(
-    handle: windows_sys::Win32::Foundation::HANDLE,
-) -> Option<String> {
+fn query_handle_image(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<String> {
     use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Threading::QueryFullProcessImageNameW;
 
@@ -471,8 +465,7 @@ fn query_handle_image(
     loop {
         let mut buffer = vec![0u16; capacity as usize];
         let mut size = capacity;
-        if unsafe { QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut size) } != 0
-        {
+        if unsafe { QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut size) } != 0 {
             buffer.truncate(size as usize);
             return Some(String::from_utf16_lossy(&buffer));
         }
@@ -497,8 +490,7 @@ fn creation_token_of_handle(handle: windows_sys::Win32::Foundation::HANDLE) -> u
     let mut exit: FILETIME = unsafe { std::mem::zeroed() };
     let mut kernel: FILETIME = unsafe { std::mem::zeroed() };
     let mut user: FILETIME = unsafe { std::mem::zeroed() };
-    if unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) } == 0
-    {
+    if unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) } == 0 {
         return 0;
     }
     ((creation.dwHighDateTime as u64) << 32) | creation.dwLowDateTime as u64
@@ -511,9 +503,7 @@ fn creation_token_of_handle(handle: windows_sys::Win32::Foundation::HANDLE) -> u
 #[cfg(windows)]
 pub(crate) fn process_creation_token(pid: u32) -> Option<u64> {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{
-        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
     if handle.is_null() {
@@ -627,8 +617,7 @@ impl VerifiedProcess {
     /// Re-reads the image on the SAME pinned handle and compares
     /// (Windows paths compare case-insensitively).
     pub(crate) fn image_still_matches(&self, expected: &str) -> bool {
-        query_handle_image(self.handle)
-            .is_some_and(|now| now.eq_ignore_ascii_case(expected))
+        query_handle_image(self.handle).is_some_and(|now| now.eq_ignore_ascii_case(expected))
     }
 
     /// Terminate THIS handle, only if it still carries the image
@@ -2147,10 +2136,8 @@ mod verified_handle_tests {
     fn spawn_sacrificial(tag: &str) -> (Child, std::path::PathBuf) {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let copy = std::env::temp_dir().join(format!(
-            "miscfox-{tag}-{}-{n}.exe",
-            std::process::id()
-        ));
+        let copy =
+            std::env::temp_dir().join(format!("miscfox-{tag}-{}-{n}.exe", std::process::id()));
         std::fs::copy(std::env::current_exe().expect("current exe"), &copy)
             .expect("copy sacrificial exe");
         let child = Command::new(&copy)
@@ -2194,16 +2181,22 @@ mod verified_handle_tests {
     fn verified_handle_terminates_the_handle_it_verified() {
         let (mut sac, copy) = spawn_sacrificial("a");
         std::thread::sleep(Duration::from_millis(300));
-        assert!(sac.try_wait().unwrap().is_none(), "sacrificial must be alive");
+        assert!(
+            sac.try_wait().unwrap().is_none(),
+            "sacrificial must be alive"
+        );
         let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
         record_pre_kill(&verified);
         assert_eq!(verified.pid(), sac.id());
         assert_eq!(verified.parent_pid(), Some(std::process::id()));
         assert!(
-            verified
-                .image()
-                .to_ascii_lowercase()
-                .ends_with(&copy.file_name().unwrap().to_string_lossy().to_ascii_lowercase()),
+            verified.image().to_ascii_lowercase().ends_with(
+                &copy
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+            ),
             "image must name the sacrificial copy: {}",
             verified.image()
         );
@@ -2212,7 +2205,10 @@ mod verified_handle_tests {
         verified
             .terminate_checked(&image, 137)
             .expect("verified terminate");
-        assert!(wait_dead(&mut sac, 5), "sacrificial must die by verified handle");
+        assert!(
+            wait_dead(&mut sac, 5),
+            "sacrificial must die by verified handle"
+        );
         assert_eq!(sac.wait().unwrap().code(), Some(137));
         let _ = std::fs::remove_file(&copy);
     }
@@ -2239,7 +2235,9 @@ mod verified_handle_tests {
             "refused terminate must spare the sacrificial child"
         );
         let image = verified.image().to_string();
-        verified.terminate_checked(&image, 137).expect("cleanup terminate");
+        verified
+            .terminate_checked(&image, 137)
+            .expect("cleanup terminate");
         assert!(wait_dead(&mut sac, 5));
         let _ = std::fs::remove_file(&copy);
     }
@@ -2275,10 +2273,18 @@ mod verified_handle_tests {
             verified_b.terminate_checked(&image_a, 137).is_err(),
             "A's identity must never authorize terminating B"
         );
-        assert!(sac_b.try_wait().unwrap().is_none(), "B must survive A's identity");
+        assert!(
+            sac_b.try_wait().unwrap().is_none(),
+            "B must survive A's identity"
+        );
         let image_b = verified_b.image().to_string();
-        verified_b.terminate_checked(&image_b, 137).expect("terminate B");
-        assert!(wait_dead(&mut sac_b, 5), "B must die by its own verified handle");
+        verified_b
+            .terminate_checked(&image_b, 137)
+            .expect("terminate B");
+        assert!(
+            wait_dead(&mut sac_b, 5),
+            "B must die by its own verified handle"
+        );
         let _ = std::fs::remove_file(&copy_a);
         let _ = std::fs::remove_file(&copy_b);
     }
@@ -2294,7 +2300,10 @@ mod verified_handle_tests {
     fn expect_comm_face_refuses_a_foreign_comm_and_spares_the_child() {
         let (mut sac, copy) = spawn_sacrificial("expect");
         std::thread::sleep(Duration::from_millis(300));
-        assert!(sac.try_wait().unwrap().is_none(), "sacrificial must be alive");
+        assert!(
+            sac.try_wait().unwrap().is_none(),
+            "sacrificial must be alive"
+        );
         let verified = VerifiedProcess::open(sac.id()).expect("open sacrificial");
         record_pre_kill(&verified);
         let pid = sac.id();
@@ -2320,7 +2329,10 @@ mod verified_handle_tests {
             super::KillPidVerdict::Delivered,
             "the snapshot comm must deliver on the verified handle"
         );
-        assert!(wait_dead(&mut sac, 5), "sacrificial must die by verified handle");
+        assert!(
+            wait_dead(&mut sac, 5),
+            "sacrificial must die by verified handle"
+        );
         assert_eq!(sac.wait().unwrap().code(), Some(137));
         let _ = std::fs::remove_file(&copy);
     }
@@ -2370,7 +2382,9 @@ mod verified_handle_tests {
         }
         let _ = std::fs::remove_file(&marker);
         let image = verified.image().to_string();
-        verified.terminate_checked(&image, 137).expect("cleanup terminate");
+        verified
+            .terminate_checked(&image, 137)
+            .expect("cleanup terminate");
         assert!(wait_dead(&mut sac, 5));
         let _ = std::fs::remove_file(&copy);
     }

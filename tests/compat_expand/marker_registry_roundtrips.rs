@@ -22,9 +22,9 @@
 //! Why this lives in `tests/` and not in `src/executor/markers.rs`:
 //! the cells drive the *built* binary, and CI runs `cargo test --lib`,
 //! which does not build the bin target — the old lib test's
-//! `CARGO_BIN_EXE_forkless` / `current_exe` fallback then hit its
+//! `CARGO_BIN_EXE_ionone` / `current_exe` fallback then hit its
 //! `.expect` (CI head 4eeb49dd, three legs red on the same panic).
-//! Integration tests get `CARGO_BIN_EXE_forkless` from cargo, like every
+//! Integration tests get `CARGO_BIN_EXE_ionone` from cargo, like every
 //! other binary-driving test in this repo; `cargo test --lib` never
 //! builds this file at all.
 //!
@@ -76,7 +76,7 @@ fn registry_typed_data_roundtrips_core_shapes() {
     // package has a binary target; `cargo test --lib` never builds
     // this file at all, so this cannot fail for a missing binary the
     // way the old lib-test fallback did (see the file header).
-    let bin = env!("CARGO_BIN_EXE_forkless");
+    let bin = env!("CARGO_BIN_EXE_ionone");
 
     let mut codes: BTreeSet<u32> = BTreeSet::new();
     for info in MARKERS {

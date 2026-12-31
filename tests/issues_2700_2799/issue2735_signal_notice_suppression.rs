@@ -53,7 +53,7 @@ fn spawn_rig(body: &str) -> Rig {
     let latch = dir.join("latch");
     let stdout = std::fs::File::create(dir.join("out")).expect("stdout file");
     let stderr = std::fs::File::create(dir.join("err")).expect("stderr file");
-    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script)
         .env("J2_LATCH", &latch)
         .stdin(Stdio::null())

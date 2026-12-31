@@ -32,14 +32,19 @@ pub fn ledger_path() -> PathBuf {
         return PathBuf::from(p);
     }
     if let Ok(base) = std::env::var("LOCALAPPDATA") {
-        return PathBuf::from(base).join("forkless").join("repeat-ledger.tsv");
+        return PathBuf::from(base)
+            .join("forkless")
+            .join("repeat-ledger.tsv");
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
     PathBuf::from(home).join(".local/share/forkless/repeat-ledger.tsv")
 }
 
 fn now_s() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn esc(s: &str) -> String {
@@ -71,8 +76,13 @@ pub fn signature_of(argv: &[String]) -> String {
         let w = t.trim_matches(['"', '\'', ';']);
         let word_like = !w.is_empty()
             && w.len() <= 20
-            && w.chars().all(|c| c.is_ascii_alphabetic() || c == '-' || c == '_');
-        parts.push(if word_like { w.to_string() } else { "<arg>".into() });
+            && w.chars()
+                .all(|c| c.is_ascii_alphabetic() || c == '-' || c == '_');
+        parts.push(if word_like {
+            w.to_string()
+        } else {
+            "<arg>".into()
+        });
         kept += 1;
     }
     parts.join(" ")
@@ -141,7 +151,9 @@ pub fn load_ledger(path: &std::path::Path) -> BTreeMap<String, Entry> {
         if f.len() < 2 {
             continue;
         }
-        let Ok(count) = f[0].parse::<u64>() else { continue };
+        let Ok(count) = f[0].parse::<u64>() else {
+            continue;
+        };
         let e = map.entry(f[1].to_string()).or_insert_with(|| Entry {
             signature: f[1].to_string(),
             ..Default::default()
@@ -159,7 +171,13 @@ pub fn save_ledger(path: &std::path::Path, map: &BTreeMap<String, Entry>) -> std
     }
     let mut out = String::new();
     for e in map.values() {
-        out.push_str(&format!("{}\t{}\t{}\t{}\n", e.count, esc(&e.signature), e.last_ts, esc(&e.sample)));
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\n",
+            e.count,
+            esc(&e.signature),
+            e.last_ts,
+            esc(&e.sample)
+        ));
     }
     std::fs::write(path, out)
 }
@@ -172,7 +190,10 @@ pub fn record(argv: &[String], sample: &str) -> std::io::Result<()> {
     }
     let path = ledger_path();
     let mut map = load_ledger(&path);
-    let e = map.entry(sig.clone()).or_insert_with(|| Entry { signature: sig, ..Default::default() });
+    let e = map.entry(sig.clone()).or_insert_with(|| Entry {
+        signature: sig,
+        ..Default::default()
+    });
     e.count += 1;
     e.last_ts = now_s();
     e.sample = esc(&sample.chars().take(200).collect::<String>());
@@ -206,7 +227,10 @@ pub fn scan_lines<'a>(lines: impl Iterator<Item = &'a str>) -> BTreeMap<String, 
         if sig.is_empty() || sig.starts_with("orchid-mcp") {
             continue;
         }
-        let e = map.entry(sig.clone()).or_insert_with(|| Entry { signature: sig, ..Default::default() });
+        let e = map.entry(sig.clone()).or_insert_with(|| Entry {
+            signature: sig,
+            ..Default::default()
+        });
         e.count += 1;
         e.sample = esc(&line.chars().take(200).collect::<String>());
     }
@@ -227,20 +251,34 @@ mod tests {
 
     #[test]
     fn signature_keeps_subcommands() {
-        assert_eq!(signature_of(&["git".into(), "status".into(), "--porcelain".into()]), "git status");
-        assert_eq!(signature_of(&["cargo".into(), "build".into(), "--release".into()]), "cargo build");
+        assert_eq!(
+            signature_of(&["git".into(), "status".into(), "--porcelain".into()]),
+            "git status"
+        );
+        assert_eq!(
+            signature_of(&["cargo".into(), "build".into(), "--release".into()]),
+            "cargo build"
+        );
     }
 
     #[test]
     fn families_map_candidates() {
         assert_eq!(family_of("ssh pens <arg>", "ssh pens true"), "remote-exec");
         assert!(!candidates("remote-exec").is_empty());
-        assert_eq!(family_of("sha256sum <arg>", "sha256sum ~/x/ORCHID.md"), "hash");
+        assert_eq!(
+            family_of("sha256sum <arg>", "sha256sum ~/x/ORCHID.md"),
+            "hash"
+        );
     }
 
     #[test]
     fn scan_counts_repeats() {
-        let lines = ["ssh pens /tmp/a", "ssh pens /tmp/b", "git status", "ssh pens /tmp/c"];
+        let lines = [
+            "ssh pens /tmp/a",
+            "ssh pens /tmp/b",
+            "git status",
+            "ssh pens /tmp/c",
+        ];
         let map = scan_lines(lines.into_iter());
         assert_eq!(map["ssh pens <arg>"].count, 3);
         let report = promotion_report(&map, 3, false);

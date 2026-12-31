@@ -10,7 +10,7 @@
 use std::process::Command;
 
 fn rubash(source: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", source])
         .output()
         .expect("run rubash");

@@ -49,7 +49,7 @@ impl Drop for Scratch {
 /// Run `-c script` in `dir`, failing instead of waiting forever when the
 /// pipeline regresses to the sequential drain.
 fn run(s: &Scratch, script: &str) -> (String, String, i32) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .current_dir(s.path())
         .stdin(Stdio::null())

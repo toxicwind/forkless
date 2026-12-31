@@ -44,7 +44,7 @@ impl Scratch {
     }
 
     fn base_cmd(&self) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_forkless"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ionone"));
         c.env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", &self.dir)
@@ -155,7 +155,7 @@ fn issue3413_unset_import_falls_back_to_invocation_name() {
     assert_eq!(rc, 0, "stderr: {err}");
     assert_eq!(
         out,
-        format!("[{}]\n", env!("CARGO_BIN_EXE_forkless")),
+        format!("[{}]\n", env!("CARGO_BIN_EXE_ionone")),
         "stderr: {err}"
     );
 }

@@ -10107,7 +10107,7 @@ stdin:
 	done
 expected-stdout:
 	[220-blau.mirbsd.org ESMTP ready at Thu, 25 Jul 2013 15:57:57 GMT
-	220->> Bitte keine Werbung einwerfen! <<
+	220->> Bitte keine Werbung einwerfen! <<
 	220 Who do you wanna pretend to be today?]
 	{220-blau.mirbsd.org ESMTP ready at Thu, 25 Jul 2013 15:57:57 GMT}
 	{220->> Bitte keine Werbung einwerfen! <<}

@@ -45,7 +45,7 @@ fn run_script(script: &str, extra: &[(&str, &str)]) -> (String, String, Option<i
     for (name, body) in extra {
         std::fs::write(dir.join(name), body).expect("write extra file");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("./case.sh")
         .current_dir(&dir)
         .output()

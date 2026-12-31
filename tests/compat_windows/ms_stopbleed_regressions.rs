@@ -36,8 +36,8 @@
 //! Run with: cargo test --test ms_stopbleed_regressions --locked
 #![allow(dead_code, unused)]
 
-use forkless::executor::Executor;
-use forkless::script_driver::run_source;
+use ionone::executor::Executor;
+use ionone::script_driver::run_source;
 use std::path::{Path, PathBuf};
 
 fn shell_path(p: &Path) -> String {

@@ -47,7 +47,7 @@ fn run_script(body: &str) -> (String, String, Option<i32>) {
     let mut f = std::fs::File::create(&script).expect("write script");
     f.write_all(body.as_bytes()).expect("write body");
     drop(f);
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script)
         .stdin(Stdio::null())
         .output()

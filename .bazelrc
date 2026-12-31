@@ -1,20 +1,12 @@
-# Amber remote execution/cache (pens build amber, flux/product/amber; formerly beast).
-# Default build uses amber on pens LAN (10.0.0.218). On pens itself, use --config=amber-pens.
+# Optional remote execution/cache config (opt-in via --config=remote or --config=local-cache).
+# Override host/port via your user-level ~/.bazelrc for private build caches.
 common --enable_platform_specific_config
-build --config=amber
 
-build:amber --bes_results_url=http://10.0.0.218:25217/invocation/
-build:amber --bes_backend=grpc://10.0.0.218:25218
-build:amber --remote_cache=grpc://10.0.0.218:25218
-build:amber-pens --bes_results_url=http://127.0.0.1:25217/invocation/
-build:amber-pens --bes_backend=grpc://127.0.0.1:25218
-build:amber-pens --remote_cache=grpc://127.0.0.1:25218
+build:local-cache --bes_results_url=http://127.0.0.1:25217/invocation/
+build:local-cache --bes_backend=grpc://127.0.0.1:25218
+build:local-cache --remote_cache=grpc://127.0.0.1:25218
 
-# Backward-compatible aliases (deprecated; prefer default or --config=amber / --config=amber-pens).
-common:beast --config=amber
-common:beast-pens --config=amber-pens
-
-# Cross target: build FOR Windows while exec stays Arch/Linux (TB-055).
+# Cross target: build FOR Windows while exec stays Linux.
 # Combine: bazel build //:forkless --config=windows
 build:windows --platforms=//platforms:windows_msvc
 build:linux --platforms=//platforms:linux_x86_64

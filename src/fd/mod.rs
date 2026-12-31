@@ -16,8 +16,8 @@
 pub mod producer_class;
 
 pub use producer_class::{
-    ProducerClass, current_producer, note_producer, producer_for_image, producer_for_program,
-    self_image_name,
+    current_producer, note_producer, producer_for_image, producer_for_program, self_image_name,
+    ProducerClass,
 };
 
 #[cfg(windows)]

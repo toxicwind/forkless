@@ -21,14 +21,14 @@
 //! and binds via `bind_variable`. There is no GNU path on which the
 //! assignment is a render-only side effect.
 //!
-//! Harness: `rubash -c` via `CARGO_BIN_EXE_forkless`, byte-level stdout
+//! Harness: `rubash -c` via `CARGO_BIN_EXE_ionone`, byte-level stdout
 //! assertions. `LC_ALL=C.UTF-8` is set on the child explicitly so the
 //! pin is hermetic under any ambient locale.
 
 use std::process::{Command, Stdio};
 
 fn run(script: &str) -> Vec<u8> {
-    let child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

@@ -12,7 +12,6 @@
 //! Hosts without python3 or a PTY skip cleanly, following the
 //! `tests/interactive` precedent.
 #![allow(dead_code, unused)]
-
 #![cfg(unix)]
 
 use std::path::PathBuf;
@@ -22,7 +21,7 @@ fn run_driver(legs: &[&str]) -> Option<String> {
     let driver = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/marker_leak_golden_pty.py");
     let out = Command::new("python3")
         .arg(&driver)
-        .arg(env!("CARGO_BIN_EXE_forkless"))
+        .arg(env!("CARGO_BIN_EXE_ionone"))
         .args(legs)
         .stdin(Stdio::null())
         .output()

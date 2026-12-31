@@ -31,7 +31,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_forkless");
+const BIN: &str = env!("CARGO_BIN_EXE_ionone");
 
 const RAW: &[u8] = b"x\x9c";
 const GENUINE: &[u8] = b"x\xc2\x9c";

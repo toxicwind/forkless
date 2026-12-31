@@ -11,7 +11,6 @@
 //!   realdir
 //! A link to a file and a broken link are not directories and stay out.
 #![allow(dead_code, unused)]
-
 #![cfg(unix)]
 
 use std::process::Command;
@@ -22,7 +21,7 @@ struct Fixture {
 
 impl Fixture {
     fn run(&self, script: &str) -> (Vec<String>, Option<i32>) {
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg("-c")
             .arg(script)
             .current_dir(&self.dir)

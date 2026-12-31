@@ -2100,9 +2100,24 @@ impl Executor {
                 // and a failed tree child does not stop its siblings
                 // (rubash#3635). The Err is already reported.
                 let result = if source.is_dir() {
-                    cp_copy_tree(&source, &target, 0, preserve, &mut link_map, remove_dest, &mut stderr)
+                    cp_copy_tree(
+                        &source,
+                        &target,
+                        0,
+                        preserve,
+                        &mut link_map,
+                        remove_dest,
+                        &mut stderr,
+                    )
                 } else {
-                    cp_copy_file(&source, &target, preserve, &mut link_map, remove_dest, &mut stderr)
+                    cp_copy_file(
+                        &source,
+                        &target,
+                        preserve,
+                        &mut link_map,
+                        remove_dest,
+                        &mut stderr,
+                    )
                 };
                 match result {
                     Ok(_) => {
@@ -4834,13 +4849,15 @@ impl CpNode {
                 // the verbatim translation for a literal trailing
                 // dot/space component lands exactly ONCE, at this
                 // boundary. Display paths keep the shell spelling.
-                crate::special_paths::windows_verbatim_path_if_trailing(
-                    &if self.rel.as_os_str().is_empty() {
-                        path.clone()
-                    } else {
-                        path.join(&self.rel)
-                    },
-                )
+                crate::special_paths::windows_verbatim_path_if_trailing(&if self
+                    .rel
+                    .as_os_str()
+                    .is_empty()
+                {
+                    path.clone()
+                } else {
+                    path.join(&self.rel)
+                })
             }
             #[cfg(unix)]
             CpRoot::At { .. } => self.display.clone(),
@@ -5743,9 +5760,15 @@ fn cp_copy_tree(
     };
     if metadata.is_symlink {
         return match source.resolve_link() {
-            Ok(resolved) => {
-                cp_copy_tree(&resolved, target, depth + 1, preserve, link_map, allow_aside, stderr)
-            }
+            Ok(resolved) => cp_copy_tree(
+                &resolved,
+                target,
+                depth + 1,
+                preserve,
+                link_map,
+                allow_aside,
+                stderr,
+            ),
             Err(error) => {
                 let _ = writeln!(
                     stderr,

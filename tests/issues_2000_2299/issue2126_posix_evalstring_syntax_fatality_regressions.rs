@@ -54,7 +54,7 @@ fn run(tag: &str, script: &str, fixtures: &[(&str, &str)]) -> (String, String, O
     }
     let case = dir.join("case.sh");
     std::fs::write(&case, script).expect("write case");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .current_dir(&dir)
         .arg(&case)
         .env_clear()

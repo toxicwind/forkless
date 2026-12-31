@@ -13,9 +13,9 @@
 //!   `foo a=`   -> COMP_WORDS=[foo a =],    COMP_CWORD=2, cur `=`
 //!   `foo a `   -> COMP_WORDS=[foo a ""],   COMP_CWORD=2, cur ``
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

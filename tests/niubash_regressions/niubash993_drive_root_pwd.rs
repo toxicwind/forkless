@@ -24,7 +24,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, i32) {
     std::fs::create_dir_all(&dir).expect("fixture dir");
     let path: PathBuf = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ionone"));
     cmd.arg(&path)
         .current_dir(&dir)
         .env("HOME", &dir)

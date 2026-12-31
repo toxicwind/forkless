@@ -3,7 +3,7 @@
 //! Run with: cargo test --test lexer_tests
 #![allow(dead_code, unused)]
 
-use forkless::lexer::{tokenize, TokenKind};
+use ionone::lexer::{tokenize, TokenKind};
 
 #[path = "lexer_tests/lexer_comment_tests.rs"]
 mod comments;

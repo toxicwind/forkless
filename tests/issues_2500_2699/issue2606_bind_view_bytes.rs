@@ -23,7 +23,7 @@
 //! contract pins use. Spellings here are produced by the shell
 //! itself ($'\025'), never written as marker literals.
 
-use forkless::api::{BindKindView, RunOptions, Session};
+use ionone::api::{BindKindView, RunOptions, Session};
 
 fn view_session() -> Session {
     // An empty INPUTRC keeps the host's own inputrc out of the

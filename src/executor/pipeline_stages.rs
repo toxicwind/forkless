@@ -95,7 +95,9 @@ impl Executor {
             .get(FUNCTION_STDIN_OFFSET)
             .and_then(|value| value.parse::<usize>().ok())
             .unwrap_or(0);
-        self.pipeline_runtime.pipeline_stdin_consumed.set(Some(consumed));
+        self.pipeline_runtime
+            .pipeline_stdin_consumed
+            .set(Some(consumed));
         // Restore the ambient fd-0 binding the element replaced (GNU's
         // in-shell dup2 is undone after the element — the shell keeps its
         // own descriptor, redir.c RX_ACTIVE persistence for `exec
@@ -418,7 +420,9 @@ impl Executor {
             // niubash#345: this element is the shell-side producer when the
             // driver armed `pipeline_stdout_stream`; give its capture frame the
             // pipe target so the body streams (nested frames still capture).
-            crate::executor::shell_options::set_capture_stream(self.pipeline_runtime.pipeline_stdout_stream);
+            crate::executor::shell_options::set_capture_stream(
+                self.pipeline_runtime.pipeline_stdout_stream,
+            );
             Some(saved)
         };
 
@@ -548,7 +552,9 @@ impl Executor {
             .get(FUNCTION_STDIN_OFFSET)
             .and_then(|value| value.parse::<usize>().ok())
             .unwrap_or(0);
-        self.pipeline_runtime.pipeline_stdin_consumed.set(Some(consumed));
+        self.pipeline_runtime
+            .pipeline_stdin_consumed
+            .set(Some(consumed));
 
         Ok((
             crate::executor::substitution_metadata::bytes_to_shell_text(&output),
@@ -740,7 +746,11 @@ impl Executor {
         // admission declined a command-substitution command name (e.g.
         // `$(echo f) | cat`), undo that one extra level so the resolved
         // function inherits the pipeline's actual suppress_errexit depth.
-        if self.pipeline_runtime.pipeline_stage_added_errexit_suppression.get() {
+        if self
+            .pipeline_runtime
+            .pipeline_stage_added_errexit_suppression
+            .get()
+        {
             subshell.suppress_errexit = subshell.suppress_errexit.saturating_sub(1);
         }
         // rubash#1873: when the element is stage 0 and its fd 0 is the
@@ -1007,7 +1017,9 @@ impl Executor {
             .get(FUNCTION_STDIN_OFFSET)
             .and_then(|value| value.parse::<usize>().ok())
             .unwrap_or(0);
-        self.pipeline_runtime.pipeline_stdin_consumed.set(Some(consumed));
+        self.pipeline_runtime
+            .pipeline_stdin_consumed
+            .set(Some(consumed));
         // Drain output substitutions (none expected for <( ) arguments) and
         // delete the materialized input temp files after the call.
         self.finish_process_substitutions(procsub_files)?;
@@ -1056,7 +1068,9 @@ impl Executor {
         // niubash#345: this builtin element is the shell-side producer when
         // the driver armed `pipeline_stdout_stream`; bind its capture frame
         // to the pipe so an unbounded writer streams.
-        crate::executor::shell_options::set_capture_stream(self.pipeline_runtime.pipeline_stdout_stream);
+        crate::executor::shell_options::set_capture_stream(
+            self.pipeline_runtime.pipeline_stdout_stream,
+        );
 
         // Bash applies a pipeline element's redirections before running the
         // command (redir.c do_redirection_internal runs for every command). A
@@ -1168,10 +1182,12 @@ impl Executor {
             .retain(|redirect| !stage_redirect_stripped(redirect));
 
         let mut subshell = self.command_substitution_executor();
-        subshell
-            .pipeline_runtime
-            .pipeline_stage_word_memo
-            .replace(self.pipeline_runtime.pipeline_stage_word_memo.borrow().clone());
+        subshell.pipeline_runtime.pipeline_stage_word_memo.replace(
+            self.pipeline_runtime
+                .pipeline_stage_word_memo
+                .borrow()
+                .clone(),
+        );
         // rubash#3875: hand the subshell the parked handles for the
         // entries that survive the strip, re-keyed to their stripped
         // positions: the parent's reject probe and stage gates
@@ -1320,7 +1336,10 @@ impl Executor {
         // rubash#1342: the pipeline driver already emitted this stage's
         // xtrace line; mark the clone so its dispatch re-trace is
         // suppressed once (nested commands still trace normally).
-        subshell.pipeline_runtime.pipeline_stage_pre_traced.set(true);
+        subshell
+            .pipeline_runtime
+            .pipeline_stage_pre_traced
+            .set(true);
         // rubash#815 profiler: this stage re-dispatches through
         // execute_command, whose own prepared-command seam confirms the
         // element — cancel the stage-level tentative frame so the element is
@@ -1399,7 +1418,9 @@ impl Executor {
             .get(FUNCTION_STDIN_OFFSET)
             .and_then(|value| value.parse::<usize>().ok())
             .unwrap_or(0);
-        self.pipeline_runtime.pipeline_stdin_consumed.set(Some(consumed));
+        self.pipeline_runtime
+            .pipeline_stdin_consumed
+            .set(Some(consumed));
         Ok(Some((
             crate::executor::substitution_metadata::bytes_to_shell_text(&output),
             crate::executor::substitution_metadata::bytes_to_shell_text(&stderr),
@@ -2431,7 +2452,9 @@ impl Executor {
                 };
                 let _ = collect_dup_payloads();
                 if merged_shared_file.is_some() {
-                    self.pipeline_runtime.pipeline_stage_fds_pre_wired.set(false);
+                    self.pipeline_runtime
+                        .pipeline_stage_fds_pre_wired
+                        .set(false);
                 }
                 if matches!(fd2_target, OutputTarget::Closed) {
                     return Ok(self.dead_member_stage_result(String::new(), String::new(), status));
@@ -2476,7 +2499,9 @@ impl Executor {
             // raw payload length: a raw delta under-advances by the carrier
             // overhead (x6 per control byte, x2 per high byte) and replays
             // bytes the child already consumed (niubash#383 follow-up).
-            self.pipeline_runtime.pipeline_stdin_consumed.set(Some(input.len()));
+            self.pipeline_runtime
+                .pipeline_stdin_consumed
+                .set(Some(input.len()));
             std::thread::spawn(move || {
                 // The payload write must survive a broken pipe as a plain
                 // EPIPE (see the spawn comment): SIGPIPE is SIG_DFL for

@@ -30,7 +30,7 @@ fn scratch(tag: &str) -> PathBuf {
 
 fn run_script(dir: &Path, script: &str) -> Run {
     std::fs::write(dir.join("case.sh"), script).expect("write case.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("case.sh")
         .current_dir(dir)
         .stdin(Stdio::null())

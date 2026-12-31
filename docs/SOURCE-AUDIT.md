@@ -60,7 +60,7 @@ source `p:`; set builtin arg-parse `fnv`).
 | read.def:308 `Eersa:d:i:n:p:t:u:N:` edge table: -t abc/-1/0/0.5, -n/-N abc/-1/0, -u abc/99/-1, -d ''/delim, -i, -r, IFS='' | src/executor/read_builtin.rs | IMPLEMENTED except two rows | a1-read-edge + a1-read-d0 DIFF (rows A,B) | #270 |
 | read.def:949 `retval = eof ? EXECUTION_FAILURE : SUCCESS` (the -d '' EOF row) | src/executor/read_builtin.rs | DIVERGENT (rc 0 vs 1) | a1-read-d0 case A | #270 |
 | read.def:332-336 `-i` only under READLINE edit mode (-e/-E) | src/executor/read_builtin.rs | DIVERGENT (seeds var without -e) | a1-read-d0 case B | #270 |
-| ulimit.def:239 limits[] (P R T b c d e f i k l m n p q r s t u v w x), :364 getopt, sh_invalidnum rc matrix | src/builtins/ulimit.rs (stub, TODO :28) | MISSING/DIVERGENT across the board | a1-ulimit DIFF | #261 |
+| ulimit.def:239 limits[] (P R T b c d e f i k l m n p q r s t u v w x), :364 getopt, sh_invalidnum rc matrix | src/builtins/ulimit.rs (unix getrlimit/setrlimit documented; stale stub/TODO marker removed) | Re-verify parity vs #261 | a1-ulimit DIFF | #261 |
 
 Audit-only (not filed):
 - Circular-nameref warning count: GNU prints `warning: c1: circular name

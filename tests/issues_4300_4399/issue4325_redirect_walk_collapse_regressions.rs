@@ -34,7 +34,7 @@ fn test_dir(tag: &str) -> PathBuf {
 fn run_script_file(dir: &Path, name: &str, body: &str) -> (String, String, Option<i32>) {
     let script = dir.join(name);
     std::fs::write(&script, body).expect("write script");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script)
         .current_dir(dir)
         .stdin(Stdio::null())

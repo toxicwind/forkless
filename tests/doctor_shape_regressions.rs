@@ -7,7 +7,7 @@
 use std::process::Command;
 
 fn run(script: &str) -> (String, String, i32) {
-    let exe = env!("CARGO_BIN_EXE_forkless");
+    let exe = env!("CARGO_BIN_EXE_ionone");
     let out = Command::new(exe)
         .arg("-c")
         .arg(script)
@@ -33,10 +33,16 @@ fn timeout_help_is_generated_stdout() {
 fn head_help_and_version_are_faces() {
     let (out, _err, rc) = run("head --version");
     assert_eq!(rc, 0);
-    assert!(out.contains("forkless head"), "head --version escaped to GNU: {out}");
+    assert!(
+        out.contains("forkless head"),
+        "head --version escaped to GNU: {out}"
+    );
     let (out, _err, rc) = run("head --help");
     assert_eq!(rc, 0);
-    assert!(out.contains("Examples:"), "head --help missing Examples: {out}");
+    assert!(
+        out.contains("Examples:"),
+        "head --help missing Examples: {out}"
+    );
 }
 
 #[test]
@@ -59,8 +65,14 @@ fn nested_timeout_resolves_face() {
 fn pipeline_tail_consumes_pipe_input() {
     let (out, _err, rc) = run("printf 'a\\nb\\nc\\n' | tail -1");
     assert_eq!(rc, 0);
-    assert!(out.contains("[reflex: 2 of 3 lines omitted]"), "tail pipeline marker missing: {out}");
-    assert!(out.trim_end().ends_with('c'), "tail pipeline kept wrong line: {out}");
+    assert!(
+        out.contains("[reflex: 2 of 3 lines omitted]"),
+        "tail pipeline marker missing: {out}"
+    );
+    assert!(
+        out.trim_end().ends_with('c'),
+        "tail pipeline kept wrong line: {out}"
+    );
 }
 
 #[test]

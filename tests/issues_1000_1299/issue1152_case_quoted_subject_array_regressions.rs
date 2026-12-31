@@ -31,9 +31,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use forkless::lexer::{tokenize, TokenKind};
+use ionone::lexer::{tokenize, TokenKind};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
+const RUBASH: &str = env!("CARGO_BIN_EXE_ionone");
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rubash-issue1152-{tag}-{}", std::process::id()));

@@ -395,7 +395,10 @@ fn hook_lease() -> Option<crate::governor::Lease> {
             ) {
                 crate::governor::AdmitVerdict::Ready(lease) => Some(lease),
                 crate::governor::AdmitVerdict::Waiting { .. } => {
-                    crate::governor::record_decline(crate::governor::SpawnKind::HookLookup, "waiting");
+                    crate::governor::record_decline(
+                        crate::governor::SpawnKind::HookLookup,
+                        "waiting",
+                    );
                     None
                 }
                 crate::governor::AdmitVerdict::Forbidden(reason) => {
@@ -408,7 +411,10 @@ fn hook_lease() -> Option<crate::governor::Lease> {
             }
         }
         crate::governor::AdmitVerdict::Forbidden(reason) => {
-            crate::governor::record_decline(crate::governor::SpawnKind::HookLookup, reason.as_str());
+            crate::governor::record_decline(
+                crate::governor::SpawnKind::HookLookup,
+                reason.as_str(),
+            );
             None
         }
     }
@@ -554,7 +560,10 @@ pub fn intake_failed(failed: &str) {
     // exactly where ENOENT intake must fire. Only the explicit
     // opt-outs apply.
     if std::env::var_os("FORKLESS_NO_FLUXLING").is_some()
-        || matches!(std::env::var("FORKLESS_FLUXLING").ok().as_deref(), Some("0") | Some("off"))
+        || matches!(
+            std::env::var("FORKLESS_FLUXLING").ok().as_deref(),
+            Some("0") | Some("off")
+        )
         || failed.len() < 3
         || failed.contains('/')
     {
@@ -581,7 +590,11 @@ pub fn intake_failed(failed: &str) {
         let _ = std::fs::create_dir_all(parent);
     }
     use std::io::Write;
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(ledger) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(ledger)
+    {
         let _ = f.write_all(line.as_bytes());
     }
 }
@@ -619,11 +632,23 @@ mod tests {
     #[test]
     fn classify_stupid_table() {
         use crate::executor::fluxling_hook::{classify_stupid, StupidKind};
-        assert_eq!(classify_stupid("python3 -c 'print(1)'"), Some(StupidKind::InlineCode));
-        assert_eq!(classify_stupid("bun -e 'console.log(1)'"), Some(StupidKind::InlineCode));
+        assert_eq!(
+            classify_stupid("python3 -c 'print(1)'"),
+            Some(StupidKind::InlineCode)
+        );
+        assert_eq!(
+            classify_stupid("bun -e 'console.log(1)'"),
+            Some(StupidKind::InlineCode)
+        );
         assert_eq!(classify_stupid("sleep 5"), Some(StupidKind::SleepPoll));
-        assert_eq!(classify_stupid("echo hi | head -n 3"), Some(StupidKind::Truncation));
-        assert_eq!(classify_stupid("tail -f log.txt"), Some(StupidKind::Truncation));
+        assert_eq!(
+            classify_stupid("echo hi | head -n 3"),
+            Some(StupidKind::Truncation)
+        );
+        assert_eq!(
+            classify_stupid("tail -f log.txt"),
+            Some(StupidKind::Truncation)
+        );
         assert_eq!(classify_stupid(":"), Some(StupidKind::NoopLine));
         assert_eq!(classify_stupid("true"), Some(StupidKind::NoopLine));
         assert_eq!(classify_stupid("git status"), None);

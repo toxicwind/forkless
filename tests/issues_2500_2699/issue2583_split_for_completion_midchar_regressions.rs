@@ -11,9 +11,9 @@
 //! (`str::floor_char_boundary`), so a mid-char cursor behaves exactly
 //! like the boundary cursor just before it.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

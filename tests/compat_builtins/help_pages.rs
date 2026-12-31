@@ -9,7 +9,7 @@
 use std::process::Command;
 
 fn run(args: &[&str]) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .output()
         .expect("run rubash");

@@ -43,8 +43,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use forkless::executor::Executor;
-use forkless::script_driver::run_source;
+use ionone::executor::Executor;
+use ionone::script_driver::run_source;
 
 static SERIAL: Mutex<()> = Mutex::new(());
 

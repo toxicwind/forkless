@@ -60,7 +60,7 @@ fn winpath_verbatim_remove_dir_all(dir: &Path) {
 }
 
 fn run_rubash_cwd(script: &str, cwd: &Path) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .current_dir(cwd)
         .output()
@@ -135,7 +135,7 @@ fn cell08_dos_device_redirect_targets_refused_by_name() {
 }
 
 fn run_rubash(script: &str) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .output()
         .expect("spawn rubash");
@@ -271,7 +271,7 @@ fn message_bytes_survive_argv_to_native_child() {
     if !cfg!(windows) {
         return;
     }
-    let rubash = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
+    let rubash = env!("CARGO_BIN_EXE_ionone").replace('\\', "/");
     let sentinel = "fix: keep $HOME and `bt` and \"dq\" and 'sq' and ;sep";
     let script = format!(
         "'{rubash}' -c 'printf \"[%s]\" \"$1\"' x '{sentinel}'",

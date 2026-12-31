@@ -44,7 +44,7 @@ use std::process::{Command, Output, Stdio};
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
 fn bin() -> &'static str {
-    env!("CARGO_BIN_EXE_forkless")
+    env!("CARGO_BIN_EXE_ionone")
 }
 
 fn temp_dir(test_name: &str) -> PathBuf {

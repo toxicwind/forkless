@@ -48,7 +48,7 @@ fn scratch(case: &str) -> Scratch {
 fn run_script(dir: &Path, script: &str) -> (String, String, Option<i32>) {
     let script_path = dir.join("case.sh");
     std::fs::write(&script_path, script).expect("write case.sh");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ionone"));
     cmd.arg(&script_path)
         .current_dir(dir)
         .env("LC_ALL", "C")
@@ -121,9 +121,18 @@ fn o11_output_redirects_never_create_literal_device_files() {
          echo hi >> CON\n\
          echo rc-appendcon=$?\n",
     );
-    assert!(stdout.contains("rc-con=0"), "stdout {stdout:?} stderr {stderr:?}");
-    assert!(stdout.contains("rc-nul=0"), "stdout {stdout:?} stderr {stderr:?}");
-    assert!(stdout.contains("rc-dotnul=0"), "stdout {stdout:?} stderr {stderr:?}");
+    assert!(
+        stdout.contains("rc-con=0"),
+        "stdout {stdout:?} stderr {stderr:?}"
+    );
+    assert!(
+        stdout.contains("rc-nul=0"),
+        "stdout {stdout:?} stderr {stderr:?}"
+    );
+    assert!(
+        stdout.contains("rc-dotnul=0"),
+        "stdout {stdout:?} stderr {stderr:?}"
+    );
     assert_eq!(
         entries(&dir.0),
         Vec::<String>::new(),
@@ -144,7 +153,10 @@ fn o11_cat_never_reads_literal_device_file() {
     );
     assert!(stdout.contains("cat-con-rc=1"), "stdout {stdout:?}");
     assert!(stdout.contains("cat-nul-rc=0"), "stdout {stdout:?}");
-    assert!(!stdout.contains("HOSTLIT"), "device read as file: {stdout:?}");
+    assert!(
+        !stdout.contains("HOSTLIT"),
+        "device read as file: {stdout:?}"
+    );
 }
 
 #[test]
@@ -265,7 +277,7 @@ fn o14_cp_locked_running_image_rename_aside() {
     // against overwrite/truncate but renamable (the classic
     // locked-image replace shape).
     let locked = dir.0.join("locked.exe");
-    std::fs::copy(env!("CARGO_BIN_EXE_forkless"), &locked).expect("copy locked image");
+    std::fs::copy(env!("CARGO_BIN_EXE_ionone"), &locked).expect("copy locked image");
     let sleeper = dir.0.join("sleeper.sh");
     std::fs::write(&sleeper, "echo ready\nread line\necho got:$line\n").expect("sleeper");
     let mut child = Command::new(&locked)
@@ -279,7 +291,10 @@ fn o14_cp_locked_running_image_rename_aside() {
     while child.try_wait().expect("poll sleeper").is_none() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert!(child.try_wait().expect("poll sleeper").is_none(), "sleeper must be running");
+    assert!(
+        child.try_wait().expect("poll sleeper").is_none(),
+        "sleeper must be running"
+    );
 
     let (stdout, stderr, _code) = run_script(
         &dir.0,
@@ -341,9 +356,9 @@ fn o14_cp_share_locked_dest_honest_busy_lock() {
         CreateFileW(
             wide.as_ptr(),
             0x8000_0000, // GENERIC_READ
-            1,          // FILE_SHARE_READ (deny write/delete)
+            1,           // FILE_SHARE_READ (deny write/delete)
             std::ptr::null(),
-            3, // OPEN_EXISTING
+            3,    // OPEN_EXISTING
             0x80, // FILE_ATTRIBUTE_NORMAL
             std::ptr::null(),
         )
@@ -391,5 +406,8 @@ fn o15_test_and_find_timestamps_lock() {
     assert!(stdout.contains("told-nt-tsame-NO"), "{stdout:?}");
     assert!(stdout.contains("told-ot-tsame-NO"), "{stdout:?}");
     assert!(stdout.contains("./tnew"), "find -newer: {stdout:?}");
-    assert!(!stdout.contains("./tsame"), "find -newer must exclude same-tick: {stdout:?}");
+    assert!(
+        !stdout.contains("./tsame"),
+        "find -newer must exclude same-tick: {stdout:?}"
+    );
 }

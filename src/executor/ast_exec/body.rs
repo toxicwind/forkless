@@ -2,7 +2,10 @@ use super::super::*;
 use super::command_status_produced_by_body;
 
 impl Executor {
-    pub(super) fn execute_ast_inner_body(&mut self, commands: &[CommandNode]) -> Result<(), ExecuteError> {
+    pub(super) fn execute_ast_inner_body(
+        &mut self,
+        commands: &[CommandNode],
+    ) -> Result<(), ExecuteError> {
         let mut index = 0;
         // rubash#2928: the physical line of the last top-level command
         // this walk flushed for — a newer line at a fresh-read
@@ -2030,35 +2033,35 @@ impl Executor {
                         }
                         self.exit_code = 0;
                     }
-                Err(ExecuteError::CommandNotFound(cmd)) => {
-                    crate::executor::fluxling_hook::notify_failed(&cmd);
-                    eprintln!(
-                        "{}{}",
-                        self.diagnostic_prefix(),
-                        ExecuteError::CommandNotFound(cmd)
-                    );
-                    self.exit_code = 127;
-                }
-                Err(ExecuteError::UnknownBuiltin(name)) => {
-                    eprintln!(
-                        "{}{}",
-                        self.diagnostic_prefix(),
-                        ExecuteError::UnknownBuiltin(name)
-                    );
-                    self.exit_code = 1;
-                }
-                Err(ExecuteError::ExpansionFailure(code)) => {
-                    self.exit_code = code;
-                    // GNU expr.c evalerror -> jump_to_top_level
-                    // (DISCARD): a fatal expansion failure inside a brace
-                    // group discards the rest of the current list, not
-                    // just the group (rubash#1240). In a nested list the
-                    // error keeps unwinding to the discard boundary; only
-                    // there is the remainder of the line skipped
-                    // (mirroring the plain-command DISCARD skip below).
-                    if !self.at_discard_boundary() {
-                        return Err(ExecuteError::ExpansionFailure(code));
+                    Err(ExecuteError::CommandNotFound(cmd)) => {
+                        crate::executor::fluxling_hook::notify_failed(&cmd);
+                        eprintln!(
+                            "{}{}",
+                            self.diagnostic_prefix(),
+                            ExecuteError::CommandNotFound(cmd)
+                        );
+                        self.exit_code = 127;
                     }
+                    Err(ExecuteError::UnknownBuiltin(name)) => {
+                        eprintln!(
+                            "{}{}",
+                            self.diagnostic_prefix(),
+                            ExecuteError::UnknownBuiltin(name)
+                        );
+                        self.exit_code = 1;
+                    }
+                    Err(ExecuteError::ExpansionFailure(code)) => {
+                        self.exit_code = code;
+                        // GNU expr.c evalerror -> jump_to_top_level
+                        // (DISCARD): a fatal expansion failure inside a brace
+                        // group discards the rest of the current list, not
+                        // just the group (rubash#1240). In a nested list the
+                        // error keeps unwinding to the discard boundary; only
+                        // there is the remainder of the line skipped
+                        // (mirroring the plain-command DISCARD skip below).
+                        if !self.at_discard_boundary() {
+                            return Err(ExecuteError::ExpansionFailure(code));
+                        }
                         let failed_line = command
                             .logical_line
                             .or(command.line)

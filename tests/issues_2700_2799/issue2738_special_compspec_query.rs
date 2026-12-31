@@ -16,7 +16,7 @@
 //! bashline.c:1785-1792 falls through -E -> -D -> -I on the empty
 //! line.
 
-use forkless::api::{RunOptions, Session, SpecialCompspecKind};
+use ionone::api::{RunOptions, Session, SpecialCompspecKind};
 
 fn opts() -> RunOptions {
     RunOptions::default()

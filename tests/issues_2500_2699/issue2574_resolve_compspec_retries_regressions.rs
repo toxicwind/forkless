@@ -13,9 +13,9 @@
 //! lookup; the lastcs guard keeps a spec from running twice and an
 //! alias cycle from spinning (ported as a visited set).
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

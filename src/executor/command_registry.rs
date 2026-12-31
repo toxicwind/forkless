@@ -3145,9 +3145,22 @@ mod registry_consistency {
             .map(|r| r.name.to_string())
             .collect();
         for name in [
-            "doctor", "git", "gitw", "killall", "lsblk", "nohup", "orchid-mcp", "pgrep", "pkill",
-            "ps", "pstree",
-            "setsid", "timeout", "userland", "w", "tail",
+            "doctor",
+            "git",
+            "gitw",
+            "killall",
+            "lsblk",
+            "nohup",
+            "orchid-mcp",
+            "pgrep",
+            "pkill",
+            "ps",
+            "pstree",
+            "setsid",
+            "timeout",
+            "userland",
+            "w",
+            "tail",
         ] {
             assert!(
                 expected_precheck.remove(name),

@@ -2570,9 +2570,7 @@ impl Executor {
 
 #[cfg(test)]
 mod console_line_discipline_tests {
-    use super::{
-        trim_read_input_for_producer, veof_verdict, ConsoleLineDiscipline, VeofVerdict,
-    };
+    use super::{trim_read_input_for_producer, veof_verdict, ConsoleLineDiscipline, VeofVerdict};
 
     /// Drive the discipline the way the streaming consumers do: feed
     /// byte-wise, stop the moment the EOF verdict fires (unfed bytes
@@ -2616,10 +2614,7 @@ mod console_line_discipline_tests {
     #[test]
     fn trim_read_input_producer_and_delimiter_fact() {
         use crate::governor::ProducerClass;
-        let trim = |input: &str,
-                    producer: ProducerClass,
-                    preceded: Option<bool>|
-         -> String {
+        let trim = |input: &str, producer: ProducerClass, preceded: Option<bool>| -> String {
             trim_read_input_for_producer(
                 input.to_string(),
                 '\n',
@@ -2634,10 +2629,16 @@ mod console_line_discipline_tests {
         };
         // Forkless producer, delimiter present: CR kept even though the
         // reader reports it preceded the delimiter (NIT-2 target bytes).
-        assert_eq!(trim("x\r\n", ProducerClass::ForklessChild, Some(true)), "x\r");
+        assert_eq!(
+            trim("x\r\n", ProducerClass::ForklessChild, Some(true)),
+            "x\r"
+        );
         assert_eq!(trim("x\r\n", ProducerClass::Script, Some(true)), "x\r");
         // Forkless producer, no delimiter (EOF): lone CR is data.
-        assert_eq!(trim("x\r", ProducerClass::ForklessChild, Some(false)), "x\r");
+        assert_eq!(
+            trim("x\r", ProducerClass::ForklessChild, Some(false)),
+            "x\r"
+        );
         assert_eq!(trim("x\r", ProducerClass::ForklessChild, None), "x\r");
         // Native producer: CRLF compensation is a Windows CRT phenomenon.
         #[cfg(windows)]

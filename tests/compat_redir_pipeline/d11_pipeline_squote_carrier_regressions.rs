@@ -22,7 +22,6 @@
 //! argv[1] with repr(), so a raw \x17 byte cannot hide; probes skip
 //! when the interpreter is absent (issue2793 convention).
 #![allow(dead_code, unused)]
-
 #![cfg(windows)]
 
 use std::process::{Command, Stdio};
@@ -35,7 +34,7 @@ struct RunOutcome {
 }
 
 fn rubash_c(script: &str) -> RunOutcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .stdin(Stdio::null())

@@ -40,7 +40,7 @@ impl Fixture {
     fn run_doctor_wingnu(&self) -> (String, String, i32) {
         let script_path = self.dir.join("doctor_wingnu.sh");
         fs::write(&script_path, b"doctor wingnu\n").expect("write doctor script");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg(&script_path)
             .current_dir(&self.dir)
             .stdin(Stdio::null())

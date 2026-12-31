@@ -1,4 +1,4 @@
-use forkless::lexer::{tokenize, TokenKind};
+use ionone::lexer::{tokenize, TokenKind};
 
 #[test]
 fn test_single_quotes() {

@@ -56,7 +56,7 @@ impl Scratch {
         // strands the shape at `cat: command not found` (rc 127), which
         // is GNU-correct for a cat-less system but not this file's
         // subject.
-        let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let mut child: Child = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg(&case)
             .env("HOME", &self.dir)
             .current_dir(&self.dir)

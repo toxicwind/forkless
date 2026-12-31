@@ -44,7 +44,7 @@
 use std::process::{Command, Stdio};
 
 fn rubash_bin() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 /// Run `script` (as a file) under rubash with a cleared environment

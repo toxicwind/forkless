@@ -40,7 +40,7 @@ fn globstar_partial_component_behaves_like_star() {
          echo \"7:\"; echo sub/**/*.txt\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("../probe.sh")
         .current_dir(&fix)
         .stdin(Stdio::null())

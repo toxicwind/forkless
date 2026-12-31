@@ -2390,8 +2390,7 @@ pub fn external_command_for_named_program_with_exec_name<S: BuildHasher>(
     // rollback restores the pre-exclusion funnel wholesale.
     #[cfg(windows)]
     let namespace_bridge = !argv_dialect_legacy(env_vars)
-        && (is_namespace_bridge_program(program)
-            || is_forkless_pens_invocation(program, args));
+        && (is_namespace_bridge_program(program) || is_forkless_pens_invocation(program, args));
     // unixwin/rubash#592: drive-form operands (`/d/x`, `/c/...`) translate
     // for the POSIX-aware class too, so the pre-translation is complete
     // across execution context, argument position and target existence. The
@@ -3026,8 +3025,21 @@ fn is_foreign_interpreter_name(name: &str) -> bool {
         .unwrap_or(&base);
     matches!(
         stem,
-        "bun" | "node" | "nodejs" | "deno" | "python" | "python3" | "python2" | "perl" | "ruby"
-            | "php" | "lua" | "tclsh" | "osascript" | "pwsh" | "powershell"
+        "bun"
+            | "node"
+            | "nodejs"
+            | "deno"
+            | "python"
+            | "python3"
+            | "python2"
+            | "perl"
+            | "ruby"
+            | "php"
+            | "lua"
+            | "tclsh"
+            | "osascript"
+            | "pwsh"
+            | "powershell"
     ) || stem.starts_with("python3.")
         || stem.starts_with("python2.")
         || stem.starts_with("python3")
@@ -4508,12 +4520,28 @@ fn windows_mnt_drive_argument(normalized: &str) -> bool {
 ///
 /// Must be exactly `/cygdrive/X` or `/cygdrive/X/...`: `/cygdrive/cfoo`
 /// and `/cygdrive/123` are ordinary POSIX-shaped words, not drive forms.
+/// Collapse double-prefixed Windows/Cygwin paths (`X:/cygdrive/Y/...`) to `/cygdrive/Y/...`.
+fn strip_double_cygdrive_prefix(normalized: &str) -> Option<&str> {
+    let bytes = normalized.as_bytes();
+    if bytes.len() >= 13
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && normalized[2..].starts_with("/cygdrive/")
+        && bytes[12].is_ascii_alphabetic()
+        && (bytes.len() == 13 || bytes[13] == b'/')
+    {
+        return Some(&normalized[2..]);
+    }
+    None
+}
+
 fn windows_cygdrive_argument(normalized: &str) -> bool {
-    if !normalized.starts_with("/cygdrive/") || normalized.len() < 11 {
+    let target = strip_double_cygdrive_prefix(normalized).unwrap_or(normalized);
+    if !target.starts_with("/cygdrive/") || target.len() < 11 {
         return false;
     }
-    let bytes = normalized.as_bytes();
-    bytes[10].is_ascii_alphabetic() && (normalized.len() == 11 || bytes[11] == b'/')
+    let bytes = target.as_bytes();
+    bytes[10].is_ascii_alphabetic() && (target.len() == 11 || bytes[11] == b'/')
 }
 
 /// unixwin/niubash#164: the root-map translation itself for one argv word,
@@ -5556,12 +5584,13 @@ fn shell_path_to_windows_inner<S: BuildHasher>(
     // layer handled it. `/cygdrive/d/repo` folds to `D:\repo`.
     // Must be exactly /cygdrive/X or /cygdrive/X/... to avoid false
     // matches like /cygdrive/cfoo.
-    if cfg!(windows) && normalized.starts_with("/cygdrive/") && normalized.len() >= 11 {
-        let bytes = normalized.as_bytes();
-        if bytes[10].is_ascii_alphabetic() && (normalized.len() == 11 || bytes[11] == b'/') {
+    let cyg_target = strip_double_cygdrive_prefix(&normalized).unwrap_or(&normalized);
+    if cfg!(windows) && cyg_target.starts_with("/cygdrive/") && cyg_target.len() >= 11 {
+        let bytes = cyg_target.as_bytes();
+        if bytes[10].is_ascii_alphabetic() && (cyg_target.len() == 11 || bytes[11] == b'/') {
             let drive = bytes[10] as char;
-            let rest = if normalized.len() > 11 {
-                normalized[12..].trim_start_matches('/')
+            let rest = if cyg_target.len() > 11 {
+                cyg_target[12..].trim_start_matches('/')
             } else {
                 ""
             };

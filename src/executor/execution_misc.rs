@@ -265,9 +265,7 @@ pub(in crate::executor) fn open_redirect_append(
     // AUX/PRN/COMn/LPTn family takes the same by-name refusal the
     // create/append redirect faces apply (direct callers of this
     // helper bypass that target-string arm).
-    if let Some(name) =
-        crate::special_paths::dos_device_canonical_name(&path.to_string_lossy())
-    {
+    if let Some(name) = crate::special_paths::dos_device_canonical_name(&path.to_string_lossy()) {
         if matches!(name.as_str(), "CON" | "CONIN$" | "CONOUT$" | "NUL") {
             return std::fs::OpenOptions::new()
                 .write(true)

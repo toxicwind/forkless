@@ -27,9 +27,9 @@
 
 #![cfg(unix)]
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 use std::io::Write;
 use std::os::unix::io::AsRawFd;
 use std::path::PathBuf;
@@ -275,7 +275,7 @@ fn issue1838_shell_move_of_adopted_fd_spares_host_original() {
 /// ownership invariant as raw `Executor::new()`.
 #[test]
 fn issue1838_session_close_of_adopted_fd_spares_host_original() {
-    use forkless::api::{RunOptions, Session};
+    use ionone::api::{RunOptions, Session};
 
     let dir = tempdir("session-close");
     let data_path = dir.join("data.txt");

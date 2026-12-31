@@ -26,7 +26,7 @@ fn run_interactive(input: &str, tag: &str) -> (String, String) {
     let dir = tempdir(tag);
     let home = dir.join("home");
     std::fs::create_dir_all(&home).expect("create home");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .current_dir(&dir)
         .env_clear()

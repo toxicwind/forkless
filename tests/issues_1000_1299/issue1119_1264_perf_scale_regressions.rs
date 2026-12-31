@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 
 fn rubash_timed(script: &str) -> (String, String, Option<i32>, Duration) {
     let t0 = Instant::now();
-    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let out = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()

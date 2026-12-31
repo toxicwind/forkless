@@ -32,7 +32,7 @@
 
 use std::process::{Command, Stdio};
 
-const RUBASH: &str = env!("CARGO_BIN_EXE_forkless");
+const RUBASH: &str = env!("CARGO_BIN_EXE_ionone");
 
 const EMACS_Q: &str = "backward-char can be invoked via \"\\C-b\", \"\\eOD\", \"\\e[D\".\n";
 const VI_Q: &str = "backward-char can be invoked via \"\\eOD\", \"\\e[D\".\n";

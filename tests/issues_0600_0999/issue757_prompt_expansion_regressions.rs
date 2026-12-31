@@ -28,9 +28,9 @@
 //!   PS1='q"quote$dollar'       -> [q"quote]    (dq word: `"` is data)
 //!   mkdir d$x; PS1='\w'        -> .../d$x      (`\$` in \w data stays literal)
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));

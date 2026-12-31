@@ -44,7 +44,7 @@ fn rubash_c(
     args: &[&str],
     extra_env: &[(&str, &str)],
 ) -> (String, String, Option<i32>) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .arg("-c")
         .arg(script)

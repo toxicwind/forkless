@@ -45,15 +45,32 @@ pub fn candidates(family: &str) -> &'static [(&'static str, &'static str)] {
             ("sqlite-mcp:list_tables", "()"),
             ("sqlite-mcp:read_query", "(query:str)"),
         ],
-        "hash" => &[("rclone:operations_hashsumfile", "(remote:str, hashType:str)")],
-        "search" => &[("filesystem:read_text_file", "(path:str)"), ("serena:find_symbol (via thresher retrieve)", "(name_path:str)")],
+        "hash" => &[(
+            "rclone:operations_hashsumfile",
+            "(remote:str, hashType:str)",
+        )],
+        "search" => &[
+            ("filesystem:read_text_file", "(path:str)"),
+            (
+                "serena:find_symbol (via thresher retrieve)",
+                "(name_path:str)",
+            ),
+        ],
         "http" => &[("searxng:web_url_read", "(url:str)")],
-        "git" => &[("trio:rc_gh_compare", "(repoA,repoB)"), ("github via thresher retrieve 'github pull request'", "(per describe_tool)")],
-        "build" => &[("kleio:kleio_plan/kleio_report (VSIX MCP)", "(per describe_tool)")],
+        "git" => &[
+            ("trio:rc_gh_compare", "(repoA,repoB)"),
+            (
+                "github via thresher retrieve 'github pull request'",
+                "(per describe_tool)",
+            ),
+        ],
+        "build" => &[(
+            "kleio:kleio_plan/kleio_report (VSIX MCP)",
+            "(per describe_tool)",
+        )],
         _ => &[("(none catalogued — retrieve_tools first)", "(query family)")],
     }
 }
-
 
 pub fn promotion_report(map: &BTreeMap<String, Entry>, min: u64, json: bool) -> String {
     let mut rows: Vec<&Entry> = map.values().filter(|e| e.count >= min).collect();
@@ -66,7 +83,13 @@ pub fn promotion_report(map: &BTreeMap<String, Entry>, min: u64, json: bool) -> 
             let fam = family_of(&e.signature, &e.sample);
             let cands: Vec<String> = candidates(fam)
                 .iter()
-                .map(|(t, shape)| format!("{{\"tool\":\"{}\",\"shape\":\"{}\"}}", crate::repeat_mcp::json_esc(t), crate::repeat_mcp::json_esc(shape)))
+                .map(|(t, shape)| {
+                    format!(
+                        "{{\"tool\":\"{}\",\"shape\":\"{}\"}}",
+                        crate::repeat_mcp::json_esc(t),
+                        crate::repeat_mcp::json_esc(shape)
+                    )
+                })
                 .collect();
             if i > 0 {
                 s.push(',');
@@ -83,7 +106,12 @@ pub fn promotion_report(map: &BTreeMap<String, Entry>, min: u64, json: bool) -> 
         s.push_str("]}");
         return s;
     }
-    let mut s = format!("orchid-mcp promote — {} signature(s) at >= {} (threshold {})\n", rows.len(), min, min);
+    let mut s = format!(
+        "orchid-mcp promote — {} signature(s) at >= {} (threshold {})\n",
+        rows.len(),
+        min,
+        min
+    );
     for e in &rows {
         let fam = family_of(&e.signature, &e.sample);
         s.push_str(&format!("\n[{} x{}] {}\n", fam, e.count, e.signature));
@@ -95,4 +123,3 @@ pub fn promotion_report(map: &BTreeMap<String, Entry>, min: u64, json: bool) -> 
     s.push_str("\nrule: verify candidate with describe_tool, then call it via thresher (call_tool_read/write) instead of repeating bash.\n");
     s
 }
-

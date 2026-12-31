@@ -27,7 +27,7 @@ fn run_script(script: &str) -> (String, String, Option<i32>) {
     ));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     std::fs::write(dir.join("probe.sh"), script).expect("write probe.sh");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(std::process::Stdio::null())

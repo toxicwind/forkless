@@ -29,7 +29,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use forkless::api::{RunOptions, Session};
+use ionone::api::{RunOptions, Session};
 
 #[test]
 fn queued_sigint_dispatches_the_trap_at_a_boundary() {

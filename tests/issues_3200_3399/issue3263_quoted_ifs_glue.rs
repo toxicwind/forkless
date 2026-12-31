@@ -20,7 +20,7 @@ struct Out {
 }
 
 fn run(script: &str, cwd: &PathBuf) -> Out {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .current_dir(cwd)

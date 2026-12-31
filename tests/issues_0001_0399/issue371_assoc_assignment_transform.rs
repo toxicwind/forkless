@@ -23,9 +23,9 @@
 //! 5.3.0 from a script file (target/issue371-matrix.sh and
 //! target/issue371-ifs*.sh in the lane worktree).
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

@@ -1,0 +1,14 @@
+{
+  "schema": "anchored-reconstruction/invariants/v1",
+  "generatedAt": "2026-12-28",
+  "subject": "forkless-chaos-ml-hardening",
+  "witnesses": [
+    { "law": "double_cygdrive_collapse", "target": "src/builtins/git.rs + src/executor/path.rs", "declared": "X:\\cygdrive\\Y\\... -> Y:\\...", "live": "cargo test --lib process_form_converts_shell_paths OK (1 passed; 0 failed)", "witness": "pass", "file": "src/executor/path.rs" },
+    { "law": "forkless_1_5_1_candidate_kind", "target": "src/api/capabilities.rs", "declared": "Candidate.kind: Option<CandidateKind> populated", "live": "All in-tree constructors & candidates.rs:202 clean on v1.5.7", "witness": "pass", "file": "src/api/capabilities.rs" },
+    { "law": "lua_10ft_ui_templates", "target": "strawberrychips/product/gwanghwang/ui-templates/*.lua", "declared": "0 syntax errors, 0 sub-24px warnings", "live": "ok:true, files:35, syntaxErrors:[], warningsCount:0", "witness": "pass", "file": "strawberrychips/scripts/lint-lua-10ft.ts" },
+    { "law": "control_plane_routes_health", "target": "gwanghwang/tv-telnet/doorbell/thresher/squawk/mimetite/searxng", "declared": "HTTP 200 on all 7 endpoints", "live": "7/7 returned HTTP 200", "witness": "pass", "file": "control-plane/bin/probe-routes.ts" },
+    { "law": "lg_tv_non_disruptive_read", "target": "com.chipbreaker.haetae", "declared": "Read-only metrics check, zero playback disruption", "live": "PID 989, 1920x1080 Wayland Mali-G51, firstFrame 610.99 ms", "witness": "pass", "file": "/tmp/haetae-metrics.json" },
+    { "law": "anom_bm25_thermo_gain", "target": "ssh-config-forkless-issue.json (N=1796)", "declared": "Thermodynamic cache-miss BM25 > causal self-BM25", "live": "AUROC 0.6068 vs 0.5866 (+0.020)", "witness": "pass", "file": "docs/chaos-ml-before-after-compare.html" },
+    { "law": "compaction_guard_suppression", "target": "OpenCode session harness", "declared": ">=80% reduction of thrash compactions", "live": "259 -> 38 (85.3% suppressed in replay; awaiting desktop port)", "witness": "replay-pass", "file": "docs/chaos-ml-before-after-compare.html" }
+  ]
+}

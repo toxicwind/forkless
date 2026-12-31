@@ -1,4 +1,4 @@
-//! forkless-host — the niubash-modeled host layer for forkless.
+//! ionone-host — the niubash-modeled host layer for forkless.
 //!
 //! The split mirrors niubash's: **semantics in the engine, host
 //! integration in the front end**. The engine crate (`forkless`)
@@ -24,7 +24,7 @@
 
 use std::path::PathBuf;
 
-use forkless::api::{Session, SessionBuilder, SessionError};
+use ionone::api::{Session, SessionBuilder, SessionError};
 
 /// The host surface around an engine session.
 ///
@@ -85,7 +85,9 @@ pub fn resolve_shell(env_shell: Option<String>, exe: &PathBuf) -> String {
 
 /// The caller's inherited `$SHELL`, if any.
 pub fn inherited_shell() -> Option<String> {
-    std::env::var("SHELL").ok().filter(|shell| !shell.is_empty())
+    std::env::var("SHELL")
+        .ok()
+        .filter(|shell| !shell.is_empty())
 }
 
 /// Ensure `SHELL` is set for the session about to be built:
@@ -113,7 +115,8 @@ mod tests {
 
     #[test]
     fn headless_host_reads_lines_in_order_then_eof() {
-        let mut host = HeadlessHost::new(vec!["echo a".to_string(), "echo b".to_string()].into_iter());
+        let mut host =
+            HeadlessHost::new(vec!["echo a".to_string(), "echo b".to_string()].into_iter());
         assert_eq!(host.read_line().as_deref(), Some("echo a"));
         assert_eq!(host.read_line().as_deref(), Some("echo b"));
         assert_eq!(host.read_line(), None);

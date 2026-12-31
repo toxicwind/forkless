@@ -2,8 +2,8 @@
 //!
 //! Run with: cargo run
 
-use forkless::executor::Executor;
-use forkless::script_driver::{
+use ionone::executor::Executor;
+use ionone::script_driver::{
     check_binary_file, finish_shell, prepare_interactive_history, run_interactive_stdin,
     run_script_with_history, run_source, run_source_with_line_offset, script_may_set_onecmd,
     script_uses_aliases, script_uses_history, script_uses_runtime_parse_gates,
@@ -224,7 +224,7 @@ fn main() {
     // unreachable and survives either way (pinned gate in
     // tests/proc_kill_tree_regressions.rs).
     if invocation_is_one_shot() {
-        forkless::settle::kill_descendant_tree(std::process::id());
+        ionone::settle::kill_descendant_tree(std::process::id());
     }
     std::process::exit(code);
 }
@@ -249,7 +249,10 @@ fn invocation_is_one_shot() -> bool {
         if word == "-c" || word == "--command" {
             return true;
         }
-        if matches!(word.as_ref(), "-o" | "+o" | "-O" | "+O" | "--rcfile" | "--init-file") {
+        if matches!(
+            word.as_ref(),
+            "-o" | "+o" | "-O" | "+O" | "--rcfile" | "--init-file"
+        ) {
             skip_next = true;
             continue;
         }
@@ -275,7 +278,7 @@ fn invocation_is_one_shot() -> bool {
 
 #[cfg(feature = "alloc-counter")]
 fn emit_alloc_stats_if_configured() {
-    let stats = forkless::alloc_stats();
+    let stats = ionone::alloc_stats();
     let Some(target) = env::var_os("RUBASH_ALLOC_STATS") else {
         return;
     };
@@ -305,23 +308,23 @@ fn emit_alloc_stats_if_configured() {
 /// tty acquisition, no env machinery, exit code only.
 fn run_governor_verb(sub: &str) -> i32 {
     use std::io::Write as _;
-    let ledger = env::var(forkless::governor::GOV_LEDGER_ENV).unwrap_or_default();
+    let ledger = env::var(ionone::governor::GOV_LEDGER_ENV).unwrap_or_default();
     let path = std::path::Path::new(&ledger);
     let mut out = io::stdout().lock();
     match sub {
         "audit" => {
-            for (key, count) in forkless::governor::audit_ledger() {
+            for (key, count) in ionone::governor::audit_ledger() {
                 let _ = writeln!(out, "{key} count={count}");
             }
             0
         }
         "head" => {
-            let (lines, head) = forkless::governor::ledger_head_at(path);
+            let (lines, head) = ionone::governor::ledger_head_at(path);
             let _ = writeln!(out, "lines={lines} head={head}");
             0
         }
         "replay" => {
-            let (drift, replayed) = forkless::governor::replay_ledger_at(path);
+            let (drift, replayed) = ionone::governor::replay_ledger_at(path);
             for line in &drift {
                 let _ = writeln!(out, "{line}");
             }
@@ -329,20 +332,23 @@ fn run_governor_verb(sub: &str) -> i32 {
             0
         }
         "gossip" => {
-            for line in forkless::governor::gossip_digest_at(path) {
+            for line in ionone::governor::gossip_digest_at(path) {
                 let _ = writeln!(out, "{line}");
             }
-            let _ = writeln!(out, "{}", forkless::governor::consensus_digest_at(path));
+            let _ = writeln!(out, "{}", ionone::governor::consensus_digest_at(path));
             0
         }
         "queue" => {
-            for line in forkless::govqueue::snapshot_lines() {
+            for line in ionone::govqueue::snapshot_lines() {
                 let _ = writeln!(out, "{line}");
             }
             0
         }
         _ => {
-            let _ = writeln!(out, "usage: forkless governor audit|head|replay|gossip|queue");
+            let _ = writeln!(
+                out,
+                "usage: forkless governor audit|head|replay|gossip|queue"
+            );
             2
         }
     }
@@ -358,10 +364,10 @@ fn run_main() -> i32 {
             return run_governor_verb(argv.get(2).map(|s| s.as_str()).unwrap_or(""));
         }
         if argv.get(1).is_some_and(|a| a == "pens") {
-            return forkless::pens_remote::run(&argv[2..]);
+            return ionone::pens_remote::run(&argv[2..]);
         }
         if argv.get(1).is_some_and(|a| a == "orchid-mcp") {
-            return forkless::repeat_mcp::run_cli(&argv[2..]);
+            return ionone::repeat_mcp::run_cli(&argv[2..]);
         }
     }
     // rubash#2233: GNU calls check_dev_tty from main (shell.c:410)
@@ -370,15 +376,15 @@ fn run_main() -> i32 {
     // which is what later delivers SIGHUP on hangup. The library
     // interactive entry repeats the (idempotent) acquisition for
     // hosts that embed the engine instead of this binary.
-    forkless::script_driver::acquire_controlling_terminal();
+    ionone::script_driver::acquire_controlling_terminal();
     // Initialize locale state from environment (LC_ALL > LC_CTYPE > LANG)
-    forkless::locale::init_locale();
+    ionone::locale::init_locale();
 
     // rubash#1175: this process IS the shell, so a top-level `exec` may
     // replace its image for real (GNU shell_execve) instead of being
     // simulated by a child process with a different PID. Library hosts
     // (niubash) never opt in — their process is not the shell's.
-    forkless::builtins::exec::enable_process_replacement();
+    ionone::builtins::exec::enable_process_replacement();
 
     // rubash#2345: this process IS the shell, so a same-shell script
     // child (`"$THIS_SH" child.sh`, or a shebangless script this shell
@@ -387,13 +393,13 @@ fn run_main() -> i32 {
     // execute_cmd.c:6139 shell_execve in the forked child), not run
     // in-process. Library hosts (niubash) never opt in — the
     // in-process emulation is their only sound model.
-    forkless::builtins::exec::enable_real_shell_children();
+    ionone::builtins::exec::enable_real_shell_children();
 
     // rubash#4296: this process IS the shell, so the shell-exit
     // sweep may hand deferred procsub bodies to a detached re-exec
     // of this binary (the --internal-procsub-body dispatch below)
     // instead of running them synchronously on the exiting thread.
-    forkless::builtins::exec::enable_detached_procsub_finish();
+    ionone::builtins::exec::enable_detached_procsub_finish();
 
     // rubash#590: the bash.exe shim (src/bin/bash.rs) erases Windows argv[0]
     // when it re-execs this engine, so the invocation face travels in
@@ -448,7 +454,7 @@ fn run_main() -> i32 {
     // OS command line arrives with its `-c` script named by
     // __RUBASH_CMD_FILE; splice it back into argv here, before anything reads
     // it and before the executor imports the process environment.
-    forkless::invocation::materialize_command_file(&mut args);
+    ionone::invocation::materialize_command_file(&mut args);
     // rubash#866: consume the background-wrapper spawn handshake (the
     // --internal-bg-wrapper=<nonce> argv flag + the matching
     // __RUBASH_BACKGROUND_WRAPPER env nonce) before any parser or the
@@ -459,7 +465,7 @@ fn run_main() -> i32 {
     // process as a handshake consumer, which licenses the wrapper spawn
     // site to attach the argv flag to respawns; host CLIs that never call
     // this get env-only respawns and never see the niu-specific flag.
-    forkless::script_driver::consume_background_wrapper_handshake(&mut args);
+    ionone::script_driver::consume_background_wrapper_handshake(&mut args);
     // rubash#1035: an asynchronous-job respawn starts with SIGINT/SIGQUIT
     // ignored (GNU execute_cmd.c setup_async_signals, job_control == 0).
     // Consume the spawn-site marker here — before the executor seeds the
@@ -467,7 +473,7 @@ fn run_main() -> i32 {
     // in place for both. Runs for plain invocations too, where it is just
     // the scrub.
     #[cfg(unix)]
-    forkless::builtins::kill::apply_async_child_entry_ignores();
+    ionone::builtins::kill::apply_async_child_entry_ignores();
     let invocation_name = invoked_as.clone().or_else(|| args.first().cloned());
     if let Some(name) = args
         .get(1)
@@ -497,16 +503,16 @@ fn run_main() -> i32 {
         .filter(|name| matches!(name.as_str(), "git" | "gitw"))
     {
         let rest: Vec<String> = args.iter().skip(1).cloned().collect();
-        return forkless::builtins::git::execute_inner(&rest, face == "gitw");
+        return ionone::builtins::git::execute_inner(&rest, face == "gitw");
     }
     // AEC multicall face (2026-12-13): a forkless binary copied or
     // symlinked as `forkless-exec` runs the structured argv carrier
     // (docs/agent-exec-contract-20261213.md) — JSON argv in, exact spawn
     // plus hash-chained attestation out; no shell lexer on the agent path.
     if let Some(name) = invocation_name.as_deref() {
-        if forkless::agent_exec::is_aec_invocation(name) {
+        if ionone::agent_exec::is_aec_invocation(name) {
             let rest: Vec<String> = args.iter().skip(1).cloned().collect();
-            return forkless::agent_exec::execute_inner(&rest);
+            return ionone::agent_exec::execute_inner(&rest);
         }
     }
     if args.get(1).map(String::as_str) == Some("--internal-procsub-body") {
@@ -530,7 +536,7 @@ fn run_main() -> i32 {
     let process_env: std::collections::HashMap<String, String> = env::vars().collect();
     let bash_value = args
         .first()
-        .and_then(|argv0| forkless::executor::bash_invocation_name(argv0, &process_env))
+        .and_then(|argv0| ionone::executor::bash_invocation_name(argv0, &process_env))
         .or_else(|| {
             env::current_exe()
                 .ok()
@@ -541,7 +547,7 @@ fn run_main() -> i32 {
         // (/d/...) like $PWD — GNU's own BASH is a POSIX path, and the
         // previous drive-form export made `$BASH` and `$PWD` disagree in
         // form within one shell.
-        let path = forkless::executor::shell_pwd_display_path(&path.replace('\\', "/"));
+        let path = ionone::executor::shell_pwd_display_path(&path.replace('\\', "/"));
         // rubash#1325: GNU seeds $BASH WITHOUT the export attribute
         // (variables.c: BASH is a plain shell variable; `export -p` in a
         // clean env lists only OLDPWD/PWD/SHLVL). export_env here made
@@ -602,7 +608,7 @@ fn run_main() -> i32 {
                     // render it POSIX (/d/...) so `-c 'echo $0'` matches the
                     // PWD family. Relative and bare names stay verbatim; a
                     // shim-forwarded face is a bare name by construction.
-                    let display = forkless::executor::shell_pwd_display_path(shell_name);
+                    let display = ionone::executor::shell_pwd_display_path(shell_name);
                     executor.set_env("__RUBASH_SHELL_NAME", &display);
                     // rubash#3105: BASH_ARGV0 is a shell-visible
                     // variable seeded from raw argv[0] — entry-encode
@@ -682,7 +688,7 @@ fn print_usage() {
 /// (rubash#154): the user must always be able to see which persona is
 /// active and how to switch.
 fn print_identity_disclosure() {
-    let identity = forkless::executor::identity::persona_name();
+    let identity = ionone::executor::identity::persona_name();
     println!();
     println!("Identity:");
     if identity == "msys" {
@@ -705,7 +711,7 @@ fn print_identity_disclosure() {
 /// `forkless --identity` (rubash#154): print the active persona and every
 /// effective identity value in one place.
 fn print_identity_report() {
-    use forkless::executor::identity;
+    use ionone::executor::identity;
     println!(
         "identity:    {} ({})",
         identity::persona_name(),
@@ -784,7 +790,7 @@ fn invocation_shell_name(argv0: &str) -> Option<String> {
 /// the same encoding (its valid-text arm is exactly
 /// `entry_encode_value_text`'s escape).
 fn entry_encode_argv_value(value: &str) -> String {
-    forkless::executor::bytes_to_shell_text(value.as_bytes())
+    ionone::executor::bytes_to_shell_text(value.as_bytes())
 }
 
 fn entry_encode_argv(values: &[String]) -> Vec<String> {
@@ -901,7 +907,7 @@ fn run_args(
             start += 1;
         }
         let operands = &args[start..];
-        return forkless::run_dap_stdio(forkless::DapLaunchPreset {
+        return ionone::run_dap_stdio(ionone::DapLaunchPreset {
             program: operands.first().cloned(),
             args: operands.get(1..).unwrap_or(&[]).to_vec(),
         });
@@ -936,7 +942,7 @@ fn run_args(
             index += 1;
         }
         if let Some(start) = operand_at {
-            return forkless::run_debug_cli(forkless::DebugCliPreset {
+            return ionone::run_debug_cli(ionone::DebugCliPreset {
                 program: Some(args[start].clone()),
                 args: args[start + 1..].to_vec(),
                 // This binary's leading scan has no rcfile
@@ -1319,7 +1325,7 @@ fn run_args(
                     let sign = &script[..1];
                     let invalid = script[1..]
                         .chars()
-                        .find(|ch| !forkless::usage::is_short_option_letter(*ch));
+                        .find(|ch| !ionone::usage::is_short_option_letter(*ch));
                     if let Some(ch) = invalid {
                         eprintln!("{startup_error_name}: {sign}{ch}: invalid option");
                         show_shell_usage(startup_error_name);
@@ -1435,7 +1441,7 @@ fn run_args(
                     // driver. Reports go to --profile-output (or the process
                     // temp directory) — never stdout/stderr, so profile mode
                     // stays byte-identical with profiling off.
-                    forkless::executor::profiler::session_begin(profile_output.take());
+                    ionone::executor::profiler::session_begin(profile_output.take());
                 }
                 let status = run_script_file_with_init(
                     executor,
@@ -1444,7 +1450,7 @@ fn run_args(
                     init_file.as_deref(),
                 );
                 if profile_mode {
-                    forkless::executor::profiler::session_end();
+                    ionone::executor::profiler::session_end();
                 }
                 return status;
             }
@@ -1522,7 +1528,7 @@ fn apply_cli_shell_flags(executor: &mut Executor, option: &str) -> bool {
         // gate for later lines (GNU parses but never runs the shopt;
         // verified: `bash -n` on shopt+pattern still fails rc 2).
         if name == "noexec" {
-            forkless::lexer::set_parse_execution_expected(!enabled);
+            ionone::lexer::set_parse_execution_expected(!enabled);
         }
     }
     true
@@ -1584,7 +1590,7 @@ fn apply_startup_job_control(executor: &mut Executor) {
     // initialize_job_control, so the terminal-grab diagnostics cannot fire
     // there (rubash#234: a monitored `sleep 0.1 &` printed the two-line
     // noise from the child's startup while GNU's exec'd sleep is silent).
-    if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
     let interactive = executor.get_env("__RUBASH_INTERACTIVE") == Some("1");
@@ -1596,14 +1602,14 @@ fn apply_startup_job_control(executor: &mut Executor) {
         // diagnostics) when it cannot, with or without an explicit
         // -m/-o monitor (rubash#2948). The engine funnel owns the
         // rule so the library entries land on the same answer.
-        forkless::script_driver::establish_interactive_job_control(executor);
+        ionone::script_driver::establish_interactive_job_control(executor);
         // jobs.c:4871 `if (interactive) get_tty_state ()` -> jobs.c:2647-2648
         // -> winsize.c:98-100: initialize_job_control binds LINES/COLUMNS
         // from the controlling terminal before the startup files run
         // (shell.c:1969 precedes run_startup_files at shell.c:722), so an
         // interactive rcfile sees real values (rubash#300; ecosweep GNU
         // baseline: `--rcfile t3.rc -i` echoes COLUMNS=80 from the console).
-        forkless::script_driver::bind_interactive_console_winsize(executor);
+        ionone::script_driver::bind_interactive_console_winsize(executor);
         return;
     }
     // shell_option_enabled semantics via the option's env key (options.rs:323
@@ -1626,7 +1632,7 @@ fn apply_startup_job_control(executor: &mut Executor) {
     // the shell's pid (rubash#2774) — the shared helper owns the value.
     eprintln!(
         "{shell_name}: cannot set terminal process group ({}): Inappropriate ioctl for device",
-        forkless::script_driver::shell_process_group_id()
+        ionone::script_driver::shell_process_group_id()
     );
     eprintln!("{shell_name}: no job control in this shell");
 }
@@ -1643,14 +1649,14 @@ struct LongOptionState {
 /// The long-option table of the contractual GNU 5.3.0 build
 /// (shell.c:254-284 with DEBUGGER and TRANSLATABLE_STRINGS enabled and
 /// WORDEXP_OPTION disabled - the same 16 entries the usage block lists).
-// LONG_OPTIONS / LONG_OPTIONS_WITH_VALUE live in `forkless::usage` since the
+// LONG_OPTIONS / LONG_OPTIONS_WITH_VALUE live in `ionone::usage` since the
 // #585 host-half move: the usage tables print from the lib so every
 // embedding binary answers identically.
-use forkless::usage::{LONG_OPTIONS, LONG_OPTIONS_WITH_VALUE};
+use ionone::usage::{LONG_OPTIONS, LONG_OPTIONS_WITH_VALUE};
 
 /// The set -o short-flag letters GNU's change_flag accepts
 /// (shell.c:966-971 reports any other character as an invalid option) now
-/// lives in `forkless::usage::SHORT_OPTIONS` / `is_short_option_letter`, the
+/// lives in `ionone::usage::SHORT_OPTIONS` / `is_short_option_letter`, the
 /// same table the product help is generated from.
 fn parse_long_options(
     executor: &mut Executor,
@@ -1701,8 +1707,8 @@ fn parse_long_options(
                 // show_shell_usage(stdout, 1)). Under a bash/sh invocation
                 // name the GNU usage contract prints (rc 0, stdout); under
                 // any other name the product help stays byte-identical.
-                match forkless::usage::invocation_help_name(argv0) {
-                    Some(shell_name) => forkless::usage::show_shell_help(
+                match ionone::usage::invocation_help_name(argv0) {
+                    Some(shell_name) => ionone::usage::show_shell_help(
                         &shell_name,
                         executor.get_env("BASH_VERSION"),
                     ),
@@ -1712,9 +1718,9 @@ fn parse_long_options(
             }
             "version" => {
                 // GNU show_shell_version (version.c:88-104) — printed from
-                // `forkless::usage` since the #585 host-half move, so the niu
+                // `ionone::usage` since the #585 host-half move, so the niu
                 // launcher answers `bash --version` with the same bytes.
-                forkless::usage::show_shell_version(executor.get_env("BASH_VERSION"));
+                ionone::usage::show_shell_version(executor.get_env("BASH_VERSION"));
                 return (index, Some(0));
             }
             "governor" => {
@@ -1722,14 +1728,14 @@ fn parse_long_options(
                 // conflict — GNU has no --governor). Prints phase counters,
                 // stale-epoch denials, lane registry size, and the M3
                 // audit aggregation over FORKLESS_GOV_LEDGER when set.
-                let (req, prop, exec, dc, dd, db) = forkless::governor::stats();
+                let (req, prop, exec, dc, dd, db) = ionone::governor::stats();
                 println!("governor requested={req} propagated={prop} executed={exec}");
                 println!(
                     "governor denied cycle={dc} depth={dd} budget={db} stale_epoch={}",
-                    forkless::governor::stale_epoch_denials()
+                    ionone::governor::stale_epoch_denials()
                 );
-                println!("governor lanes={}", forkless::governor::lane_count());
-                let audit = forkless::governor::audit_ledger();
+                println!("governor lanes={}", ionone::governor::lane_count());
+                let audit = ionone::governor::audit_ledger();
                 if audit.is_empty() {
                     println!("governor audit=(no ledger or empty)");
                 } else {
@@ -1836,7 +1842,7 @@ fn show_shell_usage(startup_error_name: &str) {
     eprintln!("	-abefhkmnptuvxBCEHPT or -o option");
 }
 
-// `invocation_help_name` and `show_shell_help` moved to `forkless::usage`
+// `invocation_help_name` and `show_shell_help` moved to `ionone::usage`
 // (issue #585 host-half): the niu launcher answers `bash --help` through
 // the lib so both binaries print byte-identical GNU usage.
 
@@ -1847,7 +1853,7 @@ fn show_shell_usage(startup_error_name: &str) {
 /// On error the diagnostic is printed here and the exit code returned.
 fn read_script_operand(executor: &mut Executor, script: &str) -> Result<String, i32> {
     let path = executor.resolve_shell_path(script);
-    let Ok(contents) = forkless::script_driver::read_script_bytes(&path) else {
+    let Ok(contents) = ionone::script_driver::read_script_bytes(&path) else {
         let (message, code) = match std::fs::metadata(&path) {
             Ok(metadata) if metadata.is_dir() => ("Is a directory".to_string(), 126),
             Ok(_) => ("Permission denied".to_string(), 126),
@@ -1857,7 +1863,7 @@ fn read_script_operand(executor: &mut Executor, script: &str) -> Result<String, 
                 } else {
                     126
                 };
-                (forkless::posix_errors::message(&e), code)
+                (ionone::posix_errors::message(&e), code)
             }
         };
         let shell_name = executor
@@ -1883,12 +1889,12 @@ fn run_pretty_print(executor: &mut Executor, script: &str) -> i32 {
 /// The contents-based core of [`run_pretty_print`] (pretty_print_loop,
 /// eval.c:215-253), shared by the script-file form and the stdin form.
 /// The loop itself lives in the library
-/// (`forkless::parser::ast_print::pretty_print_input`) so hosts print
+/// (`ionone::parser::ast_print::pretty_print_input`) so hosts print
 /// identically; this wrapper owns the executor-side parse-error
 /// report and the exit code.
 fn run_pretty_print_text(executor: &mut Executor, contents: &str) -> i32 {
     let posix = executor.get_env("__RUBASH_POSIX_MODE").as_deref() == Some("1");
-    let outcome = forkless::parser::ast_print::pretty_print_input(contents, posix);
+    let outcome = ionone::parser::ast_print::pretty_print_input(contents, posix);
     let posix = executor.get_env("__RUBASH_POSIX_MODE") == Some("1");
     if let Some(command) = &outcome.parse_error {
         // GNU eval.c:215-253 pretty_print_loop: read_command's parse
@@ -1920,14 +1926,14 @@ fn run_dump_strings(executor: &mut Executor, script: &str, po: bool) -> i32 {
 
 /// The text-based core of the dump drivers, shared by the script-file,
 /// -c and stdin forms: collect the locale strings through the library
-/// entry (`forkless::locale::collect_locale_strings`) and print the GNU
+/// entry (`ionone::locale::collect_locale_strings`) and print the GNU
 /// rendering.
 fn dump_strings_text(contents: &str, po: bool, source_name: &str) {
     let mut strings = Vec::new();
-    forkless::locale::collect_locale_strings(contents, 1, &mut strings);
+    ionone::locale::collect_locale_strings(contents, 1, &mut strings);
     print!(
         "{}",
-        forkless::locale::render_locale_string_dump(&strings, po, source_name)
+        ionone::locale::render_locale_string_dump(&strings, po, source_name)
     );
     let _ = io::stdout().flush();
 }
@@ -1940,11 +1946,11 @@ fn run_command_string_with_init(
     // orchid-mcp repeat ledger (best-effort, silent): record this -c argv
     // so operations done >3 times surface in `forkless orchid-mcp promote`.
     {
-        let argv: Vec<String> = forkless::repeat_mcp::signature_words(command)
+        let argv: Vec<String> = ionone::repeat_mcp::signature_words(command)
             .into_iter()
             .collect();
         if !argv.is_empty() {
-            let _ = forkless::repeat_mcp::record(&argv, command);
+            let _ = ionone::repeat_mcp::record(&argv, command);
         }
     }
     // rubash#948: -c operand entry escaping — the boundary documented on
@@ -1957,11 +1963,11 @@ fn run_command_string_with_init(
     // entry escaping so a literal marker-zone char stays user data instead
     // of live protocol. The escaping preserves existing E400 pairs so
     // transport-spelled argv from a rubash parent is not double-encoded.
-    let command = if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
+    let command = if ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
     {
         std::borrow::Cow::Borrowed(command)
     } else {
-        std::borrow::Cow::Owned(forkless::script_driver::command_string_entry_text(command))
+        std::borrow::Cow::Owned(ionone::script_driver::command_string_entry_text(command))
     };
     executor.inherit_process_stdin();
     // GNU shell.c:1969 initialize_job_control runs inside
@@ -1983,7 +1989,7 @@ fn run_command_string_with_init(
     // own-invocation step (shell.c:540-549), so the gate reads the
     // process's own shape, not the env carrier.
     if own_interactive_shell()
-        && !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
+        && !ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
     {
         apply_init_interactive_defaults(executor);
     }
@@ -2024,7 +2030,7 @@ fn run_command_string_with_init(
     // reason as the defaults above — an inherited marker alone does
     // not make this `-c` process interactive.
     if own_interactive_shell()
-        && !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
+        && !ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed)
     {
         prepare_interactive_history(executor);
     }
@@ -2049,7 +2055,7 @@ fn run_command_string_with_init(
     // Respawned children (background/coproc bodies) run under a
     // different process contract — the parent shell reaps and reports
     // them as jobs — so they never arm.
-    if !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if !ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         executor.set_command_string_final_pending(true);
     }
     // rubash#414: alias expansion live at reader start (CLI -o posix /
@@ -2073,7 +2079,7 @@ fn run_command_string_with_init(
     let saved_frame = executor.enter_parse_and_execute_frame();
     let status = if script_uses_history(&command)
         || script_uses_aliases(&command, alias_live_at_start)
-        || forkless::script_driver::script_may_toggle_verbose(&command)
+        || ionone::script_driver::script_may_toggle_verbose(&command)
     {
         run_script_with_history(executor, &command, None)
     } else {
@@ -2087,7 +2093,7 @@ fn run_command_string_with_init(
         // point samples the live state; on this fast path the entry
         // state is the state at every line's read, so one boundary
         // echo of the whole string is the same answer.
-        forkless::script_driver::echo_verbose_input_lines(executor, &command);
+        ionone::script_driver::echo_verbose_input_lines(executor, &command);
         run_source_with_line_offset(executor, &command, interactive, line_offset, None, None)
     };
     executor.exit_parse_and_execute_frame(saved_frame);
@@ -2099,7 +2105,7 @@ fn run_command_string_with_init(
     // synchronously from wait_for). Respawned children keep the
     // stream-end behavior: their own background deaths belong to the
     // transporting parent's job table, not this `-c` run.
-    if !forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if !ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         executor.drop_pending_background_signal_notices();
     }
     executor.set_command_string_mode(false);
@@ -2173,7 +2179,7 @@ fn run_script_file_with_init(
                 } else {
                     126
                 };
-                (forkless::posix_errors::message(&e), code)
+                (ionone::posix_errors::message(&e), code)
             }
         };
         // GNU error.c:90-117 get_name_for_error: in non-interactive mode,
@@ -2231,8 +2237,8 @@ fn run_script_file_with_init(
     // check_binary_file above ran on the raw bytes; a BOM is not a
     // binary-gate byte (no NUL, no ELF magic), so stripping after the
     // gate is byte-identical for every non-BOM script.
-    let contents = forkless::script_driver::bytes_to_script_text(
-        forkless::script_driver::strip_one_leading_utf8_bom_windows(&bytes),
+    let contents = ionone::script_driver::bytes_to_script_text(
+        ionone::script_driver::strip_one_leading_utf8_bom_windows(&bytes),
     );
 
     // GNU shell.c:1572-1601 binds dollar_vars[0] to the script name exactly
@@ -2343,7 +2349,7 @@ fn run_script_file_with_init(
     // the whole-file fast path parses every line before any of them
     // executes, so it can neither start echoing at a mid-script
     // `set -v` nor stop at a `set +v`.
-    let uses_verbose = forkless::script_driver::script_may_toggle_verbose(&contents)
+    let uses_verbose = ionone::script_driver::script_may_toggle_verbose(&contents)
         || executor.shell_option_enabled("verbose");
     let status = if uses_hist || uses_alias || uses_parse_gates || uses_onecmd || uses_verbose {
         run_script_with_history(executor, &contents, None)
@@ -2694,7 +2700,7 @@ fn run_init_file(executor: &mut Executor, init_file: &str) -> i32 {
         eprintln!("rubash: {init_file}: is a directory");
         return 1;
     }
-    let contents = match forkless::script_driver::read_script_bytes(&path) {
+    let contents = match ionone::script_driver::read_script_bytes(&path) {
         Ok(contents) => contents,
         // GNU shell.c run_startup_files sources every startup file through
         // builtins/evalfile.c:339 maybe_execute_file, whose flags carry
@@ -2715,7 +2721,7 @@ fn run_init_file(executor: &mut Executor, init_file: &str) -> i32 {
                 "{}: {}: {}",
                 driver_error_name(executor),
                 init_file,
-                forkless::posix_errors::message(&e)
+                ionone::posix_errors::message(&e)
             );
             return 1;
         }
@@ -2811,7 +2817,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
     // and not $BASH_ENV. The #2072 fix gated the interactive defaults
     // and the history faces on this same door; the startup files were
     // the ungated face.
-    if forkless::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
+    if ionone::executor::RESPAWNED_CHILD.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     // Run once per process: the four *_with_init drivers are
@@ -2893,7 +2899,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
             // the plain-bash interactive arm only — an interactive
             // shell invoked as `sh` or in posix mode sources $ENV
             // (the env-file step below) instead of any rc file.
-            forkless::invocation::nonlogin_interactive_files(&home, rc_override, exists)
+            ionone::invocation::nonlogin_interactive_files(&home, rc_override, exists)
         } else {
             Vec::new()
         }
@@ -2923,7 +2929,7 @@ fn run_startup_files(executor: &mut Executor, rc_override: Option<&str>) -> Opti
     // chain, rubash#1479), and an interactive sh/posix shell sources
     // $ENV in place of the rc chain suppressed above (rubash#2394).
     if let Some(file) =
-        forkless::invocation::startup_env_file(executor, interactive, act_like_sh, posix)
+        ionone::invocation::startup_env_file(executor, interactive, act_like_sh, posix)
     {
         let status = run_init_file(executor, &file);
         if executor.take_exit_jump_pending() {
@@ -2949,7 +2955,7 @@ fn login_profile_branch(
     if no_profile {
         Vec::new()
     } else {
-        forkless::invocation::login_profile_files(home, exists)
+        ionone::invocation::login_profile_files(home, exists)
     }
 }
 
@@ -3001,7 +3007,7 @@ fn run_stdin_script(executor: &mut Executor) -> i32 {
     // entry — this binary's `-s`/`bash < file` route and the embedding
     // hosts' ShellInvocation -s route — runs the SAME on-demand reader
     // instead of a host-local slurp that pre-buffers the stream.
-    forkless::script_driver::run_stdin_script(executor)
+    ionone::script_driver::run_stdin_script(executor)
 }
 
 /// rubash#4296: run one deferred procsub body handed off by an
@@ -3067,7 +3073,8 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
             // the sequential Head arm represents, byte-exactly, and STOP
             // after the quoted prefix (the producer then dies on the
             // closed pipe — P4 termination ownership).
-            let selection = internal_count_selection(args, b'n').unwrap_or(InternalCount::Lines(10));
+            let selection =
+                internal_count_selection(args, b'n').unwrap_or(InternalCount::Lines(10));
             let mut input = std::io::BufReader::new(stdin.lock());
             match selection {
                 InternalCount::Lines(count) => {
@@ -3136,7 +3143,8 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
                     // Hold the last `drop_last` bytes in a ring; flush
                     // what falls out the front as the stream advances.
                     use std::io::Read as _;
-                    let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+                    let mut ring: std::collections::VecDeque<u8> =
+                        std::collections::VecDeque::new();
                     let mut buf = [0_u8; 8192];
                     'outer: loop {
                         match input.read(&mut buf) {
@@ -3195,7 +3203,8 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
                         }
                     }
                     if total > count {
-                        let marker = format!("[reflex: {} of {} lines omitted]\n", total - count, total);
+                        let marker =
+                            format!("[reflex: {} of {} lines omitted]\n", total - count, total);
                         let _ = stdout.write_all(marker.as_bytes());
                     }
                     for kept in &ring {
@@ -3203,7 +3212,8 @@ fn run_internal_pipeline_utility(name: &str, args: &[String]) -> ! {
                     }
                 }
                 InternalCount::Bytes(count) => {
-                    let mut ring: std::collections::VecDeque<u8> = std::collections::VecDeque::new();
+                    let mut ring: std::collections::VecDeque<u8> =
+                        std::collections::VecDeque::new();
                     let mut buf = [0_u8; 8192];
                     loop {
                         match input.read(&mut buf) {

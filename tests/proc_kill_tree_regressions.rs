@@ -45,7 +45,7 @@ fn kill_pids(pids: &HashSet<u32>) {
 }
 
 fn run_forkless(script: &str) -> (String, String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .output()
         .expect("spawn forkless");

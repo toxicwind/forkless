@@ -32,7 +32,7 @@ fn sandbox(tag: &str) -> PathBuf {
 }
 
 fn engine(dir: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .current_dir(dir)
         .env_remove("BASH_ENV")

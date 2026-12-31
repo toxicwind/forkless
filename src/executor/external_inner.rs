@@ -72,7 +72,10 @@ fn take_pending_same_shell_reentry() -> Option<String> {
 /// its own grammar. Safe arguments (the overwhelmingly common
 /// shim shapes — paths, words, switches) still delegate exactly
 /// as before. Returns the first offending argument.
-pub(crate) fn batch_cmd_arg_violation(program: &std::path::Path, args: &[String]) -> Option<String> {
+pub(crate) fn batch_cmd_arg_violation(
+    program: &std::path::Path,
+    args: &[String],
+) -> Option<String> {
     if !cfg!(windows) {
         return None;
     }
@@ -1683,8 +1686,7 @@ impl Executor {
         // (126). Ungoverned shells keep the advisory warn only.
         match crate::executor::fluxling_hook::fluxling_gate(&cmd.words.join(" ")) {
             crate::executor::fluxling_hook::FluxGate::Run(new) => {
-                self.exit_code =
-                    crate::executor::fluxling_hook::run_rewritten(&new).unwrap_or(126);
+                self.exit_code = crate::executor::fluxling_hook::run_rewritten(&new).unwrap_or(126);
                 return Ok(());
             }
             crate::executor::fluxling_hook::FluxGate::Deny => {

@@ -49,7 +49,7 @@ fn run_script(tag: &str, script: &str) -> (String, String, Option<i32>, Option<i
     let dir = tempdir(tag);
     let path = dir.join("probe.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

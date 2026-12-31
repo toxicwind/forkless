@@ -12,14 +12,14 @@
 //! refuses FLAG_OFF while the option is on, flags.c:231-233).
 //!
 //! Like tests/session_api.rs this file sees only the published
-//! `forkless::api` surface and drives it the way an embedding host
+//! `ionone::api` surface and drives it the way an embedding host
 //! Like tests/compat_runtime_api/session_api.rs (rubash#4202 fold) this
 //! file sees only the published
 //! would.
 
 use std::path::PathBuf;
 
-use forkless::api::{Flow, RunOptions, Session};
+use ionone::api::{Flow, RunOptions, Session};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rubash-issue2040-{name}-{}", std::process::id()));

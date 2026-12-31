@@ -27,7 +27,7 @@ fn printf_unterminated_time_format_prints_literally() {
          printf 'H:%Y\\n' 0; echo \"rc3=$?\"\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

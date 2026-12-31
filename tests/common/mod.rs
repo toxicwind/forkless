@@ -135,7 +135,7 @@ fn minimal_path() -> String {
 /// script does (hang, orphan its pipe) is the pin's variable; the
 /// spawn shape is constant.
 fn spawn_issue2197_fake_child(script: &str) -> Child {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_ionone"));
     cmd.args(["-c", script])
         .env_clear()
         .env("PATH", minimal_path())

@@ -6,7 +6,6 @@
 //! CREATE_NO_WINDOW path — a *hidden* console is fine, a visible window
 //! fails this gate.
 #![allow(dead_code, unused)]
-
 #![cfg(windows)]
 
 use std::collections::HashMap;
@@ -154,7 +153,7 @@ fn spawn_detached(exe: &str, args: &[&str]) -> std::process::Child {
 
 #[test]
 fn detached_rubash_c_spawns_no_visible_console_window() {
-    let rubash = env!("CARGO_BIN_EXE_forkless");
+    let rubash = env!("CARGO_BIN_EXE_ionone");
     // ~2s of external-command work — long enough for a regression to flash.
     let mut child = spawn_detached(
         rubash,
@@ -246,7 +245,7 @@ fn run_and_observe_rubash(
     Vec<u32>,
     std::collections::HashSet<u32>,
 ) {
-    let rubash = env!("CARGO_BIN_EXE_forkless");
+    let rubash = env!("CARGO_BIN_EXE_ionone");
     let mut command = Command::new(rubash);
     command
         .args(args)
@@ -538,7 +537,7 @@ fn shim_forwarding_multi_command_reuses_single_hidden_console() {
     // Verify that `bash.exe` forwarder + forwarded shell + 5 external children
     // allocate at most 1 conhost.exe under both DETACHED_PROCESS and
     // CREATE_NO_WINDOW parents.
-    let rubash = env!("CARGO_BIN_EXE_forkless");
+    let rubash = env!("CARGO_BIN_EXE_ionone");
     let bash = env!("CARGO_BIN_EXE_bash");
     let script = concat!(
         "C:/Windows/System32/hostname.exe; ",

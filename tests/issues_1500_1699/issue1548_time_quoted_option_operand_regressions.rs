@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn rubash() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 struct Scratch {

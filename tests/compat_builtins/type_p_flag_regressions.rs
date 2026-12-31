@@ -23,7 +23,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .output()
         .expect("run rubash");
@@ -41,7 +41,7 @@ fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
 /// wt33-373/run/B14 (empty PATH -> `./e`) and B15 (unset PATH -> the
 /// physical cwd path of `e`), both byte-identical.
 fn run_rubash_in(dir: &Path, args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .current_dir(dir)
         .output()

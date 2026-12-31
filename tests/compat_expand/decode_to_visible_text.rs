@@ -8,8 +8,8 @@
 //! `dequote_escapes` / subst.c:4807 `dequote_string`.
 #![allow(dead_code, unused)]
 
-use forkless::decode_to_visible_text;
-use forkless::lexer::{tokenize, TokenKind};
+use ionone::decode_to_visible_text;
+use ionone::lexer::{tokenize, TokenKind};
 
 fn word_values(input: &str) -> Vec<String> {
     tokenize(input)
@@ -58,7 +58,7 @@ fn decode_is_idempotent_on_plain_text() {
 #[test]
 fn compound_assignment_carrier_word_decodes_to_visible_text() {
     let script = "declare -A name=(\n[中国]=\"北京\"\n)\n";
-    let ast = forkless::parser::parse(&forkless::lexer::tokenize(script));
+    let ast = ionone::parser::parse(&ionone::lexer::tokenize(script));
     let word = ast.commands[0]
         .words
         .iter()

@@ -114,7 +114,7 @@ fn write_workload(home: &Path) -> PathBuf {
 /// `timeout_s`.
 fn run_pipe_session(home: &PathBuf, lines: &[String], timeout_s: u64) -> (String, Duration) {
     let started = Instant::now();
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .env_clear()
         .env("HOME", home)
@@ -238,7 +238,7 @@ fn interactive_pty_source_of_large_definition_file_is_bounded() {
     }
     let home = sandbox("pty");
     let workload = write_workload(&home);
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_ionone"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env_clear()

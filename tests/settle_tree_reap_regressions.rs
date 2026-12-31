@@ -64,11 +64,7 @@ fn pid_exited_within(pid: u32, ms: u32) -> bool {
     const WAIT_OBJECT_0: u32 = 0;
     const ERROR_INVALID_PARAMETER: u32 = 87;
     extern "system" {
-        fn OpenProcess(
-            access: u32,
-            inherit: i32,
-            pid: u32,
-        ) -> *mut std::ffi::c_void;
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut std::ffi::c_void;
         fn WaitForSingleObject(handle: *mut std::ffi::c_void, ms: u32) -> u32;
         fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
         fn GetLastError() -> u32;
@@ -86,7 +82,7 @@ fn pid_exited_within(pid: u32, ms: u32) -> bool {
 
 fn run_forkless(script: &str) -> (String, String, i32, std::time::Duration) {
     let started = Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .output()
         .expect("spawn forkless");
@@ -105,9 +101,8 @@ fn run_forkless(script: &str) -> (String, String, i32, std::time::Duration) {
 #[test]
 fn settle_kills_backgrounded_nested_tree() {
     let before = ping_pids();
-    let (out, err, rc, elapsed) = run_forkless(
-        "cmd.exe /d /c 'ping -n 31 127.0.0.1 >nul' > /dev/null 2>&1 & echo started",
-    );
+    let (out, err, rc, elapsed) =
+        run_forkless("cmd.exe /d /c 'ping -n 31 127.0.0.1 >nul' > /dev/null 2>&1 & echo started");
     let survivors: HashSet<u32> = ping_pids().difference(&before).copied().collect();
     kill_pids(&survivors);
     assert_eq!(rc, 0, "forkless rc={rc}\nstdout={out:?}\nstderr={err:?}");
@@ -129,11 +124,8 @@ fn settle_kills_backgrounded_nested_tree() {
 /// gone once the subject settles.
 #[test]
 fn settle_kills_nested_forkless_tree() {
-    let exe = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
-    let base = std::env::temp_dir().join(format!(
-        "forkless-settle-tree-{}",
-        std::process::id()
-    ));
+    let exe = env!("CARGO_BIN_EXE_ionone").replace('\\', "/");
+    let base = std::env::temp_dir().join(format!("forkless-settle-tree-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).expect("create scratch dir");
     let mid_pidfile = base.join("mid.pid");

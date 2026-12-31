@@ -19,7 +19,12 @@ pub fn run_cli(args: &[String]) -> i32 {
     let has = |flag: &str| rest.iter().any(|a| a == flag);
     match cmd {
         "record" => {
-            let argv: Vec<String> = rest.iter().skip_while(|a| *a != "--").skip(1).cloned().collect();
+            let argv: Vec<String> = rest
+                .iter()
+                .skip_while(|a| *a != "--")
+                .skip(1)
+                .cloned()
+                .collect();
             if argv.is_empty() {
                 let _ = writeln!(out, "{usage}");
                 return 2;
@@ -34,7 +39,11 @@ pub fn run_cli(args: &[String]) -> i32 {
         }
         "scan" => {
             let write = has("--write");
-            let files: Vec<String> = rest.iter().filter(|a| !a.starts_with('-')).cloned().collect();
+            let files: Vec<String> = rest
+                .iter()
+                .filter(|a| !a.starts_with('-'))
+                .cloned()
+                .collect();
             let mut paths: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
             if paths.is_empty() {
                 if let Ok(h) = std::env::var("HISTFILE") {
@@ -76,7 +85,11 @@ pub fn run_cli(args: &[String]) -> i32 {
                 .and_then(|i| rest.get(i + 1))
                 .and_then(|v| v.parse().ok())
                 .unwrap_or_else(threshold);
-            let _ = write!(out, "{}\n", promotion_report(&load_ledger(&ledger_path()), min, json));
+            let _ = write!(
+                out,
+                "{}\n",
+                promotion_report(&load_ledger(&ledger_path()), min, json)
+            );
             0
         }
         "stats" => {
@@ -94,4 +107,3 @@ pub fn run_cli(args: &[String]) -> i32 {
         }
     }
 }
-

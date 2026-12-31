@@ -20,7 +20,7 @@ const GNU_STDOUT: &str = "== C1 ==\n<\\x{a,b}>\n== C2 ==\n1\n== C3 ==\n<\\a><\\b
 
 #[test]
 fn brace_quote_state_repro_matches_gnu_5320() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(REPRO)
         .output()

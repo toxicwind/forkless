@@ -3076,8 +3076,7 @@ mod tests {
             args: vec![
                 "--exact".to_string(),
                 "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild".to_string(),
-                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild"
-                    .to_string(),
+                "fd::windows_impl::tests::seedjob_spawn_tree_kill_reaches_grandchild".to_string(),
                 "--nocapture".to_string(),
             ],
             env,
@@ -3117,7 +3116,9 @@ mod tests {
             let h = unsafe {
                 OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid)
             };
-            let h = unsafe { OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid) };
+            let h = unsafe {
+                OpenProcess(0x1000 /*QUERY_LIMITED*/, 0, grandchild_pid)
+            };
             assert!(!h.is_null(), "OpenProcess grandchild failed");
             let mut in_job: BOOL = 0;
             let ok = unsafe { IsProcessInJob(h, std::ptr::null_mut(), &mut in_job) };
@@ -3144,7 +3145,10 @@ mod tests {
                 jh != 0 && jh != usize::MAX,
                 "SEEDJOB: job handle invalid: {jh:x}"
             );
-            assert!(jh != 0 && jh != usize::MAX, "SEEDJOB: job handle invalid: {jh:x}");
+            assert!(
+                jh != 0 && jh != usize::MAX,
+                "SEEDJOB: job handle invalid: {jh:x}"
+            );
             eprintln!("SEEDJOB-DIAG job handle valid: {jh:x}");
         } else {
             panic!("SEEDJOB: child is not Whitelisted inner");

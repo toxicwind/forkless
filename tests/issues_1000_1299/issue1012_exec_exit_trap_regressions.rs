@@ -32,7 +32,7 @@ fn run_script(body: &str) -> (String, String, Option<i32>) {
         // corrupt the baseline the same way it corrupts WSL runs.
         file.write_all(body.as_bytes()).expect("write script");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&path)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

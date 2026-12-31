@@ -1041,7 +1041,7 @@ impl Executor {
         // on Unix — hand the script to the child through a temp file named by
         // __RUBASH_CMD_FILE instead. The child's entry point splices the file
         // contents back into its `-c` operand before parsing
-        // (forkless::invocation::materialize_command_file), so argv semantics
+        // (ionone::invocation::materialize_command_file), so argv semantics
         // are unchanged. A function-heavy shell ("echo hello &" after
         // oh-my-niu sourced hundreds of functions) otherwise dies with
         // "File name too long".
@@ -1886,7 +1886,7 @@ impl Executor {
     /// Write the serialized `-c` script of a respawned async `&` child to a
     /// temp file for the out-of-band transport (niubash#362). The child
     /// removes the file after reading it
-    /// (forkless::invocation::materialize_command_file); a spawn failure removes
+    /// (ionone::invocation::materialize_command_file); a spawn failure removes
     /// it in the caller instead.
     pub(in crate::executor) fn write_respawn_command_file(
         &self,

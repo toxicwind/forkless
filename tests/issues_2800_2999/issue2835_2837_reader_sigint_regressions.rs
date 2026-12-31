@@ -41,7 +41,7 @@ struct PtySession {
 }
 
 fn spawn_session() -> PtySession {
-    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_forkless"));
+    let cmdline = format!("{} -i", env!("CARGO_BIN_EXE_ionone"));
     let mut child = Command::new("script")
         .args(["-qec", &cmdline, "/dev/null"])
         .env("TERM", "xterm")

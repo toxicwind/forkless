@@ -51,7 +51,7 @@ fn home(tag: &str) -> PathBuf {
 }
 
 fn bin() -> String {
-    env!("CARGO_BIN_EXE_forkless").replace('\\', "/")
+    env!("CARGO_BIN_EXE_ionone").replace('\\', "/")
 }
 
 /// A home whose ~/.bash_logout appends one line to `count` per run.

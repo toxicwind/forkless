@@ -31,7 +31,7 @@ use std::process::Command;
 // step with their callers.
 #[cfg(windows)]
 fn run_rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .env_remove("BASH_ENV")
@@ -102,7 +102,7 @@ fn pipeline_stage_inherits_extglob_function() {
 /// at its process default when the definition is imported.
 #[test]
 fn foreign_env_extglob_function_is_rejected() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("_comp_x a")
         .env(

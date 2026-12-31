@@ -17,7 +17,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn run(script: &str, stdin_data: &str, pipe_stdin: bool) -> (String, String, Option<i32>) {
-    let shell = env!("CARGO_BIN_EXE_forkless");
+    let shell = env!("CARGO_BIN_EXE_ionone");
     let mut cmd = Command::new(shell);
     cmd.arg("-c")
         .arg(script)

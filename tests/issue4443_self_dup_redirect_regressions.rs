@@ -47,7 +47,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn rubash() -> &'static str {
-    env!("CARGO_BIN_EXE_forkless")
+    env!("CARGO_BIN_EXE_ionone")
 }
 
 fn run_c(script: &str) -> (String, String, Option<i32>) {

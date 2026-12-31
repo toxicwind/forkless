@@ -51,7 +51,7 @@ fn sandbox(tag: &str) -> PathBuf {
 
 /// Run one interactive pipe session; return (stdout, stderr).
 fn run_session(home: &PathBuf, lines: &[&str]) -> (String, String) {
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .env_clear()
         .env("HOME", home)

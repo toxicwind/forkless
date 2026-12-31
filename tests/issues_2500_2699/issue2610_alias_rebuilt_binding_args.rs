@@ -14,9 +14,9 @@
 //! first word, and build_arg_list (pcomplete.c:1004) hands it to
 //! the generator as $1.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

@@ -65,7 +65,7 @@ fn scratch(case: &str) -> ScratchDir {
 }
 
 fn rubash_bin() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_forkless"))
+    PathBuf::from(env!("CARGO_BIN_EXE_ionone"))
 }
 
 /// The deleted-cwd prelude shared by every pin: enter D/a, have a

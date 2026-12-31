@@ -20,7 +20,7 @@
 use std::process::Command;
 
 fn prompt_username_with(user_env: Option<&str>) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("--norc")
         .arg("-i")
         .env_remove("PS1")

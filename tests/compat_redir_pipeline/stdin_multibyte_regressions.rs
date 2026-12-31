@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 /// Pipe `input` into `rubash` and return raw stdout bytes. Arguments select
 /// script mode (`-c 'script'`) or bare-stdin mode (no args).
 fn run_with_stdin(args: &[&str], input: &[u8]) -> Vec<u8> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -8,18 +8,18 @@
 # gate (`scripts/check-workspace-deps.py`) pins both the members and their
 # allowed edges, so a new member cannot appear without editing that table.
 [workspace]
-members = ["crates/build-info", "crates/forkless-host", "crates/forkless-surface"]
+members = ["crates/build-info", "crates/ionone-host", "crates/ionone-surface"]
 resolver = "2"
 
 [package]
-name = "forkless"
+name = "ionone"
 version = "1.5.7"
 edition = "2021"
 rust-version = "1.91"
 authors = ["unixwin team <arookieofc@gmail.com>"]
-description = "Embeddable Bash engine with native fork-semantics reimplementation (fork of unixwin/rubash)"
+description = "Ionone (formerly forkless): embeddable Bash engine with native fork-semantics reimplementation (fork of unixwin/rubash)"
 readme = "README.md"
-repository = "https://github.com/toxicwind/forkless"
+repository = "https://github.com/toxicwind/ionone"
 license = "MIT"
 keywords = ["shell", "bash", "cli", "posix"]
 categories = ["command-line-utilities", "development-tools"]
@@ -126,7 +126,7 @@ signal-hook = { version = "0.3", features = ["extended-siginfo"] }
 # hashes in-process (tests/issues_2800_2999/issue2900_*), so sha2 stays a
 # dev-dependency.
 [build-dependencies]
-forkless-build-info = { path = "crates/build-info", version = "1.5.7" }
+ionone-build-info = { path = "crates/build-info", version = "1.5.7" }
 
 [dev-dependencies]
 pretty_assertions = "1.4"

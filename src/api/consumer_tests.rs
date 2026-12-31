@@ -3638,8 +3638,8 @@ fn issue2875_require_rubash_binary() {
     assert!(
         is_forkless,
         "issue2875 precondition (rubash#3292): no forkless binary found — on a fresh target run `cargo build --locked --bin forkless` first, or run the full `cargo test` so cargo builds the bin; otherwise the `<(` child falls back to the lib-test binary, which rejects `-c`.\n\
-         diagnostics: CARGO_BIN_EXE_forkless={:?} env_arm={:?} exe_arm={:?} current_exe={:?} resolved={:?}",
-        std::env::var_os("CARGO_BIN_EXE_forkless"),
+         diagnostics: CARGO_BIN_EXE_ionone={:?} env_arm={:?} exe_arm={:?} current_exe={:?} resolved={:?}",
+        std::env::var_os("CARGO_BIN_EXE_ionone"),
         env_arm,
         exe_arm,
         current,
@@ -3650,7 +3650,7 @@ fn issue2875_require_rubash_binary() {
 #[test]
 /// rubash#2875: an input process-substitution child must be a real
 /// rubash shell, not the lib-test binary. The `<(` spawn resolved
-/// its exe as `CARGO_BIN_EXE_forkless` -> `current_exe()` with no
+/// its exe as `CARGO_BIN_EXE_ionone` -> `current_exe()` with no
 /// `test_rubash_binary_from_current_exe()` fallback (unlike the
 /// `>(...)` sibling and the compound_exec spawns), so under
 /// `cargo test --lib` the child was the test binary invoked with

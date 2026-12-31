@@ -32,7 +32,7 @@ fn command_and_builtin_do_not_run_time_keyword() {
          builtin echo hi; echo builtin_echo_rc=$?\n",
     )
     .expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

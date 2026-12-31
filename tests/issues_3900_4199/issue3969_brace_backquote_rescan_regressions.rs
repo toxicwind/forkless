@@ -16,7 +16,7 @@
 use std::process::Command;
 
 fn run_c(script: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_forkless"))
+    Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()
@@ -185,7 +185,7 @@ fn sh_probe_dir() -> std::path::PathBuf {
     ));
     std::fs::create_dir_all(&dir).expect("create sh probe dir");
     let sh_path = dir.join(if cfg!(windows) { "sh.exe" } else { "sh" });
-    std::fs::copy(env!("CARGO_BIN_EXE_forkless"), &sh_path).expect("copy binary as sh");
+    std::fs::copy(env!("CARGO_BIN_EXE_ionone"), &sh_path).expect("copy binary as sh");
     dir
 }
 

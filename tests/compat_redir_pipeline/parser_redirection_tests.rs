@@ -1,6 +1,6 @@
 #![allow(dead_code, unused)]
-use forkless::lexer::tokenize;
-use forkless::parser::{parse, QuoteKind, RedirectKind};
+use ionone::lexer::tokenize;
+use ionone::parser::{parse, QuoteKind, RedirectKind};
 
 /// wt33 (#373): serialize extglob-sensitive tokenizes (see
 /// parser_tests.rs EXTGLOB_PARSE_GATE) — the parse-time extglob gate is a
@@ -133,7 +133,7 @@ fn test_quoted_redirect_target_records_raw_metadata() {
     assert_eq!(metadata.raw, "\"*.rs\"");
     assert!(metadata.pathname_patterns.is_empty());
     // wt44/parse4: word-quote records re-derive at the consumer.
-    let quotes = forkless::parser::word_quotes_in_raw_public(&metadata.raw);
+    let quotes = ionone::parser::word_quotes_in_raw_public(&metadata.raw);
     assert_eq!(quotes.len(), 1);
     assert_eq!(quotes[0].text, "\"*.rs\"");
     assert_eq!(quotes[0].kind, QuoteKind::Double);
@@ -497,7 +497,7 @@ fn test_process_substitution_records_nested_body_ast() {
     // wt44/parse4: the inner body's comsub store is gone; the public scan
     // is the same oracle pretty-print uses.
     assert_eq!(
-        forkless::parser::command_substitutions_in_word_public("$(date)")[0].source,
+        ionone::parser::command_substitutions_in_word_public("$(date)")[0].source,
         "date"
     );
 }
@@ -961,7 +961,7 @@ fn test_heredoc_redirect_records_quoted_strip_tabs_metadata() {
     assert_eq!(redirect.delimiter_metadata.raw, "'EOF'");
     // wt44/parse4: word-quote records re-derive at the consumer.
     assert_eq!(
-        forkless::parser::word_quotes_in_raw_public(&redirect.delimiter_metadata.raw)[0].kind,
+        ionone::parser::word_quotes_in_raw_public(&redirect.delimiter_metadata.raw)[0].kind,
         QuoteKind::Single
     );
     assert!(redirect.strip_tabs);

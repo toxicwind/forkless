@@ -461,9 +461,9 @@ impl Executor {
     /// is a lone byte >= 0x80 (the scanners must key on the word's byte,
     /// never the char's).
     pub(super) fn read_delimiter_word(&mut self, word: &str) -> char {
-        self.read_runtime.read_delim_word_byte = Some(crate::executor::read_helpers::read_delimiter_first_byte(
-            word,
-        ));
+        self.read_runtime.read_delim_word_byte = Some(
+            crate::executor::read_helpers::read_delimiter_first_byte(word),
+        );
         read_delimiter_char(word)
     }
 }

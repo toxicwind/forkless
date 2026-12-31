@@ -40,7 +40,7 @@ impl Scratch {
     }
     fn file(&self, script: &str) -> (String, String, Option<i32>) {
         std::fs::write(self.0.join("case.sh"), script).expect("write case.sh");
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg("case.sh")
             .current_dir(&self.0)
             .output()
@@ -52,7 +52,7 @@ impl Scratch {
         )
     }
     fn dash_c(&self, script: &str) -> (String, String, Option<i32>) {
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg("-c")
             .arg(script)
             .current_dir(&self.0)

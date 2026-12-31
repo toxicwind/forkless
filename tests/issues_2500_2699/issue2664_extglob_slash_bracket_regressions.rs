@@ -40,7 +40,7 @@ fn run_in_ab_tree(tag: &str, body: &str) -> (String, String, bool) {
     std::fs::write(fix.join("ab/cd/efg"), "").expect("fixture file");
     let script = dir.join("probe.sh");
     std::fs::write(&script, body).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("../probe.sh")
         .current_dir(&fix)
         .stdin(Stdio::null())

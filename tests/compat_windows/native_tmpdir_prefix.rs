@@ -9,7 +9,7 @@ fn prefix_tmpdir_uses_native_child_boundary() {
         "TMPDIR=/c/TempProbeN162 cmd.exe /d /c set TMPDIR",
         "TMPDIR=/c/TempProbeN162 cmd.exe /d /c set TMPDIR | cat",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .args(["-c", script])
             .env_remove("TMPDIR")
             .output()

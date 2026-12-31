@@ -42,8 +42,7 @@ const MAX_PASSES: usize = 4;
 /// spares at most a process that is itself a live descendant of the
 /// settle root.
 fn settle_exempt_pids() -> &'static std::sync::Mutex<HashSet<u32>> {
-    static EXEMPT: std::sync::OnceLock<std::sync::Mutex<HashSet<u32>>> =
-        std::sync::OnceLock::new();
+    static EXEMPT: std::sync::OnceLock<std::sync::Mutex<HashSet<u32>>> = std::sync::OnceLock::new();
     EXEMPT.get_or_init(|| std::sync::Mutex::new(HashSet::new()))
 }
 
@@ -178,8 +177,7 @@ fn collect_descendants(rows: &[(u32, u32)], root: u32, exempt: &HashSet<u32>) ->
 fn terminate_and_wait(pids: &[u32]) -> usize {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{
-        OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
-        PROCESS_TERMINATE,
+        OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     };
     const INFINITE_WAIT: u32 = 0xFFFF_FFFF;
     let mut handles = Vec::new();
@@ -227,7 +225,10 @@ mod tests {
     fn deepest_first_and_root_excluded() {
         // 10 -> 11 -> 12 -> 13 chain, plus 11 -> 14 leaf.
         let rows = [(10, 1), (11, 10), (12, 11), (13, 12), (14, 11), (99, 1)];
-        assert_eq!(collect_descendants(&rows, 10, &HashSet::new()), vec![13, 12, 14, 11]);
+        assert_eq!(
+            collect_descendants(&rows, 10, &HashSet::new()),
+            vec![13, 12, 14, 11]
+        );
     }
 
     #[test]
@@ -242,7 +243,10 @@ mod tests {
     #[test]
     fn ppid_cycle_terminates() {
         let rows = [(10, 11), (11, 10), (12, 11)];
-        assert_eq!(collect_descendants(&rows, 10, &HashSet::new()), vec![12, 11]);
+        assert_eq!(
+            collect_descendants(&rows, 10, &HashSet::new()),
+            vec![12, 11]
+        );
     }
 
     #[test]

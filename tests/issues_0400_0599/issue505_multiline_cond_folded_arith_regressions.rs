@@ -30,7 +30,7 @@
 use std::process::Command;
 
 fn run_rubash(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-n")
         .arg("-c")
         .arg(script)
@@ -44,7 +44,7 @@ fn run_rubash(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn run_rubash_capture(script: &str) -> (String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()

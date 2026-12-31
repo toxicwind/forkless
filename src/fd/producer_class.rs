@@ -62,11 +62,7 @@ mod tests {
     #[test]
     fn program_image_classification() {
         assert_eq!(
-            ProducerClass::for_spawn_with_self(
-                SpawnKind::External,
-                "C:/tools/gawk.exe",
-                None
-            ),
+            ProducerClass::for_spawn_with_self(SpawnKind::External, "C:/tools/gawk.exe", None),
             ProducerClass::Native
         );
         assert_eq!(

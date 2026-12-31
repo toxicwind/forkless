@@ -49,7 +49,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn spawn(args: &[&str], envs: &[(&str, &str)], stdin: &[u8]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .args(args)
         .stdout(Stdio::piped())

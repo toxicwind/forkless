@@ -28,7 +28,6 @@
 //! ELF is replaced" reading compared a pipeline measurement against a
 //! simple-command one.
 #![allow(dead_code, unused)]
-
 #![cfg(unix)]
 
 use std::collections::BTreeSet;
@@ -289,7 +288,7 @@ impl<'a> JsonParser<'a> {
 // ------------------------------------------------------------- harness
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_ionone") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

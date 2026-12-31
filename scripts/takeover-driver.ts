@@ -17,10 +17,11 @@
 import { execSync } from "node:child_process";
 import { existsSync, writeFileSync, mkdirSync, readdirSync, statSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { defaultDevRoot, findHardResetViolation, normalizeCrossPlatformPath, pathsEqual } from "./lib/path-utils.ts";
 
 const argv = process.argv.slice(2);
 function argOf(f: string, d: string) { const i = argv.indexOf(f); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; }
-const ROOT = argOf("--root", "C:/dev");
+const ROOT = normalizeCrossPlatformPath(argOf("--root", defaultDevRoot()));
 const DRY = argv.includes("--dry-run");
 const PUSH = argv.includes("--push");
 const BRANCH = "takeover/lfs-union-merge";
@@ -201,7 +202,7 @@ function validGitDir(dir: string): boolean {
   }
   const top = sh("git rev-parse --show-toplevel", dir);
   if (!top.ok) return false;
-  return top.out.trim().replace(/\//g, "\\").toLowerCase() === dir.replace(/\//g, "\\").toLowerCase();
+  return pathsEqual(top.out.trim(), dir);
 }
 
 // Build-output directory names only. The total-budget sweep may NEVER ignore
@@ -229,7 +230,7 @@ function collect(dir: string, depth = 0): void {
         const lines = st1.out.split("\n").filter(Boolean);
         repos.push({
           path: full, valid: true, branch: sh("git branch --show-current", full).out.trim() || "(detached)",
-          dirty: lines.filter((l) => /^.M| .M| .D/.test(l)).length,
+          dirty: lines.length,
           untracked: lines.filter((l) => l.startsWith("??")).length,
           hasOrigin: sh("git remote get-url origin", full).ok,
           committed: false, mergeStrategy: "-", pushed: false, note: "",
@@ -252,13 +253,10 @@ function collect(dir: string, depth = 0): void {
 function assertNoHardReset(): void {
   try {
     const me = process.argv[1] ?? "";
-    const src = readFileSync(me, "utf8");
-    // Self-check: no `git reset --hard` COMMAND anywhere in this file (mentioning
-  // it in a comment is allowed and expected — that is how the lesson is taught).
-  const DANGER = new RegExp("reset\\s+-" + "-hard"); // assembled: no literal in executable lines
-  const bad = src.split("\n").find((l) =>
-    !l.trimStart().startsWith("//") && !l.trimStart().startsWith("*") && DANGER.test(l));
-  if (bad) throw new Error(`SAFETY: destructive reset is forbidden in takeover-driver.ts: ${bad.trim()}`);
+    if (!me) return;
+    const fileSrc = readFileSync(me, "utf8");
+    const bad = findHardResetViolation(fileSrc);
+    if (bad) throw new Error(`SAFETY: destructive reset is forbidden in takeover-driver.ts: ${bad}`);
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("SAFETY:")) throw e;
   }

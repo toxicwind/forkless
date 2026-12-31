@@ -35,7 +35,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use forkless::api::{RunOptions, Session};
+use ionone::api::{RunOptions, Session};
 
 /// Command resolution keeps a process-global cache with a single
 /// fingerprint slot (executor/path.rs, rubash#159), and its `hashed`

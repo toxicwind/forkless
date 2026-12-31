@@ -81,7 +81,7 @@ impl Fixture {
     fn run_script(&self, name: &str, script: &str) -> (String, String, i32) {
         let script_path = self.path(&format!("{name}.sh"));
         fs::write(&script_path, script).expect("write probe script");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
             .arg(&script_path)
             .current_dir(&self.dir)
             .stdin(Stdio::null())
@@ -136,9 +136,7 @@ fn drain(
 ) -> String {
     match rx.recv_timeout(remaining) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-        Err(e) => panic!(
-            "{cell}: {stream} pipe not drained within {BOUND:?} bound ({e}); rc={rc}"
-        ),
+        Err(e) => panic!("{cell}: {stream} pipe not drained within {BOUND:?} bound ({e}); rc={rc}"),
     }
 }
 
@@ -176,7 +174,9 @@ fn assert_pid_marker(stderr: &str, face: &str) {
         .strip_prefix(&prefix)
         .and_then(|s| s.strip_suffix("]\n"))
         .unwrap_or_else(|| {
-            panic!("stderr marker shape mismatch: {stderr:?} want [forkless {face}: pid=<digits>]\\n")
+            panic!(
+                "stderr marker shape mismatch: {stderr:?} want [forkless {face}: pid=<digits>]\\n"
+            )
         });
     assert!(
         !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
@@ -189,10 +189,7 @@ fn assert_pid_marker(stderr: &str, face: &str) {
 /// exact-shape pid marker, rc0. Returns nothing; panics name the cell.
 fn assert_run_detached_face(fx: &Fixture, name: &str, script: &str, face: &str) {
     let (out, err, rc) = fx.run_script(name, script);
-    assert_eq!(
-        rc, 0,
-        "{name}: rc mismatch; stdout={out:?} stderr={err:?}"
-    );
+    assert_eq!(rc, 0, "{name}: rc mismatch; stdout={out:?} stderr={err:?}");
     assert!(
         out == PLAIN_A || out == HEAD1,
         "{name}: stdout={out:?} want plain-a {PLAIN_A:?} or HEAD1 {HEAD1:?}; stderr={err:?}"
@@ -388,7 +385,7 @@ fn commandprefix_setsid() {
 fn absolute_path_head_version() {
     let fx = Fixture::new("absolute_path");
     fx.write_file("inner.sh", "head --version\n");
-    let exe = env!("CARGO_BIN_EXE_forkless").replace('\\', "/");
+    let exe = env!("CARGO_BIN_EXE_ionone").replace('\\', "/");
     let script = format!("{exe} inner.sh\n");
     assert_run(
         &fx,

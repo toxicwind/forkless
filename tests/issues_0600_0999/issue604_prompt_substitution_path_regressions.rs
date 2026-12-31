@@ -37,9 +37,9 @@
 //!   regression of the reported 7-20x shape (render drifting away from
 //!   the PC channel while the PC channel stays flat) fails loudly.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run(exec: &mut Executor, src: &str) {
     let ast = parse(&tokenize(src));

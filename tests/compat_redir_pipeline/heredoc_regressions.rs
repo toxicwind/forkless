@@ -3,7 +3,7 @@ use std::{env, process::Command};
 
 #[test]
 fn nested_then_sequential_heredocs_keep_fifo_ownership() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg("if true; then cat <<A; fi\none\nA\ncat <<B\ntwo\nB")
         .output()
@@ -16,7 +16,7 @@ fn nested_then_sequential_heredocs_keep_fifo_ownership() {
 
 #[test]
 fn unquoted_heredoc_preserves_raw_c0_parameter_payload() {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(
             r#"x=$(printf '\025'); cat <<EOF | od -An -tx1
@@ -50,7 +50,7 @@ fn crlf_heredoc_body_is_preserved_verbatim() {
         b"cat <<EOF\nx\r\nsecond\r\nEOF\necho after\n".as_slice(),
     )
     .expect("write CRLF heredoc body probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(script_path)
         .output()
         .expect("run CRLF heredoc body probe");
@@ -80,7 +80,7 @@ fn dash_heredoc_tab_kill_with_crlf_delimiter_terminates_and_preserves_cr() {
         b"cat <<-EOF\r\n\tbodyline\r\n\tEOF\r\necho after\r\n".as_slice(),
     )
     .expect("write CRLF <<- heredoc probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(script_path)
         .output()
         .expect("run CRLF <<- heredoc probe");
@@ -108,7 +108,7 @@ fn unterminated_heredoc_with_backslash_newline_warns_at_last_physical_line() {
         "# line1\n# line2\n# line3\n# line4\n# line5\ncat <<EOF\nline1\\\nline2\n",
     )
     .expect("write heredoc warning probe script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(script_path)
         .output()
         .expect("run heredoc backslash-newline warning probe");

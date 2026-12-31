@@ -7,9 +7,9 @@
 //! record back into the same list (niubash histexp suite / in-script `!!`).
 #![allow(dead_code, unused)]
 
-use forkless::executor::Executor;
-use forkless::history::SessionHistory;
-use forkless::script_driver::run_script_with_history_in;
+use ionone::executor::Executor;
+use ionone::history::SessionHistory;
+use ionone::script_driver::run_script_with_history_in;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -73,7 +73,7 @@ struct VecProvider {
     entries: Vec<String>,
 }
 
-impl forkless::history::HistoryProvider for VecProvider {
+impl ionone::history::HistoryProvider for VecProvider {
     fn entries(&mut self) -> std::io::Result<Vec<String>> {
         Ok(self.entries.clone())
     }
@@ -118,10 +118,10 @@ fn interactive_bang_bang_expands_and_records_expanded_line() {
     let mut executor = Executor::new();
     executor.set_history_provider(provider.clone());
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "!!");
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, "!!");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Execute("echo bang-target".to_string())
+        ionone::script_driver::InteractiveExpansion::Execute("echo bang-target".to_string())
     );
     let entries = provider.borrow().entries.clone();
     assert_eq!(entries.last().map(String::as_str), Some("echo bang-target"));
@@ -140,10 +140,11 @@ fn interactive_bang_dollar_reuses_last_argument() {
     let mut executor = Executor::new();
     executor.set_history_provider(provider.clone());
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "echo got:!$");
+    let outcome =
+        ionone::script_driver::pre_process_interactive_line(&mut executor, "echo got:!$");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Execute("echo got:second-arg".to_string())
+        ionone::script_driver::InteractiveExpansion::Execute("echo got:second-arg".to_string())
     );
 }
 
@@ -157,10 +158,10 @@ fn interactive_failed_expansion_discards_and_unrecords() {
     let mut executor = Executor::new();
     executor.set_history_provider(provider.clone());
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "!9");
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, "!9");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Discard
+        ionone::script_driver::InteractiveExpansion::Discard
     );
     let entries = provider.borrow().entries.clone();
     assert_eq!(entries.last().map(String::as_str), Some("echo one"));
@@ -180,10 +181,10 @@ fn interactive_set_plus_h_disables_expansion() {
     executor.set_env("__RUBASH_SETOPT_histexpand", "0");
 
     let line = "echo no-expand-!!-mark";
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, line);
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, line);
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Execute(line.to_string())
+        ionone::script_driver::InteractiveExpansion::Execute(line.to_string())
     );
     // The raw line stays recorded verbatim when nothing expanded.
     let entries = provider.borrow().entries.clone();
@@ -203,10 +204,10 @@ fn interactive_print_only_modifier_records_without_executing() {
     let mut executor = Executor::new();
     executor.set_history_provider(provider.clone());
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "!!:p");
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, "!!:p");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Discard
+        ionone::script_driver::InteractiveExpansion::Discard
     );
     let entries = provider.borrow().entries.clone();
     assert_eq!(entries.last().map(String::as_str), Some("echo p-target"));
@@ -225,10 +226,10 @@ fn interactive_set_minus_h_explicitly_enables() {
     executor.set_history_provider(provider.clone());
     executor.set_env("__RUBASH_SETOPT_histexpand", "1");
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "!!");
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, "!!");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Execute("echo again".to_string())
+        ionone::script_driver::InteractiveExpansion::Execute("echo again".to_string())
     );
 }
 
@@ -256,7 +257,7 @@ fn provider_backed_list_survives_grouped_batch() {
     // through this driver (a `history 1` line whose `1` matches an alias
     // takes the same route). `history 1` must still list the provider's
     // last entry.
-    let code = forkless::script_driver::run_script_with_history_at_line_offset(
+    let code = ionone::script_driver::run_script_with_history_at_line_offset(
         &mut executor,
         &format!("alias 1='cd -1'\nhistory 1 >{out_str}\n"),
         0,
@@ -279,7 +280,7 @@ fn provider_backed_list_survives_grouped_batch() {
     // A second batch still sees the provider's list — the wipe used to be
     // permanent because the installed scratch shadowed it.
     let _ = std::fs::remove_file(&out);
-    let code = forkless::script_driver::run_script_with_history_at_line_offset(
+    let code = ionone::script_driver::run_script_with_history_at_line_offset(
         &mut executor,
         &format!("history >{out_str}\n"),
         0,
@@ -300,7 +301,7 @@ fn provider_backed_list_survives_grouped_batch() {
 #[test]
 fn providerless_batch_still_installs_fresh_session() {
     let mut executor = Executor::new();
-    let code = forkless::script_driver::run_script_with_history_at_line_offset(
+    let code = ionone::script_driver::run_script_with_history_at_line_offset(
         &mut executor,
         "echo seed\n",
         0,
@@ -353,10 +354,10 @@ fn interactive_session_history_fallback_without_provider() {
     let mut executor = Executor::new();
     executor.set_session_history(Some(session.clone()));
 
-    let outcome = forkless::script_driver::pre_process_interactive_line(&mut executor, "!!");
+    let outcome = ionone::script_driver::pre_process_interactive_line(&mut executor, "!!");
     assert_eq!(
         outcome,
-        forkless::script_driver::InteractiveExpansion::Execute("echo fallback".to_string())
+        ionone::script_driver::InteractiveExpansion::Execute("echo fallback".to_string())
     );
     // The session list is untouched by the interactive path: recording is
     // the reader loop's job there (run_history_group).

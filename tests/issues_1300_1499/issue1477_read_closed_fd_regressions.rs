@@ -20,7 +20,7 @@ fn failed_read_leaves_variable_unset() {
     let dir = tempdir("closedfd");
     let script = dir.join("probe.sh");
     std::fs::write(&script, "read x <&-\necho \"rc=$? x=${x-UNSET}\"\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("probe.sh")
         .current_dir(&dir)
         .stdin(Stdio::null())

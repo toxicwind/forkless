@@ -31,8 +31,8 @@
 //! (`Session::views().inspection()`), the same capture the debugger
 //! consult consumes at a stop.
 
-use forkless::api::views::VariableValue;
-use forkless::api::{RunOptions, Session};
+use ionone::api::views::VariableValue;
+use ionone::api::{RunOptions, Session};
 
 fn run(session: &mut Session, line: &str) {
     let outcome = session

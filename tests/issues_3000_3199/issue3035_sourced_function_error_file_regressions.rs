@@ -31,7 +31,7 @@ fn run_driver(tag: &str, files: &[(&str, &str)], driver: &str) -> (String, Strin
         let mut file = std::fs::File::create(dir.join(name)).expect("write fixture");
         file.write_all(body.as_bytes()).expect("write fixture");
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(driver)
         .current_dir(&dir)
         .stdin(Stdio::null())

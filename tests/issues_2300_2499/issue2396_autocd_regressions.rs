@@ -40,7 +40,7 @@ fn sandbox(tag: &str) -> PathBuf {
 
 /// Run one interactive pipe session; return (stdout, stderr).
 fn run_interactive(home: &PathBuf, lines: &[&str]) -> (String, String) {
-    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child: Child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .env_clear()
         .env("HOME", home)
@@ -224,7 +224,7 @@ fn autocd_not_in_script_mode() {
     let home = sandbox("script");
     let script = home.join("case.sh");
     fs::write(&script, "shopt -s autocd\ncd \"$HOME\"\nautodir\npwd\n").expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script)
         .env_clear()
         .env("HOME", &home)

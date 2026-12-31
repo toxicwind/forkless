@@ -30,7 +30,7 @@ fn run_script_with_locale(script: &str, locale: Option<&str>) -> (Option<i32>, S
     std::fs::create_dir_all(&dir).expect("create perf-assoc scratch dir");
     let script_path = dir.join("probe.sh");
     std::fs::write(&script_path, script).expect("write probe script");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .arg(&script_path)
         .stdin(Stdio::null())

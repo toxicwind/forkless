@@ -27,7 +27,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_ionone") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {
@@ -312,11 +312,7 @@ fn head_negative_count_shim_prints_all_but_last() {
 #[test]
 fn heredoc_pipe_head_shim_prints_two_lines() {
     let rig = rig("heredoc-head");
-    let out = run_c(
-        &rig,
-        "heredoc-head",
-        "cat <<EOF | head -2\nl1\nl2\nl3\nEOF",
-    );
+    let out = run_c(&rig, "heredoc-head", "cat <<EOF | head -2\nl1\nl2\nl3\nEOF");
     assert!(!out.timed_out);
     assert_eq!(text(&out), "l1\nl2\n", "stderr: {:?}", out.stderr);
 }

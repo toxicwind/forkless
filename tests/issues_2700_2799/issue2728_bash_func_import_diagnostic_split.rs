@@ -22,7 +22,7 @@
 use std::process::Command;
 
 fn run_import(value: &str, script: &str) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .env("BASH_FUNC_f%%", value)
@@ -37,7 +37,7 @@ fn run_import(value: &str, script: &str) -> (String, String) {
 }
 
 fn shell_name() -> String {
-    env!("CARGO_BIN_EXE_forkless").to_string()
+    env!("CARGO_BIN_EXE_ionone").to_string()
 }
 
 const DEFINED_PROBE: &str = "declare -F f >/dev/null && echo DEFINED || echo UNDEF";

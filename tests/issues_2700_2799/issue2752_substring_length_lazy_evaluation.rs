@@ -16,7 +16,7 @@
 //! offset both shells error identically (B6 control).
 //!
 //! Expectations byte-measured against GNU bash 5.3.20. Harness mirrors
-//! issue3024: `rubash -c` via `CARGO_BIN_EXE_forkless`, `LC_ALL=C.UTF-8`.
+//! issue3024: `rubash -c` via `CARGO_BIN_EXE_ionone`, `LC_ALL=C.UTF-8`.
 
 use std::process::{Command, Stdio};
 
@@ -27,7 +27,7 @@ struct Outcome {
 }
 
 fn run(script: &str) -> Outcome {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .env("LC_ALL", "C.UTF-8")
         .stdin(Stdio::null())

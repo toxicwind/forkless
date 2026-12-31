@@ -22,7 +22,7 @@
 use std::process::Command;
 
 fn run(script: &str) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .env("PATH", "/usr/bin:/bin")

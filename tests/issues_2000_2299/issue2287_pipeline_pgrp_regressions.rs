@@ -186,7 +186,7 @@ fn launch_pipeline(tag: &str, monitor: bool, sleep_secs: u32) -> PipelineScene {
     }
     std::fs::write(&script, body).expect("write scene script");
 
-    let mut command = Command::new(env!("CARGO_BIN_EXE_forkless"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ionone"));
     command
         .arg(&script)
         .env("PATH", "/usr/bin:/bin")

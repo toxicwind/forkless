@@ -13,8 +13,8 @@
 //!   6. Case-preserving: Windows case-insensitive, POSIX case-sensitive
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::hash::BuildHasher;
+use std::path::{Path, PathBuf};
 
 /// Environment variables that carry path-like values and MUST cross
 /// the child boundary in Windows-native form.
@@ -27,52 +27,47 @@ use std::hash::BuildHasher;
 /// ripgrep, fd, bat, eza, delta, zoxide, starship, nushell, fish, zsh, bash.
 const PATH_LIKE_ENV_VARS: &[(&str, &str)] = &[
     // Shell/session fundamentals
-    ("HOME", "read"),                    // User home directory
-    ("TMPDIR", "write"),                 // Temporary directory
-    ("TEMP", "write"),                   // Windows temp
-    ("TMP", "write"),                    // Windows temp (short)
-    ("USERPROFILE", "read"),             // Windows user profile
-    ("APPDATA", "read"),                 // Roaming app data
-    ("LOCALAPPDATA", "read"),            // Local app data
-    ("ProgramData", "read"),             // All-users app data
-    ("PUBLIC", "read"),                  // Public documents
-    ("OneDrive", "read"),                // OneDrive folder
-    ("OneDriveConsumer", "read"),        // Consumer OneDrive
-    ("OneDriveCommercial", "read"),      // Business OneDrive
-
+    ("HOME", "read"),               // User home directory
+    ("TMPDIR", "write"),            // Temporary directory
+    ("TEMP", "write"),              // Windows temp
+    ("TMP", "write"),               // Windows temp (short)
+    ("USERPROFILE", "read"),        // Windows user profile
+    ("APPDATA", "read"),            // Roaming app data
+    ("LOCALAPPDATA", "read"),       // Local app data
+    ("ProgramData", "read"),        // All-users app data
+    ("PUBLIC", "read"),             // Public documents
+    ("OneDrive", "read"),           // OneDrive folder
+    ("OneDriveConsumer", "read"),   // Consumer OneDrive
+    ("OneDriveCommercial", "read"), // Business OneDrive
     // Shell working directories
-    ("PWD", "lookup"),                   // Present working directory
-    ("OLDPWD", "lookup"),                // Previous working directory
-
+    ("PWD", "lookup"),    // Present working directory
+    ("OLDPWD", "lookup"), // Previous working directory
     // Build systems
-    ("CARGO_HOME", "read"),              // Rust cargo cache
-    ("RUSTUP_HOME", "read"),             // Rust toolchain manager
-    ("CARGO_TARGET_DIR", "write"),       // Cargo build output
-    ("RUSTUP_TOOLCHAIN", "read"),        // Active toolchain
-    ("RUSTUP_DIST_SERVER", "read"),      // Dist server
-    ("RUSTUP_UPDATE_ROOT", "read"),      // Update root
-    ("SCCACHE_DIR", "write"),            // sccache cache
-    ("SCCACHE_CACHE_DIR", "write"),      // sccache cache (alt)
-
+    ("CARGO_HOME", "read"),         // Rust cargo cache
+    ("RUSTUP_HOME", "read"),        // Rust toolchain manager
+    ("CARGO_TARGET_DIR", "write"),  // Cargo build output
+    ("RUSTUP_TOOLCHAIN", "read"),   // Active toolchain
+    ("RUSTUP_DIST_SERVER", "read"), // Dist server
+    ("RUSTUP_UPDATE_ROOT", "read"), // Update root
+    ("SCCACHE_DIR", "write"),       // sccache cache
+    ("SCCACHE_CACHE_DIR", "write"), // sccache cache (alt)
     // Go toolchain
-    ("GOPATH", "read"),                  // Go workspace
-    ("GOROOT", "read"),                  // Go installation
-    ("GOBIN", "write"),                  // Go bin output
-    ("GOCACHE", "write"),                // Go build cache
-    ("GOMODCACHE", "read"),              // Go module cache
-    ("GOPROXY", "read"),                 // Module proxy
-    ("GOSUMDB", "read"),                 // Checksum database
-
+    ("GOPATH", "read"),     // Go workspace
+    ("GOROOT", "read"),     // Go installation
+    ("GOBIN", "write"),     // Go bin output
+    ("GOCACHE", "write"),   // Go build cache
+    ("GOMODCACHE", "read"), // Go module cache
+    ("GOPROXY", "read"),    // Module proxy
+    ("GOSUMDB", "read"),    // Checksum database
     // Node.js / npm / pnpm / yarn / bun
-    ("NPM_CONFIG_PREFIX", "read"),       // npm global prefix
-    ("NPM_CONFIG_CACHE", "write"),       // npm cache
-    ("NPM_CONFIG_TMP", "write"),         // npm temp
-    ("PNPM_HOME", "read"),               // pnpm global bin
-    ("PNPM_STORE_PATH", "read"),         // pnpm store
-    ("YARN_CACHE_FOLDER", "write"),      // yarn cache
-    ("BUN_INSTALL_CACHE_DIR", "write"),  // bun cache
-    ("NODE_PATH", "read"),               // Node module resolution
-
+    ("NPM_CONFIG_PREFIX", "read"),      // npm global prefix
+    ("NPM_CONFIG_CACHE", "write"),      // npm cache
+    ("NPM_CONFIG_TMP", "write"),        // npm temp
+    ("PNPM_HOME", "read"),              // pnpm global bin
+    ("PNPM_STORE_PATH", "read"),        // pnpm store
+    ("YARN_CACHE_FOLDER", "write"),     // yarn cache
+    ("BUN_INSTALL_CACHE_DIR", "write"), // bun cache
+    ("NODE_PATH", "read"),              // Node module resolution
     // Python
     ("PYTHONPATH", "read"),              // Module search path
     ("VIRTUAL_ENV", "read"),             // venv root
@@ -86,100 +81,88 @@ const PATH_LIKE_ENV_VARS: &[(&str, &str)] = &[
     ("CONDA_PREFIX", "read"),            // conda env
     ("CONDA_PKGS_DIRS", "read"),         // conda packages
     ("MAMBA_ROOT_PREFIX", "read"),       // mamba root
-
     // Java / JVM
-    ("JAVA_HOME", "read"),               // JDK installation
-    ("JRE_HOME", "read"),                // JRE installation
-    ("GRADLE_USER_HOME", "read"),        // Gradle cache
-    ("MAVEN_OPTS", "read"),              // Maven opts (may contain paths)
-    ("MAVEN_CONFIG", "read"),            // Maven config
-    ("ANDROID_HOME", "read"),            // Android SDK
-    ("ANDROID_SDK_ROOT", "read"),        // Android SDK (alt)
-    ("ANDROID_NDK_HOME", "read"),        // Android NDK
-
+    ("JAVA_HOME", "read"),        // JDK installation
+    ("JRE_HOME", "read"),         // JRE installation
+    ("GRADLE_USER_HOME", "read"), // Gradle cache
+    ("MAVEN_OPTS", "read"),       // Maven opts (may contain paths)
+    ("MAVEN_CONFIG", "read"),     // Maven config
+    ("ANDROID_HOME", "read"),     // Android SDK
+    ("ANDROID_SDK_ROOT", "read"), // Android SDK (alt)
+    ("ANDROID_NDK_HOME", "read"), // Android NDK
     // .NET
-    ("DOTNET_ROOT", "read"),             // .NET runtime
-    ("DOTNET_CLI_HOME", "read"),         // .NET CLI
-    ("NUGET_PACKAGES", "read"),          // NuGet cache
-
+    ("DOTNET_ROOT", "read"),     // .NET runtime
+    ("DOTNET_CLI_HOME", "read"), // .NET CLI
+    ("NUGET_PACKAGES", "read"),  // NuGet cache
     // Bazel
-    ("BAZEL_OUTPUT_BASE", "write"),      // Bazel output
-    ("BAZEL_JAVAC_OPTS", "read"),        // Bazel javac
-
+    ("BAZEL_OUTPUT_BASE", "write"), // Bazel output
+    ("BAZEL_JAVAC_OPTS", "read"),   // Bazel javac
     // C/C++ toolchains
-    ("CPATH", "read"),                   // C include path
-    ("LIBRARY_PATH", "read"),            // Library path
-    ("C_INCLUDE_PATH", "read"),          // C includes
-    ("CPLUS_INCLUDE_PATH", "read"),      // C++ includes
-    ("OBJC_INCLUDE_PATH", "read"),       // ObjC includes
-    ("LD_LIBRARY_PATH", "read"),         // Runtime library path (Linux)
-    ("DYLD_LIBRARY_PATH", "read"),       // Runtime library path (macOS)
-    ("PATH", "exec"),                    // Executable search path
-    ("PKG_CONFIG_PATH", "read"),         // pkg-config path
-    ("CMAKE_PREFIX_PATH", "read"),       // CMake prefix
-    ("CMAKE_MODULE_PATH", "read"),       // CMake modules
-
+    ("CPATH", "read"),              // C include path
+    ("LIBRARY_PATH", "read"),       // Library path
+    ("C_INCLUDE_PATH", "read"),     // C includes
+    ("CPLUS_INCLUDE_PATH", "read"), // C++ includes
+    ("OBJC_INCLUDE_PATH", "read"),  // ObjC includes
+    ("LD_LIBRARY_PATH", "read"),    // Runtime library path (Linux)
+    ("DYLD_LIBRARY_PATH", "read"),  // Runtime library path (macOS)
+    ("PATH", "exec"),               // Executable search path
+    ("PKG_CONFIG_PATH", "read"),    // pkg-config path
+    ("CMAKE_PREFIX_PATH", "read"),  // CMake prefix
+    ("CMAKE_MODULE_PATH", "read"),  // CMake modules
     // LLVM/Clang
-    ("LLVM_CONFIG", "read"),             // llvm-config path
-    ("CLANG_FORMAT", "read"),            // clang-format binary
-
+    ("LLVM_CONFIG", "read"),  // llvm-config path
+    ("CLANG_FORMAT", "read"), // clang-format binary
     // Git / VCS
-    ("GIT_CONFIG_GLOBAL", "read"),       // Global git config
-    ("GIT_CONFIG_SYSTEM", "read"),       // System git config
-    ("GIT_TEMPLATE_DIR", "read"),        // Git templates
-    ("GIT_EXEC_PATH", "read"),           // Git exec path
-    ("GIT_SSL_CAINFO", "read"),          // Git CA bundle
-    ("GIT_SSL_CA_PATH", "read"),         // Git CA path
-
+    ("GIT_CONFIG_GLOBAL", "read"), // Global git config
+    ("GIT_CONFIG_SYSTEM", "read"), // System git config
+    ("GIT_TEMPLATE_DIR", "read"),  // Git templates
+    ("GIT_EXEC_PATH", "read"),     // Git exec path
+    ("GIT_SSL_CAINFO", "read"),    // Git CA bundle
+    ("GIT_SSL_CA_PATH", "read"),   // Git CA path
     // Search / filtering tools
-    ("RIPGREP_CONFIG_PATH", "read"),     // rg config
-    ("FD_IGNORE_FILE", "read"),          // fd ignore
-    ("BAT_CONFIG_PATH", "read"),         // bat config
-    ("BAT_THEME", "read"),               // bat theme (file path)
-    ("DELTA_PAGER", "read"),             // delta pager
-    ("EZA_CONFIG_DIR", "read"),          // eza config
-    ("ZOXIDE_DATA_DIR", "read"),         // zoxide database
-    ("STARSHIP_CONFIG", "read"),         // starship config
-
+    ("RIPGREP_CONFIG_PATH", "read"), // rg config
+    ("FD_IGNORE_FILE", "read"),      // fd ignore
+    ("BAT_CONFIG_PATH", "read"),     // bat config
+    ("BAT_THEME", "read"),           // bat theme (file path)
+    ("DELTA_PAGER", "read"),         // delta pager
+    ("EZA_CONFIG_DIR", "read"),      // eza config
+    ("ZOXIDE_DATA_DIR", "read"),     // zoxide database
+    ("STARSHIP_CONFIG", "read"),     // starship config
     // Shells / prompts
-    ("FISH_CONFIG", "read"),             // fish config
-    ("FISH_HISTORY", "read"),            // fish history
-    ("ZDOTDIR", "read"),                 // zsh dotdir
-    ("ZSH_CACHE_DIR", "write"),          // zsh cache
-    ("NU_CONFIG_DIR", "read"),           // nushell config
-    ("NU_DATA_DIR", "read"),             // nushell data
-    ("PSMODULEPATH", "read"),            // PowerShell modules
-
+    ("FISH_CONFIG", "read"),    // fish config
+    ("FISH_HISTORY", "read"),   // fish history
+    ("ZDOTDIR", "read"),        // zsh dotdir
+    ("ZSH_CACHE_DIR", "write"), // zsh cache
+    ("NU_CONFIG_DIR", "read"),  // nushell config
+    ("NU_DATA_DIR", "read"),    // nushell data
+    ("PSMODULEPATH", "read"),   // PowerShell modules
     // Editors / IDEs
-    ("EDITOR", "exec"),                  // Editor command
-    ("VISUAL", "exec"),                  // Visual editor
-    ("GIT_EDITOR", "exec"),              // Git editor
-    ("VSCODE_CLI", "exec"),              // VS Code CLI
-    ("CODE_INSIDERS_CLI", "exec"),       // VS Code Insiders
-
+    ("EDITOR", "exec"),            // Editor command
+    ("VISUAL", "exec"),            // Visual editor
+    ("GIT_EDITOR", "exec"),        // Git editor
+    ("VSCODE_CLI", "exec"),        // VS Code CLI
+    ("CODE_INSIDERS_CLI", "exec"), // VS Code Insiders
     // Containers / VMs
-    ("DOCKER_CONFIG", "read"),           // Docker config
-    ("DOCKER_CERT_PATH", "read"),        // Docker certs
-    ("DOCKER_HOST", "read"),             // Docker host (may be path)
-    ("CONTAINER_RUNTIME", "exec"),       // Container runtime
-    ("PODMAN_ROOT", "read"),             // Podman root
-    ("PODMAN_RUNROOT", "write"),         // Podman runroot
-
+    ("DOCKER_CONFIG", "read"),     // Docker config
+    ("DOCKER_CERT_PATH", "read"),  // Docker certs
+    ("DOCKER_HOST", "read"),       // Docker host (may be path)
+    ("CONTAINER_RUNTIME", "exec"), // Container runtime
+    ("PODMAN_ROOT", "read"),       // Podman root
+    ("PODMAN_RUNROOT", "write"),   // Podman runroot
     // Cloud / CI
-    ("AWS_CONFIG_FILE", "read"),         // AWS config
+    ("AWS_CONFIG_FILE", "read"),             // AWS config
     ("AWS_SHARED_CREDENTIALS_FILE", "read"), // AWS creds
-    ("AZURE_CONFIG_DIR", "read"),        // Azure config
-    ("GCLOUD_CONFIG", "read"),           // gcloud config
-    ("KUBECONFIG", "read"),              // Kubernetes config
-    ("HELM_HOME", "read"),               // Helm home
-    ("KUBECACHEDIR", "write"),           // Kubectl cache
-
+    ("AZURE_CONFIG_DIR", "read"),            // Azure config
+    ("GCLOUD_CONFIG", "read"),               // gcloud config
+    ("KUBECONFIG", "read"),                  // Kubernetes config
+    ("HELM_HOME", "read"),                   // Helm home
+    ("KUBECACHEDIR", "write"),               // Kubectl cache
     // Misc dev tools
-    ("CARGO_MANIFEST_DIR", "read"),      // Cargo manifest
-    ("OUT_DIR", "write"),                // Cargo out dir
-    ("TARGET_DIR", "write"),             // Cargo target dir
-    ("PROFILE", "read"),                 // Cargo profile
-    ("DEP_*_ROOT", "read"),              // Cargo dep roots (pattern)
+    ("CARGO_MANIFEST_DIR", "read"), // Cargo manifest
+    ("OUT_DIR", "write"),           // Cargo out dir
+    ("TARGET_DIR", "write"),        // Cargo target dir
+    ("PROFILE", "read"),            // Cargo profile
+    ("DEP_*_ROOT", "read"),         // Cargo dep roots (pattern)
 ];
 
 /// Intent for path translation — mirrors `ShellPathIntent` but for env vars.
@@ -262,7 +245,29 @@ impl PathEnvRegistry {
                 name,
                 intent: EnvPathIntent::from(intent_str),
                 emit_win_variant: true,
-                is_path_list: matches!(*name, "PATH" | "GOPATH" | "PYTHONPATH" | "NODE_PATH" | "CPATH" | "LIBRARY_PATH" | "C_INCLUDE_PATH" | "CPLUS_INCLUDE_PATH" | "OBJC_INCLUDE_PATH" | "LD_LIBRARY_PATH" | "DYLD_LIBRARY_PATH" | "PKG_CONFIG_PATH" | "CMAKE_PREFIX_PATH" | "CMAKE_MODULE_PATH" | "MANPATH" | "INFOPATH" | "CDPATH" | "FPATH" | "MAILPATH" | "DEP_*_ROOT"),
+                is_path_list: matches!(
+                    *name,
+                    "PATH"
+                        | "GOPATH"
+                        | "PYTHONPATH"
+                        | "NODE_PATH"
+                        | "CPATH"
+                        | "LIBRARY_PATH"
+                        | "C_INCLUDE_PATH"
+                        | "CPLUS_INCLUDE_PATH"
+                        | "OBJC_INCLUDE_PATH"
+                        | "LD_LIBRARY_PATH"
+                        | "DYLD_LIBRARY_PATH"
+                        | "PKG_CONFIG_PATH"
+                        | "CMAKE_PREFIX_PATH"
+                        | "CMAKE_MODULE_PATH"
+                        | "MANPATH"
+                        | "INFOPATH"
+                        | "CDPATH"
+                        | "FPATH"
+                        | "MAILPATH"
+                        | "DEP_*_ROOT"
+                ),
                 list_separator: if cfg!(windows) { Some(';') } else { Some(':') },
                 normalize_trailing: true,
                 custom_transform: None,
@@ -285,11 +290,18 @@ impl PathEnvRegistry {
                     config.is_path_list = true;
                     config.list_separator = Some(if cfg!(windows) { ';' } else { ':' });
                 }
-                "CPATH" | "LIBRARY_PATH" | "C_INCLUDE_PATH" | "CPLUS_INCLUDE_PATH" | "OBJC_INCLUDE_PATH" | "LD_LIBRARY_PATH" | "DYLD_LIBRARY_PATH" | "PKG_CONFIG_PATH" | "CMAKE_PREFIX_PATH" | "CMAKE_MODULE_PATH" => {
+                "CPATH" | "LIBRARY_PATH" | "C_INCLUDE_PATH" | "CPLUS_INCLUDE_PATH"
+                | "OBJC_INCLUDE_PATH" | "LD_LIBRARY_PATH" | "DYLD_LIBRARY_PATH"
+                | "PKG_CONFIG_PATH" | "CMAKE_PREFIX_PATH" | "CMAKE_MODULE_PATH" => {
                     config.is_path_list = true;
                     config.list_separator = Some(if cfg!(windows) { ';' } else { ':' });
                 }
-                "RIPGREP_CONFIG_PATH" | "FD_IGNORE_FILE" | "BAT_CONFIG_PATH" | "STARSHIP_CONFIG" | "ZOXIDE_DATA_DIR" | "EZA_CONFIG_DIR" => {
+                "RIPGREP_CONFIG_PATH"
+                | "FD_IGNORE_FILE"
+                | "BAT_CONFIG_PATH"
+                | "STARSHIP_CONFIG"
+                | "ZOXIDE_DATA_DIR"
+                | "EZA_CONFIG_DIR" => {
                     // Single file paths, not lists
                     config.is_path_list = false;
                 }
@@ -307,7 +319,10 @@ impl PathEnvRegistry {
 
     /// Get config for a variable name (case-insensitive).
     pub fn get(&self, name: &str) -> Option<&PathLikeEnvConfig> {
-        self.configs.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)
+        self.configs
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v)
     }
 
     /// Check if a variable is in the registry.
@@ -316,7 +331,10 @@ impl PathEnvRegistry {
     }
 
     pub fn get_by_ref(&self, name: &&str) -> Option<&PathLikeEnvConfig> {
-        self.configs.iter().find(|(k, _)| k.eq_ignore_ascii_case(*name)).map(|(_, v)| v)
+        self.configs
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(*name))
+            .map(|(_, v)| v)
     }
 
     /// Iterate over all registered variables.
@@ -413,9 +431,14 @@ pub fn translate_path_list<S: BuildHasher>(
         return String::new();
     }
     let out_sep = if cfg!(windows) { ';' } else { ':' };
-    paths.split(separator)
+    paths
+        .split(separator)
         .filter(|s| !s.is_empty())
-        .map(|p| translate_posix_to_windows(p.trim(), env_vars, intent).to_string_lossy().into_owned())
+        .map(|p| {
+            translate_posix_to_windows(p.trim(), env_vars, intent)
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect::<Vec<_>>()
         .join(&out_sep.to_string())
 }
@@ -427,11 +450,19 @@ fn looks_like_posix_path(value: &str) -> bool {
         return true;
     }
     // /x/... where x is a letter
-    if value.len() >= 3 && value.starts_with('/') && value.as_bytes()[1].is_ascii_alphabetic() && matches!(value.as_bytes()[2], b'/' | b'\\') {
+    if value.len() >= 3
+        && value.starts_with('/')
+        && value.as_bytes()[1].is_ascii_alphabetic()
+        && matches!(value.as_bytes()[2], b'/' | b'\\')
+    {
         return true;
     }
     // C:/... or C:\...
-    if value.len() >= 3 && value.as_bytes()[0].is_ascii_alphabetic() && value.as_bytes()[1] == b':' && matches!(value.as_bytes()[2], b'/' | b'\\') {
+    if value.len() >= 3
+        && value.as_bytes()[0].is_ascii_alphabetic()
+        && value.as_bytes()[1] == b':'
+        && matches!(value.as_bytes()[2], b'/' | b'\\')
+    {
         return true;
     }
     // UNC paths
@@ -439,7 +470,11 @@ fn looks_like_posix_path(value: &str) -> bool {
         return true;
     }
     // Verbatim paths
-    if value.starts_with(r"\\?\") || value.starts_with(r"\\.\") || value.starts_with("//?/") || value.starts_with("//./") {
+    if value.starts_with(r"\\?\")
+        || value.starts_with(r"\\.\")
+        || value.starts_with("//?/")
+        || value.starts_with("//./")
+    {
         return true;
     }
     false
@@ -477,12 +512,16 @@ pub fn translate_env_var<S: BuildHasher>(
     }
 
     let win_value = if config.is_path_list {
-        let sep = config.list_separator.unwrap_or(if cfg!(windows) { ';' } else { ':' });
+        let sep = config
+            .list_separator
+            .unwrap_or(if cfg!(windows) { ';' } else { ':' });
         translate_path_list(value, sep, env_vars, config.intent)
     } else if let Some(transform) = config.custom_transform {
         transform(value)
     } else {
-        translate_posix_to_windows(value, env_vars, config.intent).to_string_lossy().into_owned()
+        translate_posix_to_windows(value, env_vars, config.intent)
+            .to_string_lossy()
+            .into_owned()
     };
 
     Some(TranslatedEnvVar {
@@ -553,4 +592,3 @@ pub fn take_win_variants() -> HashMap<String, String> {
 pub fn get_win_variant(name: &str) -> Option<String> {
     WIN_VARIANTS.with(|v| v.borrow().get(name).cloned())
 }
-

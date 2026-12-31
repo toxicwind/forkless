@@ -35,7 +35,7 @@ fn run_rubash_script(script: &str) -> RunOutcome {
         .expect("write probe script");
     drop(file);
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&script_path)
         .current_dir(&dir)
         .stdin(Stdio::null())

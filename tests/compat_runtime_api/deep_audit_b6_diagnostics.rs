@@ -9,7 +9,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn rubash_c(script: &str) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .output()
@@ -25,7 +25,7 @@ fn rubash_c(script: &str) -> (String, String, Option<i32>) {
 /// Windows drive spellings render POSIX-style (`D:/...` -> `/d/...`),
 /// while Unix paths pass through unchanged.
 fn invocation_display_name() -> String {
-    forkless::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_forkless").replace('\\', "/"))
+    ionone::executor::shell_pwd_display_path(&env!("CARGO_BIN_EXE_ionone").replace('\\', "/"))
 }
 
 fn rubash_file(script: &str) -> (String, String, Option<i32>) {
@@ -33,7 +33,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let path = dir.join("case.sh");
     std::fs::write(&path, script).expect("write script");
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&path)
         .output()
         .expect("run rubash file");
@@ -45,7 +45,7 @@ fn rubash_file(script: &str) -> (String, String, Option<i32>) {
 }
 
 fn rubash_stdin(script: &str) -> (String, String, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-s")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

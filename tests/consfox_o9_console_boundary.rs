@@ -35,13 +35,10 @@ use std::process::{Command, Stdio};
 fn run_script_file(script: &str, stdin: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
     static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "consfox-o9-script-{}-{}.sh",
-        std::process::id(),
-        n
-    ));
+    let path =
+        std::env::temp_dir().join(format!("consfox-o9-script-{}-{}.sh", std::process::id(), n));
     std::fs::write(&path, script).expect("write script file");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&path)
         .env("LC_ALL", "C")
         .stdin(Stdio::piped())
@@ -61,7 +58,7 @@ fn run_script_file(script: &str, stdin: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
 }
 
 fn run_c(script: &str, stdin: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-c")
         .arg(script)
         .env("LC_ALL", "C")
@@ -77,11 +74,7 @@ fn run_c(script: &str, stdin: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
         .write_all(stdin)
         .expect("write stdin");
     let out = child.wait_with_output().expect("wait forkless");
-    (
-        out.stdout,
-        out.stderr,
-        out.status.code().unwrap_or(-1),
-    )
+    (out.stdout, out.stderr, out.status.code().unwrap_or(-1))
 }
 
 #[test]
@@ -89,7 +82,10 @@ fn out_pipe_generated_terminators_are_pure_lf() {
     let (stdout, _stderr, rc) = run_c("echo hi; printf 'a\\nb\\n'; echo two", b"");
     assert_eq!(rc, 0);
     assert_eq!(stdout, b"hi\na\nb\ntwo\n");
-    assert!(!stdout.contains(&b'\r'), "pipe stdout must be pure LF: {stdout:?}");
+    assert!(
+        !stdout.contains(&b'\r'),
+        "pipe stdout must be pure LF: {stdout:?}"
+    );
 }
 
 #[test]
@@ -143,20 +139,16 @@ fn in_pipe_read_n1_cr_is_data_not_translated() {
 fn in_pipe_read_n3_mid_cr_is_data() {
     // Mid-record CR on a pipe is a counted unit, never a delimiter
     // translation: one -n3 read consumes a, CR, b whole.
-    let (stdout, stderr, rc) = run_script_file(
-        r#"read -n3 v; printf "<%s|%d>\n" "$v" "${#v}""#,
-        b"a\rb\n",
-    );
+    let (stdout, stderr, rc) =
+        run_script_file(r#"read -n3 v; printf "<%s|%d>\n" "$v" "${#v}""#, b"a\rb\n");
     assert_eq!(rc, 0, "stdout={stdout:?} stderr={stderr:?}");
     assert_eq!(stdout, b"<a\rb|3>\n");
 }
 
 #[test]
 fn in_pipe_read_n2_exact_counts_cr() {
-    let (stdout, stderr, rc) = run_script_file(
-        r#"read -N2 v; printf "<%s|%d>\n" "$v" "${#v}""#,
-        b"a\r\n",
-    );
+    let (stdout, stderr, rc) =
+        run_script_file(r#"read -N2 v; printf "<%s|%d>\n" "$v" "${#v}""#, b"a\r\n");
     assert_eq!(rc, 0, "stdout={stdout:?} stderr={stderr:?}");
     assert_eq!(stdout, b"<a\r|2>\n");
 }
@@ -177,7 +169,7 @@ fn interactive_piped_completion_display_is_lf_only_on_stderr_pipe() {
     // stderr pipe must be LF-only — CRLF belongs to prepped display
     // sites (rl_crlf gated by RL_STATE_TERMPREPPED, complete.c:3063).
     // Before the fix this emitted "\r\n...\r\n" to the pipe.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg("-i")
         .env("LC_ALL", "C")
         .stdin(Stdio::piped())

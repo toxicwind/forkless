@@ -10,7 +10,7 @@
 use std::process::Command;
 
 fn run(cmd: &str) -> (Vec<u8>, i32) {
-    let exe = env!("CARGO_BIN_EXE_forkless");
+    let exe = env!("CARGO_BIN_EXE_ionone");
     let out = Command::new(exe)
         .arg("-c")
         .arg(cmd)

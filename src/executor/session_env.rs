@@ -678,7 +678,8 @@ mod tests {
             ]
         );
         // A folded write governs the whole class, still one entry.
-        let mut overlay = SessionEnvOverlay::over_block(block(&[("Foo", "lower"), ("FOO", "upper")]));
+        let mut overlay =
+            SessionEnvOverlay::over_block(block(&[("Foo", "lower"), ("FOO", "upper")]));
         overlay.record("fOo", Some("written"));
         assert_eq!(
             overlay.pairs(),

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/banner.png" alt="forkless — Bash-compatible shell engine for Windows and AI agents" width="100%" />
+  <img src="assets/banner.png" alt="Ionone (formerly forkless) - Bash-compatible shell engine for Windows and AI agents" width="100%" />
 </p>
 
-# forkless
+# Ionone (formerly forkless)
 
 [![CI](https://github.com/toxicwind/forkless/actions/workflows/ci.yml/badge.svg)](https://github.com/toxicwind/forkless/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/toxicwind/forkless?label=release)](https://github.com/toxicwind/forkless/releases)
@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Sill Conformance](https://img.shields.io/badge/sill%20conformance-76%2F108-brightgreen.svg)](docs/forkless.md)
 
-**A Bash-compatible shell engine in Rust built for Windows and automated AI agents — 15 labelled native faces, a lease-based spawn governor, fair queueing, and no silent failures.**
+**Ionone (formerly `forkless`) is a Bash-compatible shell engine in Rust built for Windows, Styrax terminal integration, and automated AI agents - 15 labelled native faces, a lease-based spawn governor, fair queueing, and no silent failures.**
 
 `forkless` is a fork of [unixwin/rubash](https://github.com/unixwin/rubash): a Bash engine rewritten from scratch in Rust that runs natively on Windows without a POSIX emulation layer. The upstream engine provides in-process subshells, a real file-descriptor table, and explicit process boundaries; `forkless` layers on the operational safety rails automated agents need when running unattended shells.
 
@@ -42,15 +42,15 @@ flowchart TB
 
 ## Key Capabilities
 
-- **Labelled native faces** ([`src/builtins/face_spec.rs`](src/builtins/face_spec.rs)) — 15 built-in commands (`timeout`, `nohup`, `setsid`, `head`, `tail`, `lsblk`, `ps`, `pgrep`, `pkill`, `killall`, `pstree`, `w`, `git`, `gitw`, `userland`) implemented natively in Rust. They report exactly what they did: `timeout` names itself when killing, `head`/`tail` report dropped line counts, and background jobs emit PIDs. `git`/`gitw` delegate to the real `git` binary (`gitw` windowless).
-- **Contracts as code (`doctor`)** — One typed registry generates each face's help/version output and gates dispatch. Run `forkless -c doctor` to probe live contract cells.
-- **Spawn governor** ([`src/governor.rs`](src/governor.rs)) — Every process spawn (external commands, pipelines, command substitution, hooks, `timeout`, `doctor` probes, remote execution) acquires a lease with depth caps, cycle/budget/stale-epoch denial, hedged admission, and optional JSONL ledger (`FORKLESS_GOV_LEDGER`). Inspect with `forkless --governor` or `forkless governor audit|head|replay|gossip|queue`.
-- **Fair queueing** ([`src/govqueue.rs`](src/govqueue.rs)) — Host-wide weighted-fair queue with complexity-weighted costs, priority lanes, per-flow lanes, and sojourn deadlines. Disable with `FORKLESS_GOV_QUEUE=off`.
-- **Pre-execution anti-pattern watch** — Classifies inline-code blobs, sleep-poll loops, truncation reads, and no-op lines with plain rewrite hints on stderr before execution (`FORKLESS_NO_FLUXLING=1` silences).
-- **Native remote execution** ([`src/pens_remote.rs`](src/pens_remote.rs)) — Quote-safe, base64-transported, bounded SSH execution governed by the same lease system.
-- **Contained one-shot runs** ([`src/settle.rs`](src/settle.rs)) — `-c` invocations and script runs reap descendant processes deepest-first on exit; interactive sessions keep normal background-job semantics.
-- **Windowless on Windows** — Headless tool invocations spawn children with `CREATE_NO_WINDOW` to prevent console flashing and focus theft.
-- **LF-canonical scripts** — LF line endings enforced in CI and pre-commit; leading UTF-8 BOM stripped at script boundary; CR preserved as data in heredocs.
+- **Labelled native faces** ([`src/builtins/face_spec.rs`](src/builtins/face_spec.rs)) - 15 built-in commands (`timeout`, `nohup`, `setsid`, `head`, `tail`, `lsblk`, `ps`, `pgrep`, `pkill`, `killall`, `pstree`, `w`, `git`, `gitw`, `userland`) implemented natively in Rust. They report exactly what they did: `timeout` names itself when killing, `head`/`tail` report dropped line counts, and background jobs emit PIDs. `git`/`gitw` delegate to the real `git` binary (`gitw` windowless).
+- **Contracts as code (`doctor`)** - One typed registry generates each face's help/version output and gates dispatch. Run `forkless -c doctor` to probe live contract cells.
+- **Spawn governor** ([`src/governor.rs`](src/governor.rs)) - Every process spawn (external commands, pipelines, command substitution, hooks, `timeout`, `doctor` probes, remote execution) acquires a lease with depth caps, cycle/budget/stale-epoch denial, hedged admission, and optional JSONL ledger (`FORKLESS_GOV_LEDGER`). Inspect with `forkless --governor` or `forkless governor audit|head|replay|gossip|queue`.
+- **Fair queueing** ([`src/govqueue.rs`](src/govqueue.rs)) - Host-wide weighted-fair queue with complexity-weighted costs, priority lanes, per-flow lanes, and sojourn deadlines. Disable with `FORKLESS_GOV_QUEUE=off`.
+- **Pre-execution anti-pattern watch** - Classifies inline-code blobs, sleep-poll loops, truncation reads, and no-op lines with plain rewrite hints on stderr before execution (`FORKLESS_NO_FLUXLING=1` silences).
+- **Native remote execution** ([`src/pens_remote.rs`](src/pens_remote.rs)) - Quote-safe, base64-transported, bounded SSH execution governed by the same lease system.
+- **Contained one-shot runs** ([`src/settle.rs`](src/settle.rs)) - `-c` invocations and script runs reap descendant processes deepest-first on exit; interactive sessions keep normal background-job semantics.
+- **Windowless on Windows** - Headless tool invocations spawn children with `CREATE_NO_WINDOW` to prevent console flashing and focus theft.
+- **LF-canonical scripts** - LF line endings enforced in CI and pre-commit; leading UTF-8 BOM stripped at script boundary; CR preserved as data in heredocs.
 
 ## Quickstart
 
@@ -90,4 +90,4 @@ The core shell engine (lexer, parser, expansion, executor, builtins) originates 
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

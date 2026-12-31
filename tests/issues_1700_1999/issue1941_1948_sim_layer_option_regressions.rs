@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 
 #[cfg(any(unix, windows))]
 fn shell_bin() -> PathBuf {
-    if let Some(path) = option_env!("CARGO_BIN_EXE_forkless") {
+    if let Some(path) = option_env!("CARGO_BIN_EXE_ionone") {
         return PathBuf::from(path);
     }
     let profile = if cfg!(debug_assertions) {

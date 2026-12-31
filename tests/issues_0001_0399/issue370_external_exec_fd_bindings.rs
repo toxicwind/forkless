@@ -86,7 +86,7 @@ fn run(script: &str) -> (String, String) {
     );
     let path = std::env::join_paths([&dir, Path::new(".")]).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .env("PATH", path)
         .arg("-c")
         .arg(script)

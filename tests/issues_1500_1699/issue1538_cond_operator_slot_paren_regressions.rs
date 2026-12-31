@@ -29,7 +29,7 @@
 use std::process::{Command, Stdio};
 
 fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
-    let out = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let out = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

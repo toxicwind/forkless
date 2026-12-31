@@ -3,9 +3,9 @@
 //! Run with: cargo test --test executor_tests
 #![allow(dead_code, unused)]
 
-use forkless::executor::{ExecuteError, Executor};
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::{ExecuteError, Executor};
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 use std::ffi::OsString;
 use std::sync::Mutex;
 
@@ -79,7 +79,7 @@ fn builtin_error_prefix_three_modes_match_gnu() {
     env_interactive.insert("__RUBASH_SHELL_NAME".to_string(), "niu".to_string());
     // Call through the public accessor in set module
     assert_eq!(
-        forkless::builtins::set::builtin_error_prefix(&env_interactive),
+        ionone::builtins::set::builtin_error_prefix(&env_interactive),
         "niu: "
     );
 
@@ -88,7 +88,7 @@ fn builtin_error_prefix_three_modes_match_gnu() {
     env_script.insert("__RUBASH_SCRIPT_NAME".to_string(), "test.sh".to_string());
     env_script.insert("__RUBASH_CURRENT_LINE".to_string(), "5".to_string());
     assert_eq!(
-        forkless::builtins::set::builtin_error_prefix(&env_script),
+        ionone::builtins::set::builtin_error_prefix(&env_script),
         "test.sh: line 5: "
     );
 
@@ -100,14 +100,14 @@ fn builtin_error_prefix_three_modes_match_gnu() {
     let mut env_c = std::collections::HashMap::new();
     env_c.insert("__RUBASH_CURRENT_LINE".to_string(), "2".to_string());
     assert_eq!(
-        forkless::builtins::set::builtin_error_prefix(&env_c),
+        ionone::builtins::set::builtin_error_prefix(&env_c),
         "bash: line 2: "
     );
 
     // Fallback: no context — same chain terminal, "bash".
     let env_fallback = std::collections::HashMap::new();
     assert_eq!(
-        forkless::builtins::set::builtin_error_prefix(&env_fallback),
+        ionone::builtins::set::builtin_error_prefix(&env_fallback),
         "bash: "
     );
 }
@@ -152,7 +152,7 @@ pub(crate) fn run_cli_script(script: &str) -> (String, String, Option<i32>) {
     let mut file = std::fs::File::create(&path).unwrap();
     file.write_all(script.as_bytes()).unwrap();
     drop(file);
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .arg(&path)
         .output()
         .expect("run rubash CLI");

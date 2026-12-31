@@ -39,8 +39,8 @@ macro_rules! assert_not_impl {
     };
 }
 
-assert_not_impl!(forkless::Executor: Send);
-assert_not_impl!(forkless::Executor: Sync);
+assert_not_impl!(ionone::Executor: Send);
+assert_not_impl!(ionone::Executor: Sync);
 
 #[test]
 fn executor_is_single_threaded_by_construction() {
@@ -62,8 +62,8 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
     use std::collections::HashMap;
 
     thread_local! {
-        static HOST_EXECUTOR_FIRST: RefCell<Option<forkless::Executor>> = const { RefCell::new(None) };
-        static HOST_EXECUTOR_SECOND: RefCell<Option<forkless::Executor>> = const { RefCell::new(None) };
+        static HOST_EXECUTOR_FIRST: RefCell<Option<ionone::Executor>> = const { RefCell::new(None) };
+        static HOST_EXECUTOR_SECOND: RefCell<Option<ionone::Executor>> = const { RefCell::new(None) };
     }
 
     // Order 1: host TLS initialized before `THREAD_LOCALE_VARS`.
@@ -71,10 +71,10 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
         HOST_EXECUTOR_FIRST.with(|cell| {
             *cell.borrow_mut() = None;
         });
-        let executor = forkless::Executor::new();
+        let executor = ionone::Executor::new();
         let mut vars = HashMap::new();
         vars.insert("LC_ALL".to_string(), "C".to_string());
-        forkless::locale::sync_process_locale(&vars);
+        ionone::locale::sync_process_locale(&vars);
         HOST_EXECUTOR_FIRST.with(|cell| {
             *cell.borrow_mut() = Some(executor);
         });
@@ -86,8 +86,8 @@ fn tls_hosted_executor_drops_cleanly_at_thread_exit_in_both_tls_orders() {
     std::thread::spawn(|| {
         let mut vars = HashMap::new();
         vars.insert("LC_ALL".to_string(), "C".to_string());
-        forkless::locale::sync_process_locale(&vars);
-        let executor = forkless::Executor::new();
+        ionone::locale::sync_process_locale(&vars);
+        let executor = ionone::Executor::new();
         HOST_EXECUTOR_SECOND.with(|cell| {
             *cell.borrow_mut() = Some(executor);
         });

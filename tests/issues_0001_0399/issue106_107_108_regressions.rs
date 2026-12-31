@@ -34,7 +34,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn run_rubash(args: &[&str]) -> (String, String, Option<i32>) {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .output()
         .expect("run rubash");
@@ -152,10 +152,7 @@ fn lone_carriage_return_without_newline_is_still_word_text() {
 fn subst_lone_cr_is_word_data_both_layers() {
     // alike-subst-lone-cr (d1): a lone trailing CR not followed by LF is
     // preserved by read_comsub's newline strip on both layers.
-    let (stdout, stderr, code) = run_rubash(&[
-        "-c",
-        "x=$(printf 'a\\r'); printf '%s' \"${#x}\"",
-    ]);
+    let (stdout, stderr, code) = run_rubash(&["-c", "x=$(printf 'a\\r'); printf '%s' \"${#x}\""]);
     assert_eq!(code, Some(0), "stderr: {stderr}");
     assert_eq!(stdout, "2");
 }
@@ -169,12 +166,13 @@ fn subst_cr_before_lf_platform_contract() {
     // now applies ONLY to Native (.exe) producers via
     // ProducerClass-tagged capture trim — pinned in
     // substitution_metadata::readback_producer_distinction_*.
-    let (stdout, stderr, code) = run_rubash(&[
-        "-c",
-        "x=$(printf 'a\\r\\n'); printf '%s' \"${#x}\"",
-    ]);
+    let (stdout, stderr, code) =
+        run_rubash(&["-c", "x=$(printf 'a\\r\\n'); printf '%s' \"${#x}\""]);
     assert_eq!(code, Some(0), "stderr: {stderr}");
-    assert_eq!(stdout, "2", "builtin producer keeps CR (GNU parity): {stdout:?}");
+    assert_eq!(
+        stdout, "2",
+        "builtin producer keeps CR (GNU parity): {stdout:?}"
+    );
 }
 
 /// O8-S2 native side of the distinction above: a Native (.exe)
@@ -204,10 +202,7 @@ fn subst_cr_before_lf_native_producer_compensated() {
         "\"/c/Program Files/coreutils/bin/printf.exe\" 'x\\r\\n' | { read v; printf '%s' \"${#v}\"; }",
     ]);
     assert_eq!(code, Some(0), "stderr: {stderr}");
-    assert_eq!(
-        stdout, "1",
-        "Native producer read compensated: {stdout:?}"
-    );
+    assert_eq!(stdout, "1", "Native producer read compensated: {stdout:?}");
 }
 
 #[test]
@@ -244,7 +239,7 @@ fn c_flag_without_command_string_is_a_usage_error() {
     // rubash#3254: GNU prints argv[0] verbatim, and the harness invokes
     // by full path, so the expected name is the binary path.
     let (stdout, stderr, code) = run_rubash(&["-c"]);
-    let bin = env!("CARGO_BIN_EXE_forkless");
+    let bin = env!("CARGO_BIN_EXE_ionone");
     assert_eq!(code, Some(2));
     assert!(stdout.is_empty());
     assert_eq!(stderr, format!("{bin}: -c: option requires an argument\n"));

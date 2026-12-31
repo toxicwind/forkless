@@ -81,7 +81,7 @@ struct Run {
 /// the placement faces here do not need the hand-off harness).
 #[cfg(unix)]
 fn rubash_c(dir: &Path, script: &str) -> Run {
-    let output = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", script])
         .current_dir(dir)
         .env_clear()

@@ -1,7 +1,7 @@
 use std::process::{Command, Output};
 
 fn run(source: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_forkless"))
+    Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(["-c", source])
         .env_remove("BASH_ENV")
         .output()

@@ -22,9 +22,9 @@
 //! `echo $(mycmd sp` does NOT fire mycmd's spec (the outer command
 //! governs) — that face was already conformant and must stay so.
 
-use forkless::executor::Executor;
-use forkless::lexer::tokenize;
-use forkless::parser::parse;
+use ionone::executor::Executor;
+use ionone::lexer::tokenize;
+use ionone::parser::parse;
 
 fn run_script(executor: &mut Executor, script: &str) {
     let tokens = tokenize(script);

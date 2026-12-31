@@ -15,7 +15,7 @@ use std::io::Read;
 use std::process::{Command, Stdio};
 
 fn run_rubash(args: &[&str], dir: &std::path::Path) -> (Vec<u8>, Vec<u8>, Option<i32>) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_forkless"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ionone"))
         .args(args)
         .current_dir(dir)
         .stdin(Stdio::null())

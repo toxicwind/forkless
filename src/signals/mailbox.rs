@@ -717,7 +717,10 @@ fn take_file_signals(pid: u32) -> io::Result<Vec<i32>> {
         let legacy_taken = dir.join(format!("{pid}.queue.taking"));
         if std::fs::rename(&legacy_queue, &legacy_taken).is_ok() {
             if let Ok(content) = std::fs::read_to_string(&legacy_taken) {
-                signals.extend(parse_signal_lines(&content, crate::signals::delivery::own_creation_token()));
+                signals.extend(parse_signal_lines(
+                    &content,
+                    crate::signals::delivery::own_creation_token(),
+                ));
             }
             let _ = std::fs::remove_file(&legacy_taken);
         }
@@ -732,7 +735,10 @@ fn take_file_signals(pid: u32) -> io::Result<Vec<i32>> {
     let entries = pending_signal_entries(&dir, &prefix)?;
     for path in entries {
         if let Ok(content) = std::fs::read_to_string(&path) {
-            signals.extend(parse_signal_lines(&content, crate::signals::delivery::own_creation_token()));
+            signals.extend(parse_signal_lines(
+                &content,
+                crate::signals::delivery::own_creation_token(),
+            ));
         }
         let _ = std::fs::remove_file(&path);
     }
@@ -911,26 +917,38 @@ mod signal_entry_grammar_tests {
     #[test]
     fn tagged_entry_round_trips_for_its_own_generation() {
         let entry = format_signal_entry(15, 4242, Some(132_637_126_000_000_000));
-        assert_eq!(parse_signal_entry(&entry, Some(132_637_126_000_000_000)), Some(15));
+        assert_eq!(
+            parse_signal_entry(&entry, Some(132_637_126_000_000_000)),
+            Some(15)
+        );
     }
 
     #[test]
     fn tagged_entry_for_a_dead_generation_is_dropped() {
         // Sender verified generation A; pid reused by generation B.
         let entry = format_signal_entry(15, 4242, Some(132_637_126_000_000_000));
-        assert_eq!(parse_signal_entry(&entry, Some(132_637_200_000_000_000)), None);
+        assert_eq!(
+            parse_signal_entry(&entry, Some(132_637_200_000_000_000)),
+            None
+        );
     }
 
     #[test]
     fn untokenized_entry_still_carries_sender_provenance() {
         let entry = format_signal_entry(2, 4242, None);
         assert!(entry.starts_with("2 4242"), "{entry:?}");
-        assert_eq!(parse_signal_entry(&entry, Some(132_637_126_000_000_000)), Some(2));
+        assert_eq!(
+            parse_signal_entry(&entry, Some(132_637_126_000_000_000)),
+            Some(2)
+        );
     }
 
     #[test]
     fn legacy_bare_number_entries_stay_readable() {
-        assert_eq!(parse_signal_entry("15\n", Some(132_637_126_000_000_000)), Some(15));
+        assert_eq!(
+            parse_signal_entry("15\n", Some(132_637_126_000_000_000)),
+            Some(15)
+        );
         assert_eq!(parse_signal_entry("9", None), Some(9));
     }
 
